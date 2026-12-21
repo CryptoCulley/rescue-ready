@@ -1,5 +1,5 @@
 // Rescue Ready, kept on the phone. Bump nothing by hand: this file is rebuilt with the game.
-const V = 'rescue-ready-fdea824274';
+const V = 'rescue-ready-e290f79ff3';
 const SHELL = [
   "./",
   "index.html",

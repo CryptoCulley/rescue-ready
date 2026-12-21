@@ -296,6 +296,7 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
       <li><b>Bite.</b> Ends a fight fast. People never forget it.</li>
     </ul>
     <p class="read" id="read">A small dog gets a softer first look. A clean coat reads as healthy. No collar, so nobody is looking for you.</p>
+    <button class="go" id="btnResume" type="button" hidden style="margin-bottom:10px">Continue your run</button>
     <button class="go" id="btnStart" type="button">Step onto the street</button>
     <button class="go2" id="btnTogether" type="button">Play with friends</button>
     <p id="plays" hidden></p>
@@ -7098,9 +7099,10 @@ function start(saved) {
     ? 'You are on your own. Find food, make friends, and find someone who will take you home. Sit near people to settle them. Charge opens gates and hedges.'
     : 'You are on your own. Find food, make friends, and find someone who will take you home. Sit near people to settle them. You can jump onto almost anything.');
 }
-$('btnStart').addEventListener('click', () => { SND.init(); readChoices(); start(); });
+$('btnStart').addEventListener('click', () => { SND.init(); clearLocal(); readChoices(); start(); });
 $('btnKeep').addEventListener('click', () => { $('ending').hidden = true; S.paused = false; });
 $('btnAgain').addEventListener('click', () => {
+  clearLocal();
   if (GAME) gameQuit();
   $('friends').hidden = $('btnSay').hidden = $('sayBox').hidden = true;
   S.started = false; S.paused = false;
@@ -7111,6 +7113,7 @@ $('btnAgain').addEventListener('click', () => {
   camera.fov = baseFov; camera.updateProjectionMatrix();
   $('setup').hidden = false;
   makerBuild();
+  offerResume();
 });
 $('btnNeighbors').addEventListener('click', () => togglePanel());
 $('btnClose').addEventListener('click', () => togglePanel(false));
@@ -8043,6 +8046,28 @@ requestAnimationFrame(loop);
 
 // Keep the run going if the page is republished while someone is playing.
 const hot = window.claude && window.claude.hot;
+
+// localStorage throws in private windows and where a browser blocks storage,
+// so every call is wrapped: losing the save must never stop the game.
+const SAVE_KEY = 'rescue-ready-save-1';
+function saveLocal() {
+  try {
+    if (!S.started) return false;
+    const d = snapshot();
+    if (!d || !d.cfg) return false;
+    d.at = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+    return true;
+  } catch (e) { return false; }
+}
+function loadLocal() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    return d && d.cfg ? d : null;
+  } catch (e) { return null; }
+}
+function clearLocal() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing to clear */ } }
+
 function snapshot() {
   if (!S.started) return {};
   return {
@@ -8063,8 +8088,39 @@ try {
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
 } catch (e) { /* no saved run to pick up */ }
 
+// Offer any stored run on the title screen. Resuming is the player's choice:
+// dropping someone straight back in would hide the fact that a save exists.
+function offerResume() {
+  const btn = $('btnResume');
+  if (!btn) return;
+  const d = S.started ? null : loadLocal();
+  if (!d) { btn.hidden = true; return; }
+  const name = d.cfg.species === 'cat' ? 'Connor' : 'Mack';
+  const mins = Math.max(0, Math.round((Date.now() - (d.at || 0)) / 60000));
+  const when = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : Math.round(mins / 60) + ' hr ago';
+  btn.textContent = 'Continue as ' + name + ' (' + when + ')';
+  btn.hidden = false;
+}
+if ($('btnResume')) {
+  $('btnResume').addEventListener('click', () => {
+    const d = loadLocal();
+    if (!d) { offerResume(); return; }
+    SND.init();
+    makerStop();
+    boot(d);
+  });
+}
+offerResume();
+
+// Write the save out often enough that a crash costs seconds, not a session.
+setInterval(saveLocal, 5000);
+// pagehide and a hidden tab are the only events a phone browser reliably fires
+// when the app is swiped away; beforeunload is not dependable on iOS.
+addEventListener('pagehide', saveLocal);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
+
 // For testing and tinkering from the console.
-window.porch = { NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; } };
+window.porch = { NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
