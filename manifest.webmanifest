@@ -1,0 +1,56 @@
+{
+  "name": "Rescue Ready",
+  "short_name": "Rescue Ready",
+  "description": "Play a stray cat or dog in a small town: find food, make friends, dodge animal control and get adopted. A free browser game from Rescue Ready Pet Co.",
+  "id": "/?rescue-ready",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#101826",
+  "theme_color": "#101826",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "lang": "en",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shot-portrait.jpg",
+      "sizes": "540x1170",
+      "type": "image/jpeg",
+      "form_factor": "narrow"
+    },
+    {
+      "src": "shot-landscape.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide"
+    }
+  ]
+}
