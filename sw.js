@@ -1,5 +1,5 @@
 // Rescue Ready, kept on the phone. Bump nothing by hand: this file is rebuilt with the game.
-const V = 'rescue-ready-4378d8a87d';
+const V = 'rescue-ready-fdea824274';
 const SHELL = [
   "./",
   "index.html",
@@ -15,14 +15,20 @@ const SHELL = [
   "favicon-32.png"
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter(k => k !== V && k.startsWith('rescue-ready-'));
+  await Promise.all(old.map(k => caches.delete(k)));
+  await self.clients.claim();
+  // An update lands seconds after someone opens the page, while they are still looking at the last version: open the new one for them.
+  // An invite link needs this, or the first tap would start the old game alone. Not waited for: the load can only begin once this step ends.
+  if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
 self.addEventListener('fetch', e => {
   const r = e.request;
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  const at = new URL(r.url);
+  if (r.method !== 'GET' || at.origin !== location.origin || at.pathname.startsWith('/beta/')) return;
   // The page itself: show the copy we have at once, and quietly pick up a newer one for next time.
   if (r.mode === 'navigate') {
     e.respondWith(caches.open(V).then(async c => {

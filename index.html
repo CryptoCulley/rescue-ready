@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Rescue Ready">
 <meta property="og:description" content="Play a stray cat or dog in a small town: find food, make friends, dodge animal control and get adopted. A free browser game from Rescue Ready Pet Co.">
-<meta property="og:image" content="social.jpg">
+<meta property="og:image" content="https://game.rescueready.shop/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
@@ -62,53 +62,59 @@ ul{list-style:none}
 <div id="fatal" hidden>This game needs 3D graphics (WebGL), and this browser has it turned off or could not load the 3D library.</div>
 
 <style>
-#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:10px 12px;pointer-events:none}
+/* The top of the screen belongs to the view: one thin row, and everything else comes out only when asked for. */
+#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:7px;padding:calc(7px + env(safe-area-inset-top)) 9px 0;pointer-events:none}
 #hud>*{pointer-events:auto}
-.meters{display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 11px}
-.meter{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:11px;line-height:1}
-#healthRow i{background:var(--moss);width:100%}
-.meter .bar{width:56px;height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.meters{display:grid;gap:3px;flex:none;background:rgba(16,24,38,.55);border-radius:10px;padding:6px 7px}
+.meter{display:flex;align-items:center;gap:5px}
+.meter span{width:9px;height:6px;display:grid;place-items:center}.meter svg{width:9px;height:9px;display:block}
+.meter .bar{width:40px;height:4px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden}
 .meter i{display:block;height:100%;width:55%;background:var(--lamp);border-radius:99px;transition:width .3s}
-.meter.low i{background:var(--rust)}
-#repRow i{background:#9fc7ff;width:0}
+#healthRow i{background:var(--moss);width:100%}#repRow i{background:#9fc7ff;width:0}
+#hungerMeter{color:var(--lamp)}#healthRow{color:var(--moss)}#repRow{color:#9fc7ff}
+.meter.low i{background:var(--rust)}.meter.low{color:var(--rust)}
 .tag.q b::after{content:" !";color:var(--lamp);font-weight:900}
 .tag.q b{outline:1.5px solid var(--lamp)}
-#clock{font-weight:600;font-size:12px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:7px 11px}
-#btnSound{margin-left:auto;display:grid;place-items:center;width:38px;height:34px;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:99px}
-#btnSound .x{display:none}
-#btnSound[aria-pressed="false"]{color:var(--dim)}
-#btnSound[aria-pressed="false"] .w{display:none}
-#btnSound[aria-pressed="false"] .x{display:inline}
-#btnNeighbors{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:7px 14px;font-weight:700;font-size:13px}
-#side{position:fixed;left:12px;right:12px;top:64px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
-#map{width:132px;height:86px;flex:none;border-radius:10px;border:1px solid var(--line);opacity:.94}
-#obj{display:flex;flex-direction:column;gap:2px;max-width:230px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lamp);border-radius:10px;padding:6px 9px}
-#obj b{font:700 13px/1.2 var(--body)}
-#obj span{font-size:11.5px;line-height:1.3;color:var(--dim)}
-#alert{position:fixed;left:12px;top:158px;background:var(--panel);border:1px solid var(--rust);border-radius:99px;padding:5px 11px;font-weight:700;font-size:12px;color:var(--rust)}
-#alert.hot{background:var(--rust);color:#2b0e08}
+.icb{flex:none;position:relative;display:grid;place-items:center;width:38px;height:36px;padding:0;background:rgba(16,24,38,.6);border:1px solid var(--line);border-radius:12px}
+.icb em{position:absolute;right:-4px;top:-5px;font:800 10px/1 var(--body);font-style:normal;padding:3px 5px;border-radius:99px;background:var(--lamp);color:#2a1e05}
+#obj{flex:1;min-width:0;display:flex;justify-content:center}
+#objline{display:flex;align-items:center;gap:6px;min-width:0;max-width:340px;height:30px;padding:0 10px;background:rgba(16,24,38,.55);border:0;border-radius:99px;font:700 12.5px/1 var(--body)}
+#objT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+#objA{flex:none;width:12px;height:12px;color:var(--lamp)}#objD{flex:none;color:var(--dim);font-weight:600;font-size:11.5px;font-variant-numeric:tabular-nums}
+#side{position:fixed;left:0;right:0;top:calc(47px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:7px;padding:0 10px;pointer-events:none}
+#objH{max-width:340px;text-align:center;font-weight:600;font-size:12px;line-height:1.3;color:var(--ink);background:rgba(16,24,38,.6);border-radius:9px;padding:4px 9px}
+#objH:empty{display:none}
+#map{width:264px;height:172px;border-radius:12px;border:1px solid var(--line);pointer-events:auto}
+#alert{position:fixed;left:9px;top:calc(50px + env(safe-area-inset-top));background:rgba(16,24,38,.7);border-radius:99px;padding:5px 9px;font-weight:700;font-size:11px;line-height:1;color:#ff9d88}
+#alert.hot{background:var(--rust);color:#2b0e08;font-size:12px}
 #flash,#fade{position:fixed;inset:0;pointer-events:none;opacity:0}
 #flash{background:radial-gradient(ellipse at center,rgba(238,75,58,0) 45%,rgba(238,75,58,.8))}
 #fade{background:#05080d}
-#toast{position:fixed;left:50%;top:190px;transform:translate(-50%,-6px);width:max-content;max-width:min(430px,calc(100% - 28px));background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--lamp);border-radius:12px;padding:9px 13px;font-weight:600;font-size:14px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+/* Messages sit low, under your animal, so they never cover the road ahead. */
+#toast{position:fixed;left:50%;bottom:204px;transform:translate(-50%,6px);width:max-content;max-width:min(400px,calc(100% - 124px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:600;font-size:13.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#btnSay{position:fixed;right:10px;bottom:198px;width:46px;height:46px;border-radius:50%}
+#sayBox{position:fixed;right:10px;bottom:252px;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(270px,calc(100% - 20px))}
+#sayBox button{min-height:42px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:13px}
+@media (min-width:760px){#toast{bottom:26px}}
+@media (max-height:480px){#toast{bottom:16px;max-width:min(380px,calc(100% - 430px))}#map{width:198px;height:129px}#btnSay{right:252px;bottom:16px}#sayBox{right:252px;bottom:70px}}
 </style>
+<div id="flash" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
 <header id="hud" hidden>
-  <div class="meters">
-    <div class="meter" id="hungerMeter"><span>Food</span><div class="bar"><i id="hungerFill"></i></div></div>
-    <div class="meter" id="healthRow"><span>Health</span><div class="bar"><i id="healthFill"></i></div></div>
-    <div class="meter" id="repRow"><span>Standing</span><div class="bar"><i id="repFill"></i></div></div>
+  <div class="meters" role="img" aria-label="Food, health and standing">
+    <div class="meter" id="hungerMeter" title="Food"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 4h10c0 3-2 5-5 5S0 7 0 4z" fill="currentColor"/></svg></span><div class="bar"><i id="hungerFill"></i></div></div>
+    <div class="meter" id="healthRow" title="Health"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9.5C2 7.4 0 5.6 0 3.4 0 1.900 1.100.8 2.600.8 3.700.8 4.600 1.500 5 2.400 5.400 1.500 6.300.8 7.400.8 8.900.8 10 1.900 10 3.400c0 2.200-2 4-5 6.100z" fill="currentColor"/></svg></span><div class="bar"><i id="healthFill"></i></div></div>
+    <div class="meter" id="repRow" title="Standing"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l1.500 3.300 3.500.4-2.600 2.400.7 3.500L5 7.800 1.900 9.600l.7-3.500L0 3.700l3.500-.4z" fill="currentColor"/></svg></span><div class="bar"><i id="repFill"></i></div></div>
   </div>
-  <div id="clock">Afternoon</div>
-  <button id="btnSound" type="button" aria-label="Sound" aria-pressed="true">
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-  </button>
-  <button id="btnNeighbors" type="button">Journal</button>
+  <div id="obj"><button id="objline" type="button" aria-label="Objective. Tap for the map"><svg id="objA" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .5l4.500 11L6 9l-4.500 2.500z" fill="currentColor"/></svg><span id="objT"></span><span id="objD"></span></button></div>
+  <button id="btnFriends" class="icb" type="button" aria-label="Play with friends"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="8.500" cy="8" r="3.500"/><path d="M1.500 19c0-3.900 3.100-6.500 7-6.500s7 2.600 7 6.500z"/><circle cx="17" cy="9" r="2.700"/><path d="M17.300 19h5.200c0-3.200-2.300-5.500-5.400-5.500-.7 0-1.300.1-1.900.3 1.300 1.300 2.100 3.100 2.100 5.200z"/></svg><em id="frN" hidden></em></button>
+  <button id="btnNeighbors" class="icb" type="button" aria-label="Journal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
 <div id="toast" role="status" aria-live="polite"></div>
-<div id="side" hidden><canvas id="map" width="132" height="86" aria-label="Town map"></canvas><div id="obj"><b id="objT"></b><span id="objH"></span></div></div>
+<div id="side" hidden><span id="objH"></span><canvas id="map" width="132" height="86" aria-label="Town map. Tap to close" hidden></canvas></div>
 <div id="alert" hidden role="status"></div>
-<div id="flash" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
+<button id="btnSay" class="icb" type="button" aria-label="Say something" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+<div id="sayBox" hidden></div>
 
 <style>
 #stickZone{position:fixed;left:0;bottom:0;width:43%;height:56%;touch-action:none}
@@ -134,7 +140,7 @@ ul{list-style:none}
 </div>
 
 <style>
-#panel{position:fixed;top:56px;right:10px;width:min(350px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;touch-action:pan-y;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 14px 16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#panel{position:fixed;top:calc(50px + env(safe-area-inset-top));right:10px;width:min(350px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;touch-action:pan-y;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 14px 16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .phead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 #panel h2{font:800 22px/1 var(--display);letter-spacing:-.01em}
 #panel h3{font:600 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:16px 0 8px}
@@ -148,18 +154,40 @@ ul{list-style:none}
 .bar2{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 5px}
 .bar2 i{display:block;height:100%;background:var(--lamp)}
 .note{font-size:13px;color:var(--dim);line-height:1.35}
-#flist li,#mlist li{font-size:14px;padding:3px 0;color:var(--dim)}
-#flist li.yes,#mlist li.yes{color:var(--ink);font-weight:600}
-#panel .phead+h3{margin-top:4px}
+#jline{font-size:12.5px;color:var(--dim);margin-bottom:10px}
+#jtabs{position:sticky;top:-14px;z-index:1;display:grid;grid-template-columns:.8fr 1fr 1.35fr .75fr;gap:2px;margin:0 -4px;padding:4px;background:#141d2d;border-radius:12px}
+#jtabs button{border:0;background:none;border-radius:9px;min-height:40px;padding:0 1px;font-weight:700;font-size:12px;color:var(--dim)}
+#jtabs button[aria-selected="true"]{background:var(--lamp);color:#2a1e05}
+.phead div{display:flex;gap:7px;align-items:center}
+.jl{display:grid;gap:7px}
+.jl li{font-size:14px;line-height:1.35;padding-left:20px;position:relative}
+.jl li::before{content:"";position:absolute;left:2px;top:5px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--dim)}
+.jl li.yes::before{background:var(--moss);border-color:var(--moss)}.jl li.go::before,.jl li.now::before{background:var(--lamp);border-color:var(--lamp)}
+.jl li.rec{padding-left:0}.jl li.rec::before{display:none}
+.jl b{display:block;font-weight:700}.jl li.no b{color:var(--dim);font-weight:600}.jl li.rec b{font-weight:500}
+.jl span{display:block;font-size:12.5px;color:var(--dim)}
+.mini{margin-top:5px;padding:7px 11px;border:1px solid rgba(255,196,94,.5);border-radius:99px;background:none;color:var(--lamp);font-weight:700;font-size:12px}
+#btnSound{width:36px;height:32px;display:grid;place-items:center;padding:0;background:none;border:1px solid var(--line);border-radius:99px}
+#btnSound .x{display:none}#btnSound[aria-pressed="false"]{color:var(--dim)}#btnSound[aria-pressed="false"] .w{display:none}#btnSound[aria-pressed="false"] .x{display:inline}
+.frlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.frlist li{display:flex;align-items:center;gap:9px;min-height:46px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:12px}
+.frlist i{width:11px;height:11px;border-radius:50%}.frlist span{flex:1;font-size:12.5px;color:var(--dim)}
+.frbtn{padding:10px 14px;border:1px solid rgba(255,196,94,.5);border-radius:99px;background:none;color:var(--lamp);font-weight:700;font-size:13px}.frbtn:disabled{opacity:.4}
+.frcode{margin:0 0 4px;color:var(--dim)}.frcode b{color:var(--ink);font-size:20px;letter-spacing:.12em;margin-left:6px;-webkit-user-select:all;user-select:all}
+.frnote{margin:8px 0;padding:9px 12px;border-radius:10px;background:rgba(238,123,99,.16);font-weight:600;font-size:13px}
+.frjoin{margin-top:16px}.frjoin label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}.frrow{display:flex;gap:8px}
+.frrow input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:700 17px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+.frrow input::placeholder{letter-spacing:0;text-transform:none;font-weight:500;font-size:14px;color:var(--dim)}
+.frgames{display:grid;grid-template-columns:1fr 1fr;gap:8px}.frgames button{text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06)}.frgames button:disabled{opacity:.45}
+.frgames b{display:block;color:var(--lamp);font-weight:800;font-size:14.5px}.frgames span{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:var(--dim)}
+.go2{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid rgba(255,196,94,.5);border-radius:14px;background:none;color:var(--lamp);font-weight:700}
+#invite{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,196,94,.14);border:1px solid rgba(255,196,94,.4);font-weight:600}
+#plays{margin:10px 0 0;font-size:13px;color:var(--dim)}
 </style>
-<aside id="panel" hidden aria-label="Journal: objectives, neighbors and places">
-  <div class="phead"><h2>Journal</h2><button id="btnClose" type="button">Close</button></div>
-  <h3>Objectives</h3>
-  <ul id="mlist"></ul>
-  <h3>Neighbors</h3>
-  <ul id="plist"></ul>
-  <h3>Places</h3>
-  <ul id="flist"></ul>
+<aside id="panel" hidden aria-label="Journal">
+  <div class="phead"><h2>Journal</h2><div><button id="btnSound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="btnClose" type="button">Close</button></div></div>
+  <p id="jline"></p>
+  <div id="jtabs" role="tablist"><button type="button" role="tab" data-t="people">People</button><button type="button" role="tab" data-t="missions">Missions</button><button type="button" role="tab" data-t="ach">Achievements</button><button type="button" role="tab" data-t="hints">Hints</button></div>
+  <div id="jbody"></div>
 </aside>
 
 <style>
@@ -234,6 +262,7 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
     <p class="eyebrow">A stray's story</p>
     <h1>Rescue Ready</h1>
     <p class="lede">You are a stray in a small town. Nobody knows you yet. How you look and what you do decides who feeds you, who chases you, and who takes you home.</p>
+    <p id="invite" hidden>A friend is waiting for you in town. Pick your animal and step out.</p>
     <div class="maker">
       <div class="prev"><canvas id="prevCv"></canvas><p id="prevName">Mack</p><span class="prevhint">drag to turn</span></div>
       <div class="makerside">
@@ -268,9 +297,14 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
     </ul>
     <p class="read" id="read">A small dog gets a softer first look. A clean coat reads as healthy. No collar, so nobody is looking for you.</p>
     <button class="go" id="btnStart" type="button">Step onto the street</button>
+    <button class="go2" id="btnTogether" type="button">Play with friends</button>
+    <p id="plays" hidden></p>
     <p class="storeline">A game from <a class="storelink" href="https://rescueready.shop/" target="_blank" rel="noopener">Rescue Ready Pet Co.</a> $1 from every order goes to animal rescue.</p>
     <p class="keys">Phone: left thumb moves. Drag anywhere else to turn the camera, drag up or down to tilt it, pinch to zoom. Keyboard: WASD move, Shift walk, Q and E turn the camera, R and T tilt it, the wheel zooms, Space jump, C sit, V voice, G growl or hiss, X attack, Z power, F interact.</p>
   </div>
+</section>
+<section id="friends" class="sheet" hidden>
+  <div class="card"><div class="phead"><h2>Friends</h2><button type="button" class="frbtn" data-f="close">Close</button></div><div id="frBody"></div></div>
 </section>
 <section id="shop" class="sheet" hidden>
   <div class="card">
@@ -2575,6 +2609,8 @@ const stance = t => t <= -30 ? 'Hostile' : t < 10 ? 'Wary' : t < 40 ? 'Curious' 
 const stanceCol = t => t <= -30 ? 0xee7b63 : t < 10 ? 0xd9b36a : t < 40 ? 0xe9dc8c : 0x86c48b;
 
 function toast(msg, dur) {
+  if (!msg) return;
+  if (S.started) keepLog(msg);
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('on');
@@ -2582,7 +2618,7 @@ function toast(msg, dur) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => el.classList.remove('on'), (dur || 3.6) * 1000);
 }
-function tip(key, msg) { if (S.tips[key]) return; S.tips[key] = 1; toast(msg, 5.5); }
+function tip(key, msg) { if (S.tips[key]) return; S.tips[key] = 1; keepHint(msg); toast(msg, 5.5); }
 function eat(n) {
   if (n >= 6 && S.started && !(P.busy > 0)) act('eat', 1.05);     // anything worth eating gets eaten where you stand
   S.hunger = clamp(S.hunger + n, 0, 100);
@@ -3547,20 +3583,21 @@ function checkMissions() {
   }
 }
 function drawObjective() {
-  const m = currentMission(), el = $('obj');
-  el.hidden = !m;
-  if (!m) return;
-  const t = m.title(), h = (S.carry === 'keys' ? 'Carrying the keys. ' : '') + m.hint();
+  const m = currentMission(), t = m ? m.title() : 'Explore the town', h = m ? (S.carry === 'keys' ? 'Carrying the keys. ' : '') + m.hint() : '';
   if ($('objT').textContent !== t) $('objT').textContent = t;
-  if ($('objH').textContent !== h) $('objH').textContent = h;
+  if (t !== objLast) { objLast = t; objOpenT = TG + 5; }                  // a new objective explains itself for a moment, then gets out of the way
+  const show = mapOn || PLAY.now || TG < objOpenT ? h : '';
+  if ($('objH').textContent !== show) $('objH').textContent = show;
+  $('map').hidden = !mapOn;
 }
 
 // the corner map: drawn once, then the moving dots go on top
 const MK = 132 / 298, mapBase = document.createElement('canvas');
 const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
 {
-  mapBase.width = 132; mapBase.height = 86;
-  const g = mapBase.getContext('2d'), R = (c, x0, z0, x1, z1) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * MK, (z1 - z0) * MK); };
+  mapBase.width = 396; mapBase.height = 258; $('map').width = 396; $('map').height = 258;
+  const g = mapBase.getContext('2d'); g.scale(3, 3);
+  const R = (c, x0, z0, x1, z1) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * MK, (z1 - z0) * MK); };
   R('#456f3d', -64, -100, 234, 92);
   R('#37603a', -62, -72, 62, -36);                                   // park
   R('#4c86a3', -64, 77, 234, 92);                                    // creek
@@ -3572,8 +3609,10 @@ const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
   for (const h of houses) R(h.live ? '#e9dfc8' : '#8f8a80', h.x - 5, h.z - 4, h.x + 5, h.z + 4);
 }
 function drawMap() {
+  if (!mapOn) return;
   const cv = $('map'), g = cv.getContext('2d');
-  g.drawImage(mapBase, 0, 0);
+  g.setTransform(3, 0, 0, 3, 0, 0);
+  g.drawImage(mapBase, 0, 0, 132, 86);
   const m = currentMission(), mk = m && m.mark && m.mark();
   if (mk) {                                                          // where the current objective is
     g.strokeStyle = '#ffc45e'; g.lineWidth = 2;
@@ -4934,7 +4973,7 @@ function updQuests(dt) {
   if (S.started && Math.hypot(P.x - june.x, P.z - june.z) < 7) discover('rescue', 'Found: Second Chance Rescue. June looks out for strays.');
   for (const q of QUESTS) {
     const st = qSt(q.id), g = q.giver();
-    const open = st === 0 && S.started && (!q.avail || q.avail());
+    const open = st === 0 && S.started && !GAME && (!q.avail || q.avail());
     if (g.qmark !== open) { g.qmark = open; g.tag.el.classList.toggle('q', open); }
     if (open && !(g.down > 0) && P.y < 1.2 && Math.hypot(g.x - P.x, g.z - P.z) < (q.reach || 3.6) && !S.jail) questBegin(q);
     else if (st === 1) { if (q.tick) q.tick(dt); if (q.test()) questDone(q); }
@@ -5262,7 +5301,7 @@ function updHost(h, dt) {
   h.arms[0].rotation.x += ((h.wave > 0 ? -2.6 + Math.sin(TG * 10) * .35 : talk ? -.8 + Math.sin(TG * 7) * .2 : 0) - h.arms[0].rotation.x) * k;
   h.arms[1].rotation.x += ((h.clap > 0 ? -1.1 + Math.sin(TG * 16) * .3 : 0) - h.arms[1].rotation.x) * k;
   if (h.clap > 0) { h.clap -= dt; h.arms[0].rotation.x += (-1.1 - Math.sin(TG * 16) * .3 - h.arms[0].rotation.x) * k; }
-  updTag(h, h.x, 2 * h.hh + h.y, h.z, d < 7 || (open && d < 45), dt);
+  updTag(h, h.x, 2 * h.hh + h.y, h.z, d < 7 || ((open || h.qmark) && d < 45), dt);
 }
 // a place on the map where there is something to do
 const playSpot = (x, z, on) => { PLAY.spots.push({ x, z, on }); };
@@ -6346,7 +6385,7 @@ function goHome(h) {
     (S.hits ? `You drew blood ${S.hits} time${S.hits === 1 ? '' : 's'} on the way, and the street remembers.` : 'You never used your teeth or claws on a person.') +
     (questsDone() ? ` You did ${questsDone()} good turn${questsDone() === 1 ? '' : 's'} on the way` + (S.ev.rehomed ? ', and one old dog from the pound has a porch of his own because of you.' : '.') : '') +
     ' You were a stray. Now you are somebody\'s.';
-  storeBed();
+  storeBed(); count('adopted');
   $('ending').hidden = false;
   SND.home();
 }
@@ -6435,7 +6474,7 @@ function movePlayer(dt) {
   let mag = Math.hypot(ix, iy);
   if (mag > 1) { ix /= mag; iy /= mag; mag = 1; }
   if (keys.ShiftLeft || keys.ShiftRight) { ix *= .5; iy *= .5; mag *= .5; }
-  if (P.busy > 0) mag = 0;
+  if (P.busy > 0 || mpFrozen()) mag = 0;
 
   // stick up means away from the camera
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
@@ -6505,7 +6544,7 @@ function updPerson(p, dt) {
   if (near) {
     p.g.rotation.y = turnToward(p.g.rotation.y, Math.atan2(dx, dz), 5 * dt);
     // Dog smarts, part one: time spent near someone teaches you what they respond to.
-    if (dog && !p.known) { p.study += dt; if (p.study > 8) { p.known = true; toast(`You have ${p.name} figured out. Open Neighbors.`); } }
+    if (dog && !p.known) { p.study += dt; if (p.study > 8) { p.known = true; toast(`You have ${p.name} figured out. See the Journal.`); } }
     if (P.speed > 5.2 && d < 5 && cd.startle <= 0 && p.trust < 70) {
       adj(p, p.temper === 'gruff' ? -10 : p.temper === 'wary' ? -7 : -3, 'Whoa! Easy!');
       cd.startle = 5;
@@ -6754,7 +6793,7 @@ function updSky(clock, demo) {
 }
 
 /* ---------- one step of the game ---------- */
-let baseFov = 58, hudT = 0, panelT = 0;
+let runAhead = 0, baseFov = 58, hudT = 0, panelT = 0;
 function sim(dt) {
   const dog = S.species === 'dog';
   S.play += dt; S.clock += dt;
@@ -6847,9 +6886,10 @@ function sim(dt) {
     if (!insideBig(P.x - fx * cd, P.z - fz * cd, P.y + ch)) break;
     cd *= .72;
   }
+  runAhead += ((inFeed || camTilt > .9 ? 0 : P.speed > 4 ? 2.4 : .5) - runAhead) * (1 - Math.exp(-2.5 * dt));    // at a run the view reaches further up the road
   camGoal.set(P.x - fx * cd, P.y + ch, P.z - fz * cd);
   camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
-  camLook.lerp(lookGoal.set(P.x, P.y + .45 * P.scale + .2, P.z), 1 - Math.exp(-12 * dt));
+  camLook.lerp(lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead), 1 - Math.exp(-12 * dt));
   camera.lookAt(camLook);
   const wantFov = baseFov + (P.charge > 0 ? 10 : 0);
   if (Math.abs(camera.fov - wantFov) > .1) { camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-8 * dt)); camera.updateProjectionMatrix(); }
@@ -6864,7 +6904,7 @@ function sim(dt) {
 }
 function tick(dt) {
   TG += dt;
-  if (S.started) { if (!S.paused) sim(dt); }
+  if (S.started) { if (!S.paused) sim(dt); netTick(dt); }
   else {                                                        // title screen: a slow pass over the street at dusk
     const a = TG * .05 + .6;
     camera.position.set(Math.cos(a) * 44, 17, Math.sin(a) * 44 + 4);
@@ -6885,80 +6925,24 @@ function tick(dt) {
 function drawHud() {
   $('hungerFill').style.width = S.hunger.toFixed(0) + '%';
   $('hungerMeter').classList.toggle('low', S.hunger < 20);
-  $('clock').textContent = S.clockName;
   $('healthFill').style.width = S.health.toFixed(0) + '%';
   $('healthRow').classList.toggle('low', S.health < 30);
   $('repFill').style.width = (S.rep || 0).toFixed(0) + '%';
   const al = $('alert');
   al.hidden = !S.alert;
-  if (S.alert) { al.textContent = S.alertT; al.classList.toggle('hot', S.alert > 1); }
+  if (S.alert) { al.textContent = ALERT_SHORT(); al.classList.toggle('hot', S.alert > 1); }
   const b = $('bUse');
   b.disabled = !ctx;
   const label = ctx ? ctx.label : 'Nothing here';
   if (b.textContent !== label) b.textContent = label;
+  objArrow();
   $('bPower').disabled = S.powerCd > 0;
   $('sense').classList.toggle('on', S.sense > 0);
-}
-function renderPanel() {
-  const dog = S.species === 'dog', ul = $('plist'), ml = $('mlist');
-  ml.textContent = '';
-  for (const m of MISSIONS) {
-    const li = document.createElement('li');
-    li.className = S.done[m.id] ? 'yes' : 'no';
-    li.textContent = (S.done[m.id] ? 'Done: ' : 'To do: ') + m.title();
-    ml.append(li);
-  }
-  for (const q of QUESTS) {                                     // errands you have taken on
-    if (!qSt(q.id)) continue;
-    const li = document.createElement('li');
-    li.className = qSt(q.id) === 2 ? 'yes' : 'no';
-    li.textContent = (qSt(q.id) === 2 ? 'Errand done: ' : 'Errand: ') + q.title;
-    ml.append(li);
-  }
-  {
-    const li = document.createElement('li');
-    li.className = S.rep >= 25 ? 'yes' : 'no';
-    li.textContent = 'Standing: ' + repName() + ' (' + Math.round(S.rep || 0) + ' of 100)' + (S.ready ? '. Rescue Ready.' : '');
-    ml.prepend(li);
-  }
-  ul.textContent = '';
-  for (const p of people) {
-    const li = document.createElement('li'), st = stance(p.trust);
-    const top = document.createElement('div'); top.className = 'pn';
-    const nm = document.createElement('b'); nm.textContent = p.name;
-    const pill = document.createElement('span'); pill.className = 'pill'; pill.dataset.s = st; pill.textContent = st;
-    top.append(nm, pill);
-    const bar = document.createElement('div'); bar.className = 'bar2';
-    const fill = document.createElement('i'); fill.style.width = ((p.trust + 100) / 2).toFixed(0) + '%'; bar.append(fill);
-    const note = document.createElement('p'); note.className = 'note';
-    note.textContent = p.known
-      ? likeTxt[p.likes] + '. ' + temperTxt[p.temper] + (p === dale ? ' Trusts whoever Tank trusts.' : p.catLady ? ' More cats than anyone has counted. They will run you off. She wishes they would not.' : '')
-      : dog ? 'Spend time nearby and you will work them out.' : 'Use Sense to read them.';
-    li.append(top, bar, note);
-    ul.append(li);
-  }
-  const fl = $('flist');
-  fl.textContent = '';
-  const items = [['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'],
-    ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['creek', 'The creek'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']];
-  for (const [k, l] of items) {
-    const li = document.createElement('li');
-    li.className = S.found[k] ? 'yes' : 'no';
-    li.textContent = (S.found[k] ? 'Found: ' : 'Not yet: ') + l;
-    fl.append(li);
-  }
-  if (S.ev.mess) {
-    const li = document.createElement('li');
-    li.className = 'yes';
-    li.textContent = 'Trouble caused: ' + S.ev.mess + (S.ev.mess === 1 ? ' thing' : ' things') + ' knocked over';
-    fl.append(li);
-  }
-  for (const t of playLines()) { const li = document.createElement('li'); li.className = 'yes'; li.textContent = t; fl.append(li); }
 }
 function togglePanel(show) {
   const p = $('panel');
   p.hidden = show === undefined ? !p.hidden : !show;
-  if (!p.hidden) { panelT = 1; renderPanel(); }
+  if (!p.hidden) { panelT = 1; $('friends').hidden = true; renderPanel(); }
 }
 
 const KIT = {
@@ -7087,6 +7071,7 @@ $('setup').addEventListener('click', e => {
 });
 
 function start(saved) {
+  if (GAME) gameClear();
   configure();
   reset();
   if (saved && saved.pl) {                                      // picking up after the page reloaded
@@ -7103,18 +7088,21 @@ function start(saved) {
   }
   dressPlayer();
   S.started = true;
+  if (!saved || !saved.pl) onStreet();
   makerStop();
   $('setup').hidden = true; $('ending').hidden = true;
   $('hud').hidden = false; $('pad').hidden = false; $('side').hidden = false;
   $('stickZone').hidden = !coarse;
   drawHud();
-  if (!saved || !saved.pl) toast(S.species === 'dog'
+  if (!saved || !saved.pl) tip('begin', S.species === 'dog'
     ? 'You are on your own. Find food, make friends, and find someone who will take you home. Sit near people to settle them. Charge opens gates and hedges.'
-    : 'You are on your own. Find food, make friends, and find someone who will take you home. Sit near people to settle them. You can jump onto almost anything.', 6.5);
+    : 'You are on your own. Find food, make friends, and find someone who will take you home. Sit near people to settle them. You can jump onto almost anything.');
 }
 $('btnStart').addEventListener('click', () => { SND.init(); readChoices(); start(); });
 $('btnKeep').addEventListener('click', () => { $('ending').hidden = true; S.paused = false; });
 $('btnAgain').addEventListener('click', () => {
+  if (GAME) gameQuit();
+  $('friends').hidden = $('btnSay').hidden = $('sayBox').hidden = true;
   S.started = false; S.paused = false;
   $('ending').hidden = true; $('hud').hidden = true; $('pad').hidden = true; $('stickZone').hidden = true; $('panel').hidden = true;
   $('side').hidden = true; $('alert').hidden = true; SND.engine(0, 0);
@@ -7224,6 +7212,811 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+/* ---------- more people around town, and what they need ---------- */
+// Each errand is a list of points. 'collect' ones are picked up by walking over them; 'visit' ones need something done there.
+// They run on the same QUESTS machinery as the older errands, so the ! mark, the objective line and the Journal all work the same way.
+const NEW_FOLK = [];
+function mkNeighbor(o) {
+  const h = mkHost(Object.assign({ open: false }, o));
+  h.where = o.where; h.mark = false; NEW_FOLK.push(h);
+  return h;
+}
+const walt = mkNeighbor({ name: 'Walt', where: 'the west end of Maple Street', x: -52, z: 5.4, face: PI, pitch: 150, look: { name: 'Walt', shirt: 0x4a6f9a, pants: 0x35465c, skin: 0xd9a074, hair: 0x8a8a86, style: 'cap', capC: 0x35465c, h: 1.02, mood: 1 } });
+const nia = mkNeighbor({ name: 'Nia', where: 'the west side of the park', x: -26, z: -46, face: 0, pitch: 400, look: { name: 'Nia', shirt: 0xe9608a, pants: 0x35465c, skin: 0x7a4f33, hair: 0x15110e, style: 'pony', h: .78, mood: 1 } });
+const eli = mkNeighbor({ name: 'Grandpa Eli', where: 'the pond in the park', x: 13.5, z: -50, face: .8, pitch: 115, look: { name: 'Grandpa Eli', shirt: 0x8a7a5c, pants: 0x4a4436, skin: 0xcf9a72, hair: 0xe4e0d8, style: 'balding', beard: true, h: .96, mood: 1 } });
+const dee = mkNeighbor({ name: 'Coach Dee', where: 'the east end of the park', x: 40, z: -44, face: PI, pitch: 240, look: { name: 'Coach Dee', shirt: 0xc8553d, pants: 0x2b2d30, skin: 0x8a5a3a, hair: 0x15110e, style: 'pony', h: 1.01, mood: 1 } });
+const rosa = mkNeighbor({ name: 'Rosa', where: 'the pizza place on Main Street', x: 112.8, z: 33.4, face: PI / 2, pitch: 290, look: { name: 'Rosa', shirt: 0xf4ecd8, pants: 0x7a2e2a, skin: 0xd9a074, hair: 0x3a2a1c, style: 'bun', apron: true, h: .98, mood: 1 } });
+const joe = mkNeighbor({ name: 'Farmer Joe', where: 'the farmers market', x: 72, z: -13.2, face: PI / 2, pitch: 125, look: { name: 'Farmer Joe', shirt: 0x5c7a50, pants: 0x3a4a5c, skin: 0xe0b8a0, hair: 0x8a5a2b, style: 'cap', capC: 0x8a6a45, beard: true, wide: 1.12, h: 1.04, mood: 1 } });
+const tilly = mkNeighbor({ name: 'Tilly', where: 'the town square', x: 108.6, z: 8.2, face: 0, pitch: 330, look: { name: 'Tilly', shirt: 0xe0c04a, pants: 0x4b4f57, skin: 0xe3c39a, hair: 0xb5594a, style: 'bob', glasses: true, h: .97, mood: 1 } });
+const sam = mkNeighbor({ name: 'Sam', where: 'the north end of Main Street', x: 113.4, z: -75.4, face: PI / 2, pitch: 140, look: { name: 'Sam', shirt: 0x2f3a48, pants: 0x2b2d30, skin: 0xa8703f, hair: 0x1c1612, style: 'cap', capC: 0x2f3a48, h: 1.03, mood: 0 } });
+
+marla.where = 'the stage on the town square';
+const TASKS = [];
+const TASK_G = { env: null, crow: null };
+// The things lying about: small, bright enough to see, each with a soft glow over it.
+function taskMesh(kind) {
+  const g = new T.Group(), b = new Batch();
+  if (kind === 'letter') { b.c(0xf4ecd8, boxG, mtx(0, .1, 0, .3, .02, .2, .25, .3, 0)); b.c(0xc23b2a, boxG, mtx(.09, .125, -.05, .05, .012, .05, .25, .3, 0)); }
+  else if (kind === 'teddy') { b.c(0x9a6336, sphS, mtx(0, .13, 0, .1, .12, .09)); b.c(0x9a6336, sphS, mtx(0, .29, .01, .08, .075, .075)); for (const s of [-1, 1]) { b.c(0x7a4a26, sphS, mtx(s * .06, .355, 0, .028, .028, .02)); b.c(0x7a4a26, sphS, mtx(s * .09, .15, .05, .035, .06, .035)); b.c(0x7a4a26, sphS, mtx(s * .06, .05, .09, .04, .035, .06)); } b.c(0xe0b87a, sphS, mtx(0, .27, .075, .035, .028, .02)); }
+  else if (kind === 'crow') { b.c(0x17181c, sphS, mtx(0, .17, 0, .075, .08, .15)); b.c(0x17181c, sphS, mtx(0, .28, .11, .055, .055, .06)); b.c(0xd9a441, coneG, mtx(0, .275, .19, .018, .07, .018, PI / 2, 0, 0)); b.c(0x0f1013, boxG, mtx(0, .17, -.18, .07, .015, .14, .2, 0, 0)); for (const s of [-1, 1]) { b.c(0x0f1013, sphS, mtx(s * .07, .19, -.02, .02, .06, .13)); b.c(0xd9a441, cylGeo(1, 1, 4), mtx(s * .03, .05, 0, .008, .1, .008)); } }
+  if (kind !== 'spot') b.build(g);
+  g.userData.dyn = true;
+  shadows(g);
+  if (kind !== 'crow') { const m = mkMark(kind === 'spot' ? 0x86c48b : 0xffc45e, kind === 'spot' ? 1.7 : 1.1); m.visible = true; m.material.depthTest = true; m.position.y = kind === 'spot' ? .7 : .45; g.add(m); }
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+const taskGot = id => { S.tk = S.tk || {}; return S.tk[id] || (S.tk[id] = []); };
+function mkTask(o) {
+  const t = Object.assign({ r: 1.5, items: [], back: true, rep: 8, food: 15 }, o);
+  t.pt = i => { const p = t.pts[i]; return Array.isArray(p) ? p : [p.x, p.z]; };
+  t.left = () => t.pts.map((p, i) => i).filter(i => !taskGot(t.id).includes(i));
+  t.near = () => { let b = -1, bd = 1e9; for (const i of t.left()) { const p = t.pt(i), d = Math.hypot(P.x - p[0], P.z - p[1]); if (d < bd) { bd = d; b = i; } } return b; };
+  if (t.mesh) t.items = t.pts.map(() => taskMesh(t.mesh));
+  const giver = t.giver;
+  QUESTS.push({
+    id: t.id, title: t.title, rep: t.rep, giver: () => giver, reach: 3.2, thanks: t.thanks, avail: t.avail,
+    ask: t.ask,
+    hint: () => { const n = taskGot(t.id).length; return n >= t.pts.length ? `That is all of them. Go back to ${giver.name}: ${giver.where}.` : t.hint(n, t.pts.length, t.near()); },
+    mark: () => { const i = t.near(); return i < 0 ? [giver.x, giver.z] : t.pt(i); },
+    begin: () => { S.tk = S.tk || {}; S.tk[t.id] = []; if (t.begin) t.begin(); },
+    tick: dt => {
+      if (S.jail || t.left().length === 0) return;
+      for (const i of t.left()) {
+        const p = t.pt(i), d = Math.hypot(P.x - p[0], P.z - p[1]);
+        if (d < t.r && P.y < 1.4 && (!t.need || t.need(i, dt))) {
+          taskGot(t.id).push(i); SND.paw();
+          const n = taskGot(t.id).length;
+          if (t.did) t.did(i);
+          toast(n < t.pts.length ? t.each(n, t.pts.length, i) : `That is all of them. Go back to ${giver.name}.`, 3.4);
+        }
+      }
+    },
+    test: () => taskGot(t.id).length >= t.pts.length && Math.hypot(P.x - giver.x, P.z - giver.z) < 4,
+    end: () => { say(giver, t.done, 5); giver.wave = 2; eat(t.food); },
+  });
+  TASKS.push(t);
+  return t;
+}
+const sitting = secs => { let w = 0, k = -1; return (i, dt) => { if (k !== i || !P.sitting) { k = i; w = 0; } if (P.sitting) w += dt; return w > secs; }; };
+
+mkTask({ id: 'letters', title: 'Gather Walt\'s letters', giver: walt, mesh: 'letter',
+  pts: [[-44, -5.2], [-27, 5.2], [-8, -5.4], [23, 5.2], [47, -5.2]],
+  ask: () => 'The wind took my whole bag! Five letters, all down Maple Street. I have a bad knee. You have four good ones.',
+  hint: (n, t) => `${n} of ${t} letters. They blew along both sidewalks of Maple Street.`, each: (n, t) => `Letter ${n} of ${t}.`,
+  thanks: 'The mail goes out after all.', done: 'Every last one. You ought to have a uniform.' });
+mkTask({ id: 'teddy', title: 'Find Nia\'s teddy', giver: nia, mesh: 'teddy', pts: [[57, 73]],
+  ask: () => 'I dropped Mr. Buttons when we walked by the creek. It was the far end, past the junkyard. Please find him.',
+  hint: () => 'By the creek, south of the junkyard. He is brown and he does not run.', each: () => '',
+  begin: () => {}, thanks: 'Mr. Buttons has had an adventure.', done: 'Mr. Buttons! He says thank you. He says you smell like the creek.' });
+mkTask({ id: 'company', title: 'Keep Grandpa Eli company', giver: eli, back: false, r: 3.4, pts: [[13.5, -50]], need: sitting(9), rep: 6,
+  ask: () => 'My old dog used to sit right there and watch the ducks with me. You can sit a while, if you have the time.',
+  hint: () => 'Sit beside him by the pond and stay sitting for a little while.', each: () => '',
+  thanks: 'Some errands are only sitting still.', done: 'That was nice. That was just like it was.' });
+mkTask({ id: 'lunch', title: 'Run Rosa\'s lunch orders', giver: rosa, r: 2.6, mesh: null,
+  pts: [theo, june, joe], food: 30,
+  ask: () => 'Three lunches going cold and my driver is asleep. Theo in the park, June at the rescue, Joe at the market. Go!',
+  hint: (n, t, i) => `${n} of ${t} delivered. Next: ${['Theo, in the park', 'June, at Second Chance Rescue', 'Farmer Joe, at the market'][i]}.`,
+  each: (n, t, i) => `Lunch ${n} of ${t} delivered to ${['Theo', 'June', 'Farmer Joe'][i]}.`,
+  did: i => say([theo, june, joe][i], ['Pizza! You are the best!', 'Rosa sent you? Bless her.', 'Still hot. Well, I never.'][i], 3),
+  thanks: 'Nobody went hungry, you included.', done: 'All three? Then this crust is yours. Do not tell the cook.' });
+const crows = mkTask({ id: 'crows', title: 'Chase the crows off Joe\'s market', giver: joe, mesh: 'crow', r: 5.5,
+  pts: [[76, -16], [90, -15], [84, -24], [73, -30], [92, -34]], need: () => P.spoke > 1.2,
+  ask: () => S.species === 'dog' ? 'Crows! They are eating me out of business. You have a voice on you. Use it!' : 'Crows! They are eating me out of business. Give them a good yowl, would you?',
+  hint: (n, t) => `${n} of ${t} chased off. Get close to a crow and ${S.species === 'dog' ? 'bark' : 'meow'}.`, each: (n, t) => `${n} of ${t} crows gone.`,
+  did: i => { TASK_G.fly = TASK_G.fly || []; TASK_G.fly.push({ m: crows.items[i], t: 0, a: Math.random() * 6 }); },
+  thanks: 'The market has never been so quiet.', done: 'Look at that sky. Not a crow in it. Best scarecrow I ever had.' });
+mkTask({ id: 'photos', title: 'Pose for Tilly\'s town photos', giver: tilly, mesh: 'spot', r: 2.4, need: sitting(1.6),
+  pts: [[107, 17.6], [33, -51], [20, 72.6], [126.6, -60]],
+  ask: () => 'I am doing a calendar: the town, with you in it! Four spots. Just sit down at each one and look noble.',
+  hint: (n, t, i) => `${n} of ${t} photos. Next: ${['in front of the stage on the square', 'the far side of the pond', 'the bank of the creek', 'the Rescue Ready shops on Main Street'][i]}. Sit on the green glow.`,
+  each: (n, t) => `Click! Photo ${n} of ${t}.`, thanks: 'You are Mister March.', done: 'These are wonderful. You did not blink once.' });
+mkTask({ id: 'patrol', title: 'Walk Sam\'s night patrol', giver: sam, mesh: 'spot', r: 2.6, rep: 12, avail: () => S.n > .35,
+  pts: [[126.8, -38], [113.4, -6], [126.8, 16], [113.4, 42]],
+  ask: () => 'Four shops to check before I can sit down, and I hear things in the dark that I do not like. Come round with me?',
+  hint: (n, t) => `${n} of ${t} doors checked. Follow the green lights down Main Street.`, each: (n, t) => `Door ${n} of ${t}. All quiet.`,
+  thanks: 'Main Street slept well.', done: 'All locked. I will sleep tomorrow because of you.' });
+mkTask({ id: 'picnic', title: 'Invite everyone to the town picnic', giver: marla, r: 2.8, rep: 15, food: 60,
+  avail: () => TASKS.filter(t => t.id !== 'picnic' && qSt(t.id) === 2).length >= 5,
+  pts: [walt, nia, eli, dee, rosa, joe, tilly, sam],
+  ask: () => 'You know everyone by now. So go and fetch them! The whole town, one picnic, and you at the head of the table.',
+  hint: (n, t, i) => { const w = [walt, nia, eli, dee, rosa, joe, tilly, sam][i]; return `${n} of ${t} invited. Next: ${w.name}. Look around ${w.where}.`; },
+  each: (n, t, i) => `${[walt, nia, eli, dee, rosa, joe, tilly, sam][i].name} is coming. ${n} of ${t}.`,
+  did: i => say([walt, nia, eli, dee, rosa, joe, tilly, sam][i], ['I would not miss it.', 'Can Mr. Buttons come?', 'Save me a chair.', 'I will run there.', 'I am bringing pizza!', 'I will bring the corn.', 'I will bring the camera!', 'After my shift. Save me a slice.'][i], 3),
+  thanks: 'You came here a stray. This town is yours now.', done: 'Everyone said yes? Of course they did. They said yes to you.' });
+
+/* ---- Coach Dee's course: a timed run through the park. The rings are the ones the race with friends uses too. ---- */
+const RINGS = { ms: [], cps: null, i: 0 };
+{
+  const geo = new T.TorusGeometry(1.5, .09, 6, 28);
+  for (let k = 0; k < 2; k++) {
+    const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: k ? 0x9fc7ff : 0xffc45e, transparent: true, opacity: k ? .4 : .95, fog: true }));
+    m.visible = false; m.userData.dyn = true; scene.add(m); RINGS.ms.push(m);
+  }
+}
+function ringsDraw(cps, i) {
+  for (let k = 0; k < 2; k++) {
+    const m = RINGS.ms[k], c = cps && cps[i + k];
+    m.visible = !!c;
+    if (!c) continue;
+    const q = cps[i + k - 1] || [P.x, P.z];
+    m.position.set(c[0], floorAt(c[0], c[1], .5) + 1.35, c[1]); m.rotation.y = Math.atan2(c[0] - q[0], c[1] - q[1]);
+    m.scale.setScalar(k ? 1 : 1 + Math.sin(TG * 6) * .05);
+  }
+}
+const ringHit = c => c && Math.hypot(P.x - c[0], P.z - c[1]) < 2.4 && P.y < 3.2;
+const DEE_CPS = [[50, -47], [50, -66], [32, -67], [8, -66], [-10, -56], [6, -44], [36, -46]];
+function deeStart() {
+  say(dee, 'On your marks. Through every ring. GO!', 2.5); SND.whistle();
+  playStart({
+    id: 'course', i: 0, t: 0,
+    title: () => 'Coach Dee\'s course',
+    hint() { return `Ring ${this.i + 1} of ${DEE_CPS.length}. ${this.t.toFixed(0)} s. Under 45 s to pass.`; },
+    mark() { return DEE_CPS[this.i]; },
+    upd(dt) {
+      this.t += dt; ringsDraw(DEE_CPS, this.i);
+      if (ringHit(DEE_CPS[this.i])) { this.i++; SND.cue(); if (this.i >= DEE_CPS.length) this.stop('done'); }
+      else if (this.t > 75) this.stop('late');
+    },
+    stop(why) {
+      ringsDraw(null);
+      const F = fun();
+      if (why !== 'done') return playEnd('The course can wait. Coach Dee will be here.', false, 3.5);
+      const best = !F.dee || this.t < F.dee;
+      if (best) F.dee = +this.t.toFixed(1);
+      const pass = this.t < 45;
+      if (pass) { S.ev.dee = 1; addRep(4); }
+      say(dee, pass ? 'That is how it is done!' : 'Good legs. Now do it faster.', 3);
+      playEnd(`Coach Dee's course: ${this.t.toFixed(1)} s${best ? ', your best yet' : ' (best ' + F.dee + ' s)'}.${pass ? '' : ' Under 45 to pass.'}`, pass);
+    },
+  });
+}
+PLAY_CTX.push((dog, low) => !PLAY.now && !S.carry && low && dist(dee) < 2.6 && !(qSt('picnic') === 1) ? { t: 'dee', label: 'Run Coach Dee\'s course' } : null);
+PLAY_USE.dee = () => deeStart();
+PLAY_LINES.push(() => fun().dee ? 'Coach Dee\'s course: best ' + fun().dee + ' s' : '');
+PLAY_RESET.push(() => ringsDraw(null));
+playSpot(dee.x, dee.z);
+
+PLAY_UPD.push(dt => {
+  for (const t of TASKS) for (let i = 0; i < t.items.length; i++) {
+    const m = t.items[i], on = qSt(t.id) === 1 && !taskGot(t.id).includes(i);
+    if (on) {
+      const p = t.pt(i); m.visible = true;
+      m.position.set(p[0], floorAt(p[0], p[1], .5) + (t.mesh === 'crow' ? Math.max(0, Math.sin(TG * 3 + i * 2)) * .05 : 0), p[1]);
+      if (t.mesh === 'crow') m.rotation.set(Math.max(0, Math.sin(TG * 5 + i)) * .5, i * 1.7, 0); else m.rotation.y = TG * .8 + i;
+    } else if (!(t.mesh === 'crow' && TASK_G.fly && TASK_G.fly.some(f => f.m === m))) m.visible = false;
+  }
+  if (TASK_G.fly) {
+    for (const f of TASK_G.fly) { f.t += dt; f.m.position.y += dt * (3 + f.t * 3); f.m.position.x += Math.sin(f.a) * dt * 6; f.m.position.z += Math.cos(f.a) * dt * 6; f.m.rotation.set(-.4, f.a, Math.sin(f.t * 30) * .5); if (f.t > 3) f.m.visible = false; }
+    TASK_G.fly = TASK_G.fly.filter(f => f.t <= 3);
+  }
+  S.met = S.met || {};
+  for (const h of PLAY.hosts) if (!S.met[h.name] && Math.hypot(P.x - h.x, P.z - h.z) < 7) S.met[h.name] = 1;
+  for (const f of folk) if (f.name && !S.met[f.name] && Math.hypot(P.x - f.x, P.z - f.z) < 6) S.met[f.name] = 1;
+  for (const p of people) if (!S.met[p.name] && Math.hypot(P.x - p.x, P.z - p.z) < 6) S.met[p.name] = 1;
+});
+PLAY_RESET.push(() => { S.tk = {}; S.met = {}; });
+MISSIONS.splice(MISSIONS.findIndex(m => m.id === 'tour'), 0,
+  { id: 'four', title: () => 'Help four different people', hint: () => `${questsDone()} of 4 so far. Look for a ! over someone's head.`, test: () => questsDone() >= 4, reward: () => { eat(40); addRep(5); } });
+MISSIONS.push({ id: 'picnic', title: () => 'Bring the whole town together', hint: () => 'Help five of the people around town, then see Marla on the square.', test: () => qSt('picnic') === 2, mark: () => TASKS.filter(t => t.id !== 'picnic' && qSt(t.id) === 2).length >= 5 ? [marla.x, marla.z] : null });
+
+/* ---------- things that stay on this phone: achievements and the hint book ---------- */
+const KEEP = { ach: {}, hints: [], log: [], plays: 0 };
+const KEEP_KEY = 'rr-keep-1';
+try { const o = JSON.parse(localStorage.getItem(KEEP_KEY) || 'null'); if (o && typeof o === 'object') { if (o.ach && typeof o.ach === 'object') KEEP.ach = o.ach; if (Array.isArray(o.hints)) KEEP.hints = o.hints.filter(x => typeof x === 'string').slice(0, 120); if (Array.isArray(o.log)) KEEP.log = o.log.filter(x => typeof x === 'string').slice(0, 25); if (o.nm >= 0) KEEP.nm = o.nm | 0; } } catch (e) { /* private window: start fresh */ }
+let keepDirty = false, keepT = 0;
+function keepSave() { keepDirty = false; try { localStorage.setItem(KEEP_KEY, JSON.stringify(KEEP)); } catch (e) { /* no storage: it lasts until the page closes */ } }
+function keepHint(t) { if (t && !KEEP.hints.includes(t)) { KEEP.hints.unshift(t); KEEP.hints.length = Math.min(KEEP.hints.length, 120); keepDirty = true; } }
+function keepLog(t) { if (!t || KEEP.hints.includes(t)) return; const i = KEEP.log.indexOf(t); if (i >= 0) KEEP.log.splice(i, 1); KEEP.log.unshift(t); KEEP.log.length = Math.min(KEEP.log.length, 25); keepDirty = true; }
+
+const tasksDone = () => questsDone();
+const ACH = [
+  ['bowl', 'First bowl', 'Eat something in town', () => S.ev.ate > 0],
+  ['found5', 'Nose to the ground', 'Find 5 places', () => Object.keys(S.found).length >= 5, () => [Object.keys(S.found).length, 5]],
+  ['tour', 'Knows every corner', 'See the whole town', () => !!S.done.tour],
+  ['friend', 'Somebody\'s favorite', 'Win over a neighbor', () => !!S.done.friend],
+  ['street', 'The whole street', 'Have 6 neighbors who feed you', () => people.filter(p => p.trust >= 40).length >= 6, () => [people.filter(p => p.trust >= 40).length, 6]],
+  ['meet', 'Social animal', 'Meet 15 people', () => Object.keys(S.met || {}).length >= 15, () => [Object.keys(S.met || {}).length, 15]],
+  ['turn1', 'Good turn', 'Finish an errand', () => tasksDone() >= 1],
+  ['turn6', 'Errand runner', 'Finish 6 errands', () => tasksDone() >= 6, () => [tasksDone(), 6]],
+  ['turnall', 'Pillar of the community', 'Finish every errand', () => tasksDone() >= QUESTS.length, () => [tasksDone(), QUESTS.length]],
+  ['picnic', 'Head of the table', 'Bring the town to the picnic', () => qSt('picnic') === 2],
+  ['escape', 'Not today', 'Shake off animal control', () => S.ev.escaped > 0],
+  ['jail', 'Jailbreak', 'Get out of the pound', () => !!S.ev.jailbreak],
+  ['turf', 'Top of the alley', 'Beat Duke or Scar', () => !!(S.ev.beatDuke || S.ev.beatScar)],
+  ['mess', 'Bull in a china shop', 'Knock over 15 things', () => S.ev.mess >= 15, () => [S.ev.mess || 0, 15]],
+  ['paw5', 'Glint of gold', 'Find 5 golden paws', () => fun().paws.length >= 5, () => [fun().paws.length, 5]],
+  ['paw30', 'Gold standard', 'Find every golden paw', () => fun().paws.length >= pawTotal(), () => [fun().paws.length, pawTotal()]],
+  ['fetch', 'Best in the park', 'Score 12 with Theo', () => fun().fetchBest >= 12, () => [fun().fetchBest, 12]],
+  ['show', 'Show stopper', 'Get 7 of 8 tricks on Adoption Day', () => fun().showBest >= 7, () => [fun().showBest, 7]],
+  ['dee', 'Course record', 'Pass Coach Dee\'s course', () => !!S.ev.dee],
+  ['deliv', 'Special delivery', 'Make 5 deliveries for Rescue Ready', () => fun().del >= 5, () => [fun().del, 5]],
+  ['lost', 'Bring them home', 'Answer every lost pet notice', () => fun().lost >= LOSTS.length, () => [fun().lost, LOSTS.length]],
+  ['ready', 'Rescue Ready', 'Get cleaned up and tagged by June', () => !!S.ready],
+  ['loved', 'Loved', 'Reach 80 standing', () => S.rep >= 80, () => [Math.round(S.rep || 0), 80]],
+  ['home', 'Home', 'Get adopted', () => !!S.home],
+  ['pack', 'Better together', 'Play in the same town as a friend', () => NET.peers.size > 0],
+  ['mpwin', 'Winner\'s bowl', 'Win a game with friends', () => S.ev.mpwin > 0],
+  ['mpall', 'Game night', 'Play all four games with friends', () => Object.keys(S.ev.mpk || {}).length >= 4, () => [Object.keys(S.ev.mpk || {}).length, 4]],
+].map(([id, name, desc, test, prog]) => ({ id, name, desc, test, prog }));
+const achNew = [];
+let achT = 0;
+PLAY_UPD.push(dt => {
+  if ((achT -= dt) <= 0) {
+    achT = .5;
+    for (const a of ACH) if (!KEEP.ach[a.id] && a.test()) { KEEP.ach[a.id] = Date.now(); keepDirty = true; achNew.push(a); }
+    const m = currentMission();
+    if (m && !PLAY.now && !S.jail) {                                 // one line per mission, holding the latest instruction for it
+      const t = m.title() + ': ', h = t + m.hint().replace(/^\d+ of \d+[^.]*\. /, '');
+      if (!KEEP.hints.includes(h)) { KEEP.hints = KEEP.hints.filter(x => !x.startsWith(t)); keepHint(h); }
+    }
+  }
+  if (achNew.length && !$('toast').classList.contains('on')) { const a = achNew.shift(); toast('Achievement: ' + a.name + '. ' + a.desc + '.', 4); SND.found(); }
+  if (keepDirty && (keepT -= dt) <= 0) { keepT = 2; keepSave(); }
+});
+
+/* ---------- the Journal, in four tabs ---------- */
+let jtab = 'missions';
+const BASICS = [
+  'Left thumb moves. Push it all the way to run.', 'Drag anywhere on the view to turn the camera, drag up or down to tilt it, pinch to zoom.',
+  'Tap the objective at the top of the screen to open the map.', 'The wide button changes with what is in front of you: eat, dig, talk, pick up.',
+  'Sit near people to settle them. Noise and running unsettle them.', 'A ! over someone\'s head means they have a mission for you.',
+];
+const jli = (ul, cls, text, sub) => { const li = document.createElement('li'); li.className = cls; const b = document.createElement('b'); b.textContent = text; li.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; li.append(s); } ul.append(li); return li; };
+const jlist = (box, head) => { if (head) { const h = document.createElement('h3'); h.textContent = head; box.append(h); } const ul = document.createElement('ul'); ul.className = 'jl'; box.append(ul); return ul; };
+function renderPanel() {
+  for (const b of document.querySelectorAll('#jtabs button')) { const on = b.dataset.t === jtab; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; }
+  const box = $('jbody'), dog = S.species === 'dog', top = $('panel').scrollTop;
+  box.textContent = '';
+  $('jline').textContent = `${S.clockName}. Standing: ${repName()}, ${Math.round(S.rep || 0)} of 100${S.ready ? '. Rescue Ready' : ''}.`;
+  if (jtab === 'people') {
+    const nb = document.createElement('h3'); nb.textContent = 'Neighbors'; box.append(nb);
+    const ul = document.createElement('ul'); ul.id = 'plist'; box.append(ul);
+    for (const p of people) {
+      const li = document.createElement('li'), st = stance(p.trust), t = document.createElement('div'); t.className = 'pn';
+      const nm = document.createElement('b'); nm.textContent = p.name;
+      const pill = document.createElement('span'); pill.className = 'pill'; pill.dataset.s = st; pill.textContent = st;
+      t.append(nm, pill);
+      const bar = document.createElement('div'); bar.className = 'bar2';
+      const fill = document.createElement('i'); fill.style.width = ((p.trust + 100) / 2).toFixed(0) + '%'; bar.append(fill);
+      const note = document.createElement('p'); note.className = 'note';
+      note.textContent = p.known ? likeTxt[p.likes] + '. ' + temperTxt[p.temper] + (p === dale ? ' Trusts whoever Tank trusts.' : p.catLady ? ' More cats than anyone has counted.' : '')
+        : dog ? 'Spend time nearby and you will work them out.' : 'Use Sense to read them.';
+      li.append(t, bar, note); ul.append(li);
+    }
+    const tl = jlist(box, 'Around town'), met = S.met || {};
+    const place = { Theo: 'the park', Marla: 'the stage on the square' };
+    for (const h of PLAY.hosts) {
+      const q = QUESTS.filter(q => q.giver() === h), w = h.where || place[h.name] || 'town';
+      if (!met[h.name]) { jli(tl, 'no', 'Someone you have not met', 'Look around ' + w + '.'); continue; }
+      const busy = q.find(q => qSt(q.id) === 1), ask = q.find(q => qSt(q.id) === 0 && (!q.avail || q.avail()));
+      jli(tl, 'yes', h.name, 'Found at ' + w + '. ' + (busy ? 'You are helping: ' + busy.title + '.' : ask ? 'Needs a hand.' : q.some(q => qSt(q.id) === 2) ? 'You helped. They remember.' : h === sam ? 'Might need you after dark.' : 'Doing fine.'));
+    }
+    const sl = jlist(box, 'Shopkeepers'); let n = 0;
+    for (const f of folk) if (f.name && met[f.name]) { n++; jli(sl, 'yes', f.name, f === june ? 'Runs Second Chance Rescue.' : likesYou(f) ? 'Will feed you if you sit and wait.' : 'Not keen on you yet.'); }
+    if (!n) jli(sl, 'no', 'Nobody yet', 'Main Street and the market are to the east.');
+  } else if (jtab === 'missions') {
+    const now = currentMission();
+    if (now) { const l = jlist(box, 'Right now'); jli(l, 'now', now.title(), now.hint()); }
+    const e = jlist(box, `Errands: ${questsDone()} of ${QUESTS.length} done`); let any = 0;
+    for (const q of QUESTS) if (qSt(q.id) === 1) { any++; const li = jli(e, 'go', q.title, q.hint()); if (S.qActive !== q.id) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mini'; b.dataset.q = q.id; b.textContent = 'Do this one first'; li.append(b); } }
+    for (const q of QUESTS) if (qSt(q.id) === 2) { any++; jli(e, 'yes', q.title, 'Done for ' + q.giver().name + '.'); }
+    if (!any) jli(e, 'no', 'None taken on yet', 'Walk up to anyone with a ! over their head.');
+    const m = jlist(box, `Your story: ${MISSIONS.filter(m => S.done[m.id]).length} of ${MISSIONS.length}`);
+    for (const x of MISSIONS) jli(m, S.done[x.id] ? 'yes' : 'no', x.title());
+    const pl = jlist(box, 'Places');
+    for (const [k, l] of [['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'], ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['creek', 'The creek'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']])
+      jli(pl, S.found[k] ? 'yes' : 'no', l);
+    const lines = playLines();
+    if (lines.length || S.ev.mess) { const r = jlist(box, 'Your records'); for (const t of lines) jli(r, 'rec', t); if (S.ev.mess) jli(r, 'rec', 'Things knocked over: ' + S.ev.mess); }
+  } else if (jtab === 'ach') {
+    const got = ACH.filter(a => KEEP.ach[a.id]), a1 = jlist(box, `${got.length} of ${ACH.length} earned`);
+    for (const a of got) jli(a1, 'yes', a.name, a.desc);
+    const a2 = jlist(box, 'Still to earn');
+    for (const a of ACH) if (!KEEP.ach[a.id]) { const p = a.prog && a.prog(); jli(a2, 'no', a.name, a.desc + (p ? ` (${Math.min(p[0], p[1])} of ${p[1]})` : '')); }
+  } else {
+    const h0 = jlist(box, 'The basics'); for (const t of BASICS) jli(h0, 'rec', t);
+    const h1 = jlist(box, 'Hints and instructions you have seen'); for (const t of KEEP.hints) jli(h1, 'rec', t);
+    if (!KEEP.hints.length) jli(h1, 'no', 'Nothing yet', 'Every hint the game shows you is kept here.');
+    if (KEEP.log.length) { const h2 = jlist(box, 'Latest messages'); for (const t of KEEP.log) jli(h2, 'rec', t); }
+  }
+  $('panel').scrollTop = top;
+}
+$('jtabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; jtab = b.dataset.t; $('panel').scrollTop = 0; renderPanel(); $('panel').scrollTop = 0; });
+$('jbody').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { S.qActive = b.dataset.q; renderPanel(); drawObjective(); } });
+
+/* ---------- the slim top line: objective, arrow and distance; the map comes out when you ask for it ---------- */
+let mapOn = false, objOpenT = 0, objLast = '';
+function toggleMap(on) { mapOn = on === undefined ? !mapOn : on; objOpenT = 0; drawObjective(); drawMap(); }
+$('objline').addEventListener('click', () => toggleMap());
+$('map').addEventListener('click', () => toggleMap(false));
+const ALERT_SHORT = () => cop.down > 0 ? 'Officer is down' : cop.state === 'chase' ? 'Animal control! Run' : cop.state === 'approach' ? 'He has seen you' : cop.state === 'search' ? 'He is looking for you' : `Animal control ${Math.round(Math.hypot(cop.x - P.x, cop.z - P.z))} m`;
+function objArrow() {
+  const m = currentMission(), mk = m && m.mark && m.mark(), a = $('objA');
+  a.style.display = mk ? '' : 'none'; $('objD').textContent = '';
+  if (!mk) return;
+  const d = Math.hypot(mk[0] - P.x, mk[1] - P.z), rel = angDiff(Math.atan2(mk[0] - P.x, mk[1] - P.z), camYaw);
+  a.style.transform = `rotate(${(-rel).toFixed(2)}rad)`;
+  $('objD').textContent = Math.round(d) + ' m';
+}
+
+/* ---------- playing with friends: up to four strays in one town ---------- */
+// Phones talk straight to each other (WebRTC). The Supabase channel only introduces them, and carries a slower
+// copy of the same messages for a pair of phones whose networks will not connect directly.
+// Nothing typed ever travels: names, sayings and looks are all numbers that point into the lists below.
+const MPC = Object.assign({ url: 'wss://hbmniyysdeabhtpvpxkd.supabase.co/realtime/v1/websocket', rest: 'https://hbmniyysdeabhtpvpxkd.supabase.co/rest/v1/rpc/hit', key: 'sb_publishable_n5R-_YLddb48oE2IEvBlLg_A-N9m8jH', max: 4,
+  ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], relayOnly: false }, window.RR_TEST || {});
+const SRC = /\/beta\//.test(location.pathname) ? 'beta' : 'live';
+// the counter: a tally by day of visits, games started and store taps. No names, no ids, nothing about who.
+function count(kind) {
+  if (navigator.webdriver && !window.RR_TEST) return Promise.resolve(0);
+  return fetch(MPC.rest, { method: 'POST', headers: { apikey: MPC.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kind: kind, p_src: SRC }), keepalive: true })
+    .then(r => r.ok ? r.json() : 0).catch(() => 0);
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href*="rescueready.shop"]'); if (a) count('store'); }, true);
+
+const MP_NAMES = ['Pepper', 'Mango', 'Ziggy', 'Waffles', 'Clover', 'Rocket', 'Noodle', 'Maple', 'Domino', 'Peaches', 'Turbo', 'Juniper', 'Pickles', 'Comet', 'Hazel', 'Bandit', 'Olive', 'Nugget', 'Willow', 'Ranger', 'Poppy', 'Gizmo', 'Sunny', 'Moose'];
+const MP_COL = ['#7fd1ff', '#ff9d7a', '#b7f07f', '#e6a8ff', '#ffe27a', '#7ff0d0'];
+const MP_SAY = ['Follow me!', 'Over here!', 'Race you!', 'Good one!', 'Ha ha!', 'Wait for me!', 'Food here!', 'Look out!'];
+const colOf = nm => MP_COL[nm % MP_COL.length];
+const rid = (n, abc) => { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x => abc[x % abc.length]).join(''); };
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const cleanCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const num = (v, lo, hi, d) => typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : (d === undefined ? lo : d);
+
+const NET = { id: rid(10, 'abcdefghijkmnpqrstuvwxyz23456789'), nm: KEEP.nm >= 0 && KEEP.nm < MP_NAMES.length ? KEEP.nm : Math.floor(Math.random() * MP_NAMES.length),
+  room: null, ws: null, up: false, ref: 1, hb: null, retry: 0, peers: new Map(), at: 0, sendT: 0, relT: 0, atkN: 0, note: '', said: 0 };
+const peerIds = () => [...NET.peers.keys()];
+const nameOf = id => id === NET.id ? MP_NAMES[NET.nm] : NET.peers.has(id) ? MP_NAMES[NET.peers.get(id).nm] : 'A friend';
+
+/* ---- the introduction channel ---- */
+function wsSend(ev, payload, topic) {
+  const w = NET.ws;
+  if (w && w.readyState === 1) w.send(JSON.stringify({ topic: topic || 'realtime:rr-' + NET.room, event: ev, payload, ref: String(NET.ref++), join_ref: '1' }));
+}
+const cast = m => { if (NET.up) wsSend('broadcast', { type: 'broadcast', event: 'm', payload: Object.assign({ from: NET.id }, m) }); };
+function wsOpen() {
+  if (!NET.room) return;
+  clearTimeout(NET.reT);
+  if (NET.ws) { NET.ws.onclose = null; try { NET.ws.close(); } catch (e) { /* already gone */ } }
+  let w;
+  try { w = new WebSocket(MPC.url + '?apikey=' + encodeURIComponent(MPC.key) + '&vsn=1.0.0'); } catch (e) { NET.note = 'This browser could not open the connection.'; return; }
+  NET.ws = w; NET.up = false;
+  w.onopen = () => wsSend('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+  w.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.event === 'phx_reply' && m.topic !== 'phoenix' && !NET.up) {
+      if (m.payload && m.payload.status === 'ok') { NET.up = true; NET.retry = 0; NET.note = ''; cast({ t: 'hello', nm: NET.nm, look: myLook() }); friendsDraw(); }
+      else { NET.note = 'The town is not answering. Trying again.'; w.close(); }
+    } else if (m.event === 'broadcast' && m.payload && m.payload.payload) onCast(m.payload.payload);
+  };
+  w.onclose = () => { NET.up = false; if (NET.ws === w && NET.room) { NET.reT = setTimeout(wsOpen, Math.min(15000, 1000 * 2 ** NET.retry++)); if (!NET.peers.size) NET.note = 'Looking for a connection.'; friendsDraw(); } };
+  w.onerror = () => { /* onclose follows */ };
+  clearInterval(NET.hb); NET.hb = setInterval(() => wsSend('heartbeat', {}, 'phoenix'), 25000);
+}
+const myLook = () => ({ sp: S.species === 'cat' ? 1 : 0, br: Math.max(0, BREEDS[S.species === 'cat' ? 'cat' : 'dog'].findIndex(b => b.id === S.breed)), sz: S.size === 'large' ? 1 : 0, co: S.coat === 'scruffy' ? 1 : 0, cl: S.collar ? 1 : 0, fu: S.fur === undefined ? -1 : S.fur, ey: S.eye === undefined ? -1 : S.eye });
+function onCast(m) {
+  if (!m || typeof m.from !== 'string' || m.from === NET.id || m.from.length > 16 || (m.to && m.to !== NET.id)) return;
+  const known = NET.peers.has(m.from);
+  if (m.t === 'hello') {
+    if (!known && NET.peers.size >= MPC.max - 1) { cast({ t: 'full', to: m.from }); return; }
+    peerMeet(m); cast({ t: 'here', to: m.from, nm: NET.nm, look: myLook() });
+  } else if (m.t === 'here') { if (known || NET.peers.size < MPC.max - 1) peerMeet(m); }
+  else if (m.t === 'full') { if (!NET.peers.size || Date.now() - NET.at < 6000) { leaveRoom(true); NET.note = 'That town already has four strays in it. Start your own, or ask for a turn.'; friendsOpen(); } }
+  else if (!known) return;
+  else if (m.t === 'bye') peerDrop(m.from);
+  else if (m.t === 'sig') onSig(NET.peers.get(m.from), m.d);
+  else if (m.t === 'st') onState(NET.peers.get(m.from), m.s, true);
+  else if (m.t === 'ev') onEvent(NET.peers.get(m.from), m.d);
+}
+
+/* ---- one friend ---- */
+function peerMeet(m) {
+  let p = NET.peers.get(m.from);
+  const nm = Math.floor(num(m.nm, 0, MP_NAMES.length - 1));
+  if (!p) {
+    p = { id: m.from, nm, x: P.x, y: 0, z: P.z, tx: P.x, ty: 0, tz: P.z, vx: 0, vz: 0, head: 0, th: 0, sp: 0, fl: 0, seen: performance.now(), got: false, look: '', a: null, tag: mkTag(''), ev: null, st: null, pc: null, cand: [], jump: true };
+    p.voice = text => peerVoice(p, text);
+    NET.peers.set(m.from, p);
+    toast(MP_NAMES[nm] + ' is here.', 3); SND.found(); S.ev.friends = 1;
+  }
+  p.nm = nm; p.seen = performance.now();
+  if (nm === NET.nm && NET.id > m.from) { do NET.nm = Math.floor(Math.random() * MP_NAMES.length); while (peerIds().some(i => NET.peers.get(i).nm === NET.nm)); sendAll({ e: 'look', nm: NET.nm, look: myLook() }); }
+  peerLook(p, m.look);
+  if (!(p.ev && p.ev.readyState === 'open') && NET.id < m.from && !MPC.relayOnly) rtcStart(p, true);
+  friendsDraw();
+}
+function peerLook(p, L) {
+  if (!L || typeof L !== 'object') L = {};
+  const cat = L.sp === 1, list = BREEDS[cat ? 'cat' : 'dog'], hex = v => v >= 0 && v <= 0xffffff ? Math.floor(v) : undefined;
+  const o = { species: cat ? 'cat' : 'dog', breed: list[Math.floor(num(L.br, 0, list.length - 1))].id, size: L.sz === 1 ? 'large' : 'small', coat: L.co === 1 ? 'scruffy' : 'clean', collar: L.cl === 1, color: hex(L.fu), eye: hex(L.ey) };
+  const key = JSON.stringify(o);
+  if (key === p.look) return;
+  p.look = key; p.cat = cat; p.big = L.sz === 1;
+  if (p.a) scene.remove(p.a.g);
+  p.a = buildAnimal(o); p.a.g.userData.dyn = true; scene.add(p.a.g); shadows(p.a.g); p.a.g.visible = false;
+}
+function peerVoice(p, text) {
+  const sp = spat(p); if (sp.vol < .02) return;
+  if (/WOOF|Arf/.test(text)) { p.a.jawT = .25; SND.bark(p.big ? 150 : 310, sp.vol, sp.pan); } else if (/Mrow/.test(text)) SND.meow(p.big ? 430 : 560, sp.vol, sp.pan);
+  else if (/GRR/.test(text)) SND.growl(sp.vol, sp.pan); else if (/Hss/.test(text)) SND.hiss(sp.vol, sp.pan);
+}
+function peerDrop(id) {
+  const p = NET.peers.get(id); if (!p) return;
+  NET.peers.delete(id);
+  rtcStop(p); if (p.a) scene.remove(p.a.g); p.tag.el.remove();
+  toast(MP_NAMES[p.nm] + ' has gone home.', 3);
+  if (GAME) gameLost(id);
+  friendsDraw();
+}
+/* ---- the direct line between two phones ---- */
+function rtcStop(p) { for (const k of ['ev', 'st']) { if (p[k]) { p[k].onclose = p[k].onmessage = null; try { p[k].close(); } catch (e) { /* closed */ } p[k] = null; } } if (p.pc) { p.pc.onicecandidate = p.pc.ondatachannel = p.pc.onconnectionstatechange = null; try { p.pc.close(); } catch (e) { /* closed */ } p.pc = null; } p.cand = []; }
+function rtcStart(p, offer) {
+  if (typeof RTCPeerConnection === 'undefined') return;
+  rtcStop(p);
+  const pc = p.pc = new RTCPeerConnection({ iceServers: MPC.ice });
+  pc.onicecandidate = e => { if (e.candidate) cast({ t: 'sig', to: p.id, d: { c: e.candidate.toJSON() } }); };
+  const wire = ch => {
+    if (ch.label === 'st') p.st = ch; else p.ev = ch;
+    ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!NET.peers.has(p.id)) return; if (m.s) onState(p, m.s, false); else onEvent(p, m); };
+    if (ch.label === 'ev') { ch.onopen = () => { p.tries = 0; friendsDraw(); }; ch.onclose = () => { p.ev = null; friendsDraw(); }; }
+  };
+  pc.ondatachannel = e => wire(e.channel);
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && p.pc === pc && NET.id < p.id && (p.tries = (p.tries || 0) + 1) < 3) setTimeout(() => { if (NET.peers.has(p.id) && p.pc === pc) rtcStart(p, true); }, 4000 * p.tries); };
+  if (offer) {
+    wire(pc.createDataChannel('ev')); wire(pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 }));
+    pc.createOffer().then(d => pc.setLocalDescription(d)).then(() => cast({ t: 'sig', to: p.id, d: { s: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } } })).catch(() => {});
+  }
+}
+async function onSig(p, d) {
+  if (!d || MPC.relayOnly) return;
+  try {
+    if (d.s && d.s.type === 'offer') {
+      const early = p.pc ? [] : p.cand; rtcStart(p, false); const pc = p.pc; if (!pc) return;
+      await pc.setRemoteDescription(d.s);
+      for (const c of early.concat(p.cand)) await pc.addIceCandidate(c).catch(() => {});
+      p.cand = [];
+      await pc.setLocalDescription(await pc.createAnswer());
+      cast({ t: 'sig', to: p.id, d: { s: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } } });
+    } else if (d.s && d.s.type === 'answer' && p.pc && p.pc.signalingState === 'have-local-offer') {
+      await p.pc.setRemoteDescription(d.s);
+      const q = p.cand; p.cand = []; for (const c of q) await p.pc.addIceCandidate(c).catch(() => {});
+    } else if (d.c) { if (p.pc && p.pc.remoteDescription) await p.pc.addIceCandidate(d.c); else if (p.cand.length < 60) p.cand.push(d.c); }
+  } catch (e) { /* the slower route carries on */ }
+}
+const direct = (p, k) => p[k] && p[k].readyState === 'open';
+function sendTo(p, m) { if (direct(p, 'ev')) p.ev.send(JSON.stringify(m)); else cast({ t: 'ev', to: p.id, d: m }); }
+function sendAll(m) { for (const p of NET.peers.values()) sendTo(p, m); }
+
+/* ---- where everybody is ---- */
+const r2 = v => Math.round(v * 100) / 100;
+function myState() {
+  const fl = (P.sitting ? 1 : 0) | (!P.grounded ? 2 : 0) | (P.charge > 0 ? 4 : 0) | (P.busy > 0 ? 8 : 0) | (GAME ? 16 : 0) | (S.paused ? 32 : 0);
+  return [r2(P.x), r2(P.y), r2(P.z), r2(P.head), r2(P.speed), fl];
+}
+function onState(p, s, slow) {
+  if (!Array.isArray(s) || (slow && direct(p, 'st'))) return;
+  const now = performance.now(), dt = Math.max(.03, (now - p.seen) / 1000), x = num(s[0], -62, 233), y = num(s[1], 0, 30), z = num(s[2], -99, 91);
+  p.fl = num(s[5], 0, 63) | 0; p.sp = num(s[4], 0, 14); p.th = num(s[3], -1e4, 1e4);
+  if (!p.got || Math.hypot(x - p.x, z - p.z) > 18) { p.x = x; p.y = y; p.z = z; p.head = p.th; p.vx = p.vz = 0; }
+  else { p.vx = clamp((x - p.tx) / dt, -14, 14); p.vz = clamp((z - p.tz) / dt, -14, 14); }
+  p.tx = x; p.ty = y; p.tz = z; p.seen = now; p.got = true;
+  if (NET.follow && S.started) { NET.follow = false; if (!(p.fl & 16) && !GAME) { S.fade = .9; const n = NET.peers.size; putMe(x + (n % 2 ? 1.6 : -1.6), z + (n > 1 ? 1.4 : 0)); } }      // you arrive beside your friend
+}
+function onEvent(p, m) {
+  if (!m || typeof m !== 'object') return;
+  p.seen = performance.now();
+  if (m.e === 'look') { p.nm = Math.floor(num(m.nm, 0, MP_NAMES.length - 1)); peerLook(p, m.look); friendsDraw(); }
+  else if (m.e === 'v') { say(p, m.k === 1 ? (p.cat ? 'Hsss!' : 'GRRR!') : p.cat ? 'Mrow.' : p.big ? 'WOOF!' : 'Arf!', 1.2); }
+  else if (m.e === 'say') { const t = MP_SAY[Math.floor(num(m.i, 0, MP_SAY.length - 1))]; say(p, t, 3); if (Math.hypot(p.x - P.x, p.z - P.z) > 25) toast(MP_NAMES[p.nm] + ': ' + t, 2.6); }
+  else if (m.e === 'atk') p.atk = .42;
+  else if (m.e === 'bye') peerDrop(p.id);
+  else if (m.g) onGame(p, m);
+}
+PLAY_DID.push(w => { if (!NET.peers.size) return; if (w === 'voice') sendAll({ e: 'v', k: 0 }); else if (w === 'warn') sendAll({ e: 'v', k: 1 }); else if (w === 'attack') sendAll({ e: 'atk' }); });
+function saySomething(i) { if (performance.now() - NET.said < 900) return; NET.said = performance.now(); say(player, MP_SAY[i], 2.4); sendAll({ e: 'say', i }); $('sayBox').hidden = true; }
+
+function netTick(dt) {
+  if (!NET.room) return;
+  const now = performance.now();
+  if (S.started && NET.peers.size) {
+    if ((NET.sendT -= dt) <= 0) { NET.sendT = 1 / 14; const m = JSON.stringify({ s: myState() }); for (const p of NET.peers.values()) if (direct(p, 'st') && p.st.bufferedAmount < 4000) p.st.send(m); }
+    if ((NET.relT -= dt) <= 0) { NET.relT = .22; if ([...NET.peers.values()].some(p => !direct(p, 'st'))) cast({ t: 'st', s: myState() }); }
+  }
+  for (const p of [...NET.peers.values()]) {
+    if (now - p.seen > 25000) { peerDrop(p.id); continue; }
+    if (!p.a || !p.got || !S.started) { if (p.a) p.a.g.visible = false; p.tag.el.style.display = 'none'; continue; }
+    const age = Math.min(.3, (now - p.seen) / 1000), k = 1 - Math.exp(-(direct(p, 'st') ? 11 : 6) * dt), still = p.sp < .1;
+    p.x += (p.tx + (still ? 0 : p.vx * age) - p.x) * k; p.z += (p.tz + (still ? 0 : p.vz * age) - p.z) * k; p.y += (p.ty - p.y) * Math.min(1, 14 * dt);
+    p.head = turnToward(p.head, p.th, 10 * dt);
+    const hide = GAME && gameHides(p.id), a = p.a;
+    a.g.visible = !(hide === 2);
+    a.g.position.set(p.x, p.y, p.z); a.g.rotation.y = p.head;
+    animAnimal(a, dt, p.fl & 8 ? 0 : p.sp, !!(p.fl & 1), TG, still, !!(p.fl & 2), 0);
+    if (p.atk > 0) { p.atk -= dt; a.inner.position.z = Math.sin(clamp(p.atk / .42, 0, 1) * PI) * .3; } else a.inner.position.z = 0;
+    const d = Math.hypot(p.x - P.x, p.z - P.z), b = p.tag.el.querySelector('b'), t = MP_NAMES[p.nm] + (GAME && GAME.it === p.id && GAME.k === 'tag' ? ' is IT' : '') + (d > 30 ? '  ' + Math.round(d) + ' m' : '');
+    if (b.textContent !== t) b.textContent = t;
+    b.style.color = colOf(p.nm);
+    if (hide) { p.tag.say.style.display = 'none'; p.tag.el.style.display = 'none'; if (p.tag.t > 0) p.tag.t -= dt; } else updTag(p, p.x, p.y + (p.cat ? .85 : 1.25) * a.scale, p.z, true, dt);
+  }
+  if (GAME) gameTick(dt);
+}
+PLAY_MAPS.push(g => {
+  for (const p of NET.peers.values()) { if (!p.got || (GAME && gameHides(p.id))) continue; g.fillStyle = colOf(p.nm); g.strokeStyle = '#101826'; g.lineWidth = 1; g.beginPath(); g.arc(mx(p.x), mz(p.z), 3.2, 0, 7); g.fill(); g.stroke(); }
+});
+
+/* ---- rooms ---- */
+const roomUrl = () => location.origin + location.pathname + '?room=' + NET.room;
+function joinRoom(code, mine) {
+  if (NET.room) leaveRoom(true);
+  NET.room = code; NET.at = Date.now(); NET.note = ''; NET.retry = 0;
+  try { history.replaceState(null, '', roomUrl()); } catch (e) { /* the link still works */ }
+  NET.follow = !mine;
+  count(mine ? 'room' : 'join');
+  if (S.started) wsOpen();
+  friendsDraw();
+}
+function leaveRoom(quiet) {
+  if (!NET.room) return;
+  if (GAME) gameQuit();
+  sendAll({ e: 'bye' }); cast({ t: 'bye' });
+  for (const p of NET.peers.values()) { rtcStop(p); if (p.a) scene.remove(p.a.g); p.tag.el.remove(); }
+  NET.peers.clear(); NET.room = null; NET.up = false; clearInterval(NET.hb); clearTimeout(NET.reT);
+  if (NET.ws) { const w = NET.ws; NET.ws = null; w.onclose = null; setTimeout(() => { try { w.close(); } catch (e) { /* gone */ } }, 200); }
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* fine */ }
+  if (!quiet) toast('You are on your own again.', 3);
+  friendsDraw();
+}
+addEventListener('pagehide', () => { if (NET.room) { sendAll({ e: 'bye' }); cast({ t: 'bye' }); } });
+document.addEventListener('visibilitychange', () => {                  // back from another app: phones drop the line while a page is hidden
+  if (document.hidden || !NET.room || !S.started) return;
+  for (const p of NET.peers.values()) p.seen = performance.now();
+  if (!NET.ws || NET.ws.readyState > 1) { NET.retry = 0; wsOpen(); } else cast({ t: 'hello', nm: NET.nm, look: myLook() });
+});
+function putMe(x, z) {                                                 // somewhere close by with room to stand
+  for (let r = 0; r < 5; r += .6) for (let k = 0; k < 8; k++) {
+    const nx = x + Math.cos(k * .785) * r, nz = z + Math.sin(k * .785) * r;
+    if (blocked(nx, nz, 0, .4, false, NaN, NaN) || Math.hypot(nx - POND.x, nz - POND.z) < POND.r) continue;
+    S.jail = false; S.carry = null;
+    Object.assign(P, { x: nx, z: nz, y: 0, vy: 0, px: 0, pz: 0, charge: 0, sitting: false, busy: 0, dig: null, act: null, loot: null, atkT: 0, rail: null });
+    camera.position.set(nx - Math.sin(camYaw) * 6, 3, nz - Math.cos(camYaw) * 6); camLook.set(nx, .6, nz);
+    return;
+  }
+}
+function goTo(id) {
+  const p = NET.peers.get(id);
+  if (!p || !p.got || GAME) return;
+  if (PLAY.now) PLAY.now.stop('left');
+  S.fade = .9; putMe(p.tx, p.tz); friendsClose();
+}
+
+/* ---- the friends card ---- */
+const GAMES = {
+  paws: { name: 'Golden paw rush', line: 'Eighteen paws loose in the park. Grab the most.' },
+  race: { name: 'Town dash', line: 'Through every ring, from Maple Street to the square.' },
+  tag: { name: 'Tag', line: 'Do not be IT. Least time as IT wins.' },
+  hide: { name: 'Hide and seek', line: 'One seeks, everyone else finds a good spot.' },
+};
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function friendsDraw() {
+  const n = NET.room ? NET.peers.size + 1 : 0;
+  $('frN').textContent = n ? n + '/4' : ''; $('frN').hidden = !n; $('btnSay').hidden = !(S.started && NET.peers.size); if (!NET.peers.size) $('sayBox').hidden = true;
+  if ($('friends').hidden) return;
+  const b = $('frBody');
+  if (!NET.room) {
+    b.innerHTML = `<p class="lede">Up to four strays can share this town. Send a friend your link, and when they open it they are standing next to you. No sign-up, no typing, no chat with strangers.</p>
+      ${NET.note ? `<p class="frnote">${esc(NET.note)}</p>` : ''}
+      <button class="go" type="button" data-f="new">Invite friends</button>
+      <div class="frjoin"><label for="frCode">Got a town code?</label><div class="frrow"><input id="frCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6 letters"><button type="button" class="frbtn" data-f="join">Join</button></div></div>`;
+    return;
+  }
+  const rows = [`<li><i style="background:${colOf(NET.nm)}"></i><b>${MP_NAMES[NET.nm]}</b><span>You</span><button type="button" class="frbtn" data-f="name">New name</button></li>`];
+  for (const p of NET.peers.values()) rows.push(`<li><i style="background:${colOf(p.nm)}"></i><b>${MP_NAMES[p.nm]}</b><span>${p.cat ? 'Cat' : 'Dog'}${direct(p, 'ev') ? '' : ', slower connection'}</span><button type="button" class="frbtn" data-f="go" data-id="${esc(p.id)}"${GAME ? ' disabled' : ''}>Go to</button></li>`);
+  const alone = !NET.peers.size;
+  b.innerHTML = `<p class="frcode">Town code <b>${NET.room}</b></p>
+    ${NET.note ? `<p class="frnote">${esc(NET.note)}</p>` : ''}
+    <button class="go" type="button" data-f="share">Send the invite link</button><p class="fine" id="frCopied">Only send it to people you know. Anyone with the link can walk in.</p>
+    <h3 class="shelfh">In town, ${NET.peers.size + 1} of 4</h3><ul class="frlist">${rows.join('')}</ul>
+    <h3 class="shelfh">Games together</h3>
+    ${alone ? '<p class="fine">These open up when a friend arrives.</p>' : ''}
+    <div class="frgames">${Object.keys(GAMES).map(k => `<button type="button" data-f="game" data-k="${k}"${alone || GAME ? ' disabled' : ''}><b>${GAMES[k].name}</b><span>${GAMES[k].line}</span></button>`).join('')}</div>
+    <div class="row">${GAME ? '<button type="button" data-f="quit">Leave this game</button>' : ''}<button type="button" data-f="leave">Leave this town</button></div>`;
+}
+function friendsOpen() { $('friends').hidden = false; $('panel').hidden = true; friendsDraw(); }
+function friendsClose() { $('friends').hidden = true; }
+async function shareRoom() {
+  const url = roomUrl(), data = { title: 'Rescue Ready', text: 'Come be a stray with me. Pick a dog or a cat and meet me in town:', url };
+  try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const el = $('frCopied');
+  try { await navigator.clipboard.writeText(url); if (el) el.textContent = 'Link copied. Paste it to your friend.'; } catch (e) { if (el) { el.textContent = url; el.style.userSelect = el.style.webkitUserSelect = 'all'; } }
+}
+$('friends').addEventListener('click', e => {
+  if (e.target === $('friends')) { friendsClose(); return; }
+  const b = e.target.closest('[data-f]'); if (!b || b.disabled) return;
+  const f = b.dataset.f;
+  if (f === 'close') friendsClose();
+  else if (f === 'new') { joinRoom(rid(6, CODE_ABC), true); }
+  else if (f === 'join') { const c = cleanCode($('frCode').value); if (c.length === 6) joinRoom(c, false); else { NET.note = 'A town code is six letters and numbers.'; friendsDraw(); } }
+  else if (f === 'share') shareRoom();
+  else if (f === 'name') { do NET.nm = Math.floor(Math.random() * MP_NAMES.length); while (peerIds().some(i => NET.peers.get(i).nm === NET.nm)); KEEP.nm = NET.nm; keepSave(); sendAll({ e: 'look', nm: NET.nm, look: myLook() }); friendsDraw(); }
+  else if (f === 'go') goTo(b.dataset.id);
+  else if (f === 'game') gameStart(b.dataset.k);
+  else if (f === 'quit') { gameQuit(); friendsDraw(); }
+  else if (f === 'leave') { leaveRoom(); }
+});
+$('btnFriends').addEventListener('click', () => $('friends').hidden ? friendsOpen() : friendsClose());
+$('btnSay').addEventListener('click', () => { $('sayBox').hidden = !$('sayBox').hidden; });
+$('sayBox').innerHTML = MP_SAY.map((t, i) => `<button type="button" data-i="${i}">${t}</button>`).join('');
+$('sayBox').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saySomething(+b.dataset.i); });
+
+/* ---------- the games ---------- */
+// Whoever starts a game keeps its score. Everyone else reports what happened to them, and hears back what counted.
+let GAME = null;
+const PARK = [-54, 52, -70, -39.5], TAGF = [-50, 0, -70, -39.5], STREET = [-60.5, 60.5, -35, 38];
+const DASH = [[-14, 3.4], [2.8, 12], [3, 34], [3, 57], [28, 58.6], [62, 58.6], [100, 58.6], [113.8, 50], [113.8, 28], [109, 10]];
+const GSET = { paws: { t: 75, at: [-4, -46], r: PARK }, race: { t: 120, at: [-34, 3.2] }, tag: { t: 90, at: [-30, -52], r: TAGF }, hide: { t: 110, at: [-10, 3.2], r: STREET, wait: 25 } };
+const mpFrozen = () => !!GAME && (GAME.cd > 0 || (GAME.k === 'hide' && GAME.it === NET.id && GAME.wait > 0));
+const inside = (x, z, r) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
+const RUSH = { ms: [] };
+function gameHides(id) {                                                // 1: no name tag or map dot, 2: not drawn at all
+  if (GAME.k !== 'hide' || GAME.it !== NET.id || GAME.found.includes(id) || !GAME.ids.includes(id)) return 0;
+  return GAME.wait > 0 || GAME.cd > 0 ? 2 : 1;
+}
+function gameStart(k) {
+  if (!NET.peers.size || GAME || !GAMES[k]) return;
+  if ([...NET.peers.values()].some(p => p.fl & 16)) { NET.note = 'Your friends are in the middle of a game. Try again when it ends.'; friendsDraw(); return; }
+  const ids = [NET.id, ...peerIds()], m = { g: 'start', k, ids, n: Math.floor(Math.random() * 1e9) };
+  if (k === 'paws') {
+    m.pts = [];
+    for (let i = 0; i < 900 && m.pts.length < 18; i++) {
+      const x = rand(PARK[0], PARK[1]), z = rand(PARK[2] + 1, PARK[3] - 1);
+      if (blocked(x, z, 0, .8, false, NaN, NaN) || Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.6 || Math.hypot(x - GSET.paws.at[0], z - GSET.paws.at[1]) < 6 || m.pts.some(p => Math.hypot(p[0] - x, p[1] - z) < 5)) continue;
+      m.pts.push([r2(x), r2(z)]);
+    }
+  }
+  if (k === 'tag' || k === 'hide') m.it = ids[Math.floor(Math.random() * ids.length)];
+  sendAll(m); gameBegin(m, NET.id);
+}
+function gameBegin(m, ref) {
+  const k = m.k, set = GSET[k];
+  if (!set || !Array.isArray(m.ids)) return;
+  const ids = m.ids.filter(i => i === NET.id || NET.peers.has(i)).slice(0, 4);
+  if (!ids.includes(NET.id)) return;
+  if (k === 'paws' && !Array.isArray(m.pts)) return;
+  if (GAME) gameClear();
+  if (PLAY.now) PLAY.now.stop('left');
+  if (!$('shop').hidden) closeShop();
+  if (!$('ending').hidden) { $('ending').hidden = true; }
+  S.paused = false; friendsClose(); $('panel').hidden = true; toggleMap(false);
+  GAME = { k, ref, ids, cd: 4, t: set.t, wait: set.wait || 0, sc: {}, it: ids.includes(m.it) ? m.it : null, found: [], got: {}, mine: {}, i: 0, safe: 0, fin: [], prog: {}, itT: {}, run: P.run, over: 0, beat: 0, said: 0,
+    pts: (m.pts || []).slice(0, 30).map(p => [num(p && p[0], -60, 60, 0), num(p && p[1], -90, 90, 0)]) };
+  for (const i of ids) { GAME.sc[i] = 0; GAME.itT[i] = 0; GAME.prog[i] = 0; }
+  P.run = k === 'tag' && GAME.it === NET.id ? 8 : 7;
+  S.hunger = Math.max(S.hunger, 50); S.health = Math.max(S.health, 60); S.heat = 0;
+  if (cop.state !== 'patrol') cop.state = 'patrol';
+  S.fade = 1.1; S.jail = false;
+  const at = set.at, s = ids.slice().sort().indexOf(NET.id);
+  putMe(at[0] + (k === 'race' ? 0 : (s % 2) * 2), at[1] + (k === 'race' ? (s - 1.5) * 1.1 : (s >> 1) * 2));
+  if (k === 'race') { P.head = PI / 2; camYaw = PI / 2; }
+  S.ev.mpk = S.ev.mpk || {}; S.ev.mpk[k] = 1; count('mpgame');
+  const how = { paws: 'Golden paw rush. Run through the paws before anyone else does.', race: 'Town dash. Through every ring in order. First to the square wins.', tag: GAME.it === NET.id ? 'Tag. You are IT. Touch somebody.' : `Tag. ${nameOf(GAME.it)} is IT. Keep away.`,
+    hide: GAME.it === NET.id ? 'Hide and seek. You are seeking. Eyes shut while they hide.' : `Hide and seek. ${nameOf(GAME.it)} is seeking. You have 25 seconds to hide on this street.` }[k];
+  toast(how, 5); keepHint(how.replace(/^.*?\. /, x => x));
+  playStart({ id: 'mp', title: gameTitle, hint: gameHint, mark: () => GAME && GAME.k === 'race' ? DASH[GAME.i] : null, upd() {}, stop() { gameQuit(); } });
+  friendsDraw();
+}
+const gameTitle = () => GAME ? GAMES[GAME.k].name : '';
+function gameHint() {
+  const G = GAME; if (!G) return '';
+  if (G.cd > 0) return 'Starting in ' + Math.ceil(G.cd) + '.';
+  const rank = G.ids.map(i => [i, G.sc[i] || 0]).sort((a, b) => b[1] - a[1]);
+  if (G.k === 'paws') return mmss(G.t) + ' left. ' + rank.map(([i, n]) => (i === NET.id ? 'You' : nameOf(i)) + ' ' + n).join(', ');
+  if (G.k === 'race') return G.i >= DASH.length ? 'Finished. Waiting for the rest.' : `Ring ${G.i + 1} of ${DASH.length}. ` + G.ids.filter(i => i !== NET.id).map(i => nameOf(i) + ' ' + (G.prog[i] || 0)).join(', ');
+  if (G.k === 'tag') return mmss(G.t) + ' left. ' + (G.it === NET.id ? 'You are IT. Touch somebody.' : nameOf(G.it) + ' is IT.');
+  if (G.wait > 0) return G.it === NET.id ? 'Counting. Eyes open in ' + Math.ceil(G.wait) + '.' : 'Hide! ' + Math.ceil(G.wait) + ' seconds.';
+  return mmss(G.t) + ' left. ' + (G.it === NET.id ? `Found ${G.found.length} of ${G.ids.length - 1}.` : G.found.includes(NET.id) ? 'You were found.' : 'Stay hidden.');
+}
+function toRef(m) { if (GAME.ref === NET.id) onGame(null, m); else { const p = NET.peers.get(GAME.ref); if (p) sendTo(p, m); } }
+function tellAll(m) { sendAll(m); onGame({ id: NET.id }, m); }
+function onGame(p, m) {                                                 // p is null when I report to myself as the score keeper
+  const from = p ? p.id : NET.id;
+  if (m.g === 'start') { if (!GAME || from < GAME.ref || GAME.ref === from) { if (Array.isArray(m.ids) && m.ids.includes(NET.id)) gameBegin(m, from); } return; }
+  const G = GAME; if (!G) return;
+  if (m.g === 'quit') { gameLost(from); return; }
+  if (m.g === 'cp') { G.prog[from] = Math.floor(num(m.n, 0, DASH.length)); return; }
+  if (G.ref === NET.id) {                                              // reports, to the score keeper
+    if (m.g === 'grab' && G.k === 'paws') { const i = m.i | 0; if (G.pts[i] && !G.got[i] && G.ids.includes(from)) { G.got[i] = from; G.sc[from]++; tellAll({ g: 'paw', i, id: from, sc: G.sc }); } }
+    else if (m.g === 'fin' && G.k === 'race') { if (!G.fin.some(f => f[0] === from)) { G.fin.push([from, num(m.t, 0, 999)]); if (G.fin.length === 1) G.t = Math.min(G.t, 25); } }
+    else if (m.g === 'touch' && G.k === 'tag') { if (G.it === from && G.safe <= 0 && G.ids.includes(m.id) && m.id !== from) { G.safe = 2.5; tellAll({ g: 'it', id: m.id }); } }
+    else if (m.g === 'spot' && G.k === 'hide') { if (G.it === from && G.ids.includes(m.id) && m.id !== from && !G.found.includes(m.id)) tellAll({ g: 'found', id: m.id }); }
+  }
+  if (from !== G.ref) return;                                          // from here on, only the score keeper is listened to
+  if (m.g === 'paw') { const i = m.i | 0; G.got[i] = m.id; for (const id of G.ids) G.sc[id] = num(m.sc && m.sc[id], 0, 99); if (m.id === NET.id) SND.paw(); else SND.ting(.6); }
+  else if (m.g === 'it') { if (!G.ids.includes(m.id)) return; G.it = m.id; G.safe = 2.5; P.run = m.id === NET.id ? 8 : 7; toast(m.id === NET.id ? 'You are IT!' : nameOf(m.id) + ' is IT!', 2); SND.cue(); }
+  else if (m.g === 'found') { if (!G.found.includes(m.id)) G.found.push(m.id); toast(m.id === NET.id ? 'Found you!' : nameOf(m.id) + ' was found!', 2.4); SND.cue(); }
+  else if (m.g === 'end') gameOver(m);
+}
+function gameTick(dt) {
+  const G = GAME, set = GSET[G.k];
+  cop.grace = Math.max(cop.grace, 6); S.powerCd = Math.max(S.powerCd, .3); S.inv = Math.max(S.inv, .2);
+  if (G.cd > 0) { const a = Math.ceil(G.cd); G.cd -= dt; if (Math.ceil(G.cd) !== a) { if (G.cd > 0) SND.ting(1); else { SND.whistle(); } } if (G.k === 'race') ringsDraw(DASH, G.i); if (G.k === 'hide' && G.it === NET.id) S.fade = 1; rushDraw(); return; }
+  if (G.wait > 0) { G.wait -= dt; if (G.it === NET.id) S.fade = 1; if (G.wait <= 0) { toast(G.it === NET.id ? 'Ready or not, here you come!' : 'The seeker is loose!', 2.5); SND.whistle(); } if (set.r && G.it !== NET.id) hold(set.r); return; }
+  G.t -= dt; if (G.safe > 0) G.safe -= dt;
+  if (set.r) hold(set.r);
+  if (G.k === 'paws') {
+    G.pts.forEach((p, i) => { if (!G.got[i] && !G.mine[i] && Math.hypot(P.x - p[0], P.z - p[1]) < 1.15 && P.y < 1.6) { G.mine[i] = 1; toRef({ g: 'grab', i }); } });
+    rushDraw();
+  } else if (G.k === 'race') {
+    if (G.i < DASH.length && ringHit(DASH[G.i])) {
+      G.i++; SND.cue(); G.prog[NET.id] = G.i; sendAll({ g: 'cp', n: G.i });
+      if (G.i >= DASH.length) { G.mineT = set.t - G.t; toRef({ g: 'fin', t: r2(G.mineT) }); toast('Across the line!', 2.5); SND.good(); }
+    }
+    ringsDraw(DASH, G.i);
+  } else if (G.k === 'tag' && G.it === NET.id && G.safe <= 0) {
+    for (const id of G.ids) { const p = NET.peers.get(id); if (p && Math.hypot(p.x - P.x, p.z - P.z) < 1.25 && Math.abs(p.y - P.y) < 1.4) { G.safe = 1; toRef({ g: 'touch', id }); break; } }
+  } else if (G.k === 'hide') {
+    if (G.it === NET.id) for (const id of G.ids) { const p = NET.peers.get(id); if (p && !G.found.includes(id) && Math.hypot(p.x - P.x, p.z - P.z) < 2 && Math.abs(p.y - P.y) < 2.6 && !(G.mine[id] > G.t)) { G.mine[id] = G.t - 1; toRef({ g: 'spot', id }); } }
+    if ((G.said += dt) > 18) { G.said = 0; if (G.it !== NET.id && !G.found.includes(NET.id)) { toast('You cannot help it. A little noise gets out.', 2); sendAll({ e: 'v', k: 0 }); say(player, S.species === 'dog' ? 'Arf!' : 'Mrow.', 1.1); } }
+  }
+  if (G.ref === NET.id) {
+    if (G.k === 'tag') G.itT[G.it] = (G.itT[G.it] || 0) + dt;
+    const done = G.t <= 0 || (G.k === 'paws' && Object.keys(G.got).length >= G.pts.length) || (G.k === 'race' && G.fin.length >= G.ids.length) || (G.k === 'hide' && G.found.length >= G.ids.length - 1);
+    if (done) gameScore();
+  } else if (G.t < -8) { toast('The game ended without a score.', 3); gameClear(); }
+}
+function hold(r) { if (!inside(P.x, P.z, r)) { P.x = clamp(P.x, r[0], r[1]); P.z = clamp(P.z, r[2], r[3]); if (P.rail) P.rail = null; tip('edge', 'That is the edge of the playing field for this game.'); } }
+function gameScore() {
+  const G = GAME; let res, win;
+  if (G.k === 'paws') { res = G.ids.map(i => [i, G.sc[i]]).sort((a, b) => b[1] - a[1]); win = res.filter(r => r[1] === res[0][1] && r[1] > 0).map(r => r[0]); }
+  else if (G.k === 'race') { res = G.fin.slice().sort((a, b) => a[1] - b[1]); for (const i of G.ids) if (!res.some(r => r[0] === i)) res.push([i, -1]); win = G.fin.length ? [res[0][0]] : []; }
+  else if (G.k === 'tag') { res = G.ids.map(i => [i, Math.round(G.itT[i] || 0)]).sort((a, b) => a[1] - b[1]); win = res.filter(r => r[1] === res[0][1]).map(r => r[0]); if (win.length === G.ids.length) win = []; }
+  else { const left = G.ids.filter(i => i !== G.it && !G.found.includes(i)); res = G.ids.map(i => [i, i === G.it ? G.found.length : left.includes(i) ? 1 : 0]); win = left.length ? left : [G.it]; }
+  tellAll({ g: 'end', res, win });
+}
+function gameOver(m) {
+  const G = GAME, res = (Array.isArray(m.res) ? m.res : []).filter(r => Array.isArray(r) && G.ids.includes(r[0])), win = (Array.isArray(m.win) ? m.win : []).filter(i => G.ids.includes(i));
+  const who = i => i === NET.id ? 'You' : nameOf(i), v = r => G.k === 'race' ? (r[1] < 0 ? 'did not finish' : num(r[1], 0, 999).toFixed(1) + ' s') : G.k === 'tag' ? num(r[1], 0, 999) + ' s as IT' : String(num(r[1], 0, 99));
+  const won = win.includes(NET.id), head = !win.length ? 'A tie.' : win.length === 1 ? (won ? 'You win!' : nameOf(win[0]) + ' wins!') : win.map(who).join(' and ') + ' win!';
+  const msg = GAMES[G.k].name + ': ' + head + (G.k === 'hide' ? '' : ' ' + res.map(r => who(r[0]) + ' ' + v(r)).join(', ') + '.');
+  if (won) { S.ev.mpwin = (S.ev.mpwin || 0) + 1; addRep(3); }
+  gameClear(); toast(msg, 7); if (won) SND.home(); else SND.good();
+  keepLog(msg);
+}
+function gameClear() {
+  if (!GAME) return;
+  P.run = GAME.run; GAME = null; ringsDraw(null); rushDraw();
+  if (PLAY.now && PLAY.now.id === 'mp') PLAY.now = null;
+  drawObjective(); friendsDraw();
+}
+function gameQuit() { if (!GAME) return; sendAll({ g: 'quit' }); gameClear(); toast('You left the game.', 2.5); }
+function gameLost(id) {                                                // somebody left in the middle
+  const G = GAME; if (!G || !G.ids.includes(id)) return;
+  G.ids = G.ids.filter(i => i !== id);
+  if (G.ids.length < 2 || G.ref === id || (G.k === 'hide' && G.it === id)) { gameClear(); toast('The game is over: not enough players left.', 3.5); return; }
+  if (G.k === 'tag' && G.it === id && G.ref === NET.id) tellAll({ g: 'it', id: G.ids[Math.floor(Math.random() * G.ids.length)] });
+}
+function rushDraw() {
+  const on = GAME && GAME.k === 'paws';
+  if (on && RUSH.ms.length < GAME.pts.length) for (let i = RUSH.ms.length; i < GAME.pts.length; i++) { const m = new T.Mesh(PAWS.mesh.geometry, PAWS.mesh.material); m.scale.setScalar(1.7); m.userData.dyn = true; const k = mkMark(0xffd76a, 1.2); k.visible = true; k.material.depthTest = true; m.add(k); scene.add(m); RUSH.ms.push(m); }
+  RUSH.ms.forEach((m, i) => { m.visible = !!on && i < GAME.pts.length && !GAME.got[i] && !GAME.mine[i]; if (m.visible) { m.position.set(GAME.pts[i][0], .75 + Math.sin(TG * 2.4 + i) * .1, GAME.pts[i][1]); m.rotation.y = TG * 2 + i; } });
+}
+PLAY_MAPS.push(g => { if (GAME && GAME.k === 'paws') { g.fillStyle = '#ffd76a'; GAME.pts.forEach((p, i) => { if (!GAME.got[i]) { g.beginPath(); g.arc(mx(p[0]), mz(p[1]), 2, 0, 7); g.fill(); } }); } });
+
+/* ---- arriving by link, and the count on the front card ---- */
+const invited = cleanCode(new URLSearchParams(location.search).get('room'));
+if (invited.length === 6) {
+  NET.room = invited; NET.at = Date.now(); NET.invited = NET.follow = true;
+  $('invite').hidden = false; $('btnStart').textContent = 'Join your friend'; $('btnTogether').hidden = true;
+}
+$('btnTogether').addEventListener('click', () => { SND.init(); readChoices(); start(); joinRoom(rid(6, CODE_ABC), true); friendsOpen(); });
+count('visit').then(n => { if (n >= 25) { $('plays').textContent = Number(n).toLocaleString() + ' strays have stepped onto this street.'; $('plays').hidden = false; } });
+function onStreet() {                                                  // called each time a run begins
+  count('play'); count(S.species === 'cat' ? 'play_cat' : 'play_dog');
+  if (NET.room) { if (NET.invited) { NET.invited = false; count('join'); } if (NET.up) sendAll({ e: 'look', nm: NET.nm, look: myLook() }); else wsOpen(); }
+  friendsDraw();
+}
+
 /* ---------- run ---------- */
 const render = () => renderer.render(scene, camera);
 let last = 0, fAcc = 0, fN = 0, pixelRatio = renderer.getPixelRatio();
@@ -7254,7 +8047,7 @@ function snapshot() {
   if (!S.started) return {};
   return {
     cfg: { species: S.species, breed: S.breed, size: S.size, coat: S.coat, collar: S.collar, fur: S.fur, eye: S.eye },
-    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, fun: S.fun },
+    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, fun: S.fun, tk: S.tk, met: S.met },
     pl: [P.x, P.y, P.z, P.head],
     tr: people.map(p => [Math.round(p.trust), p.known ? 1 : 0, p.grudge ? 1 : 0]),
     tank: tank.friend ? 1 : 0,
@@ -7271,7 +8064,7 @@ try {
 } catch (e) { /* no saved run to pick up */ }
 
 // For testing and tinkering from the console.
-window.porch = { cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; } };
+window.porch = { NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; } };
 })();
 </script>
 <script>
