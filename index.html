@@ -5986,15 +5986,23 @@ function railMove(dt, ix, iy, mx, mz, mag) {
   if (R.dir) P.head = turnToward(P.head, q.ax === 'x' ? (R.dir > 0 ? PI / 2 : -PI / 2) : (R.dir > 0 ? 0 : PI), 12 * dt);
   return sp;
 }
-// Jump while on a fence: a full leap wherever the stick points, or a short hop down if it points nowhere.
+// Jump while on a fence: hop down off it on the side the stick leans, still going the way you were going;
+// if the stick leans neither way, down on the far side from the camera. Out on a wire, a jump with the stick is a leap.
 function railJump() {
   const R = P.rail, r = R.r;
   if (R.up < 1) return;
   P.rail = null; P.railCd = .5; P.sitting = false; P.grounded = false;
   SND.jump();
-  if (P.stickMag > .12) { P.vy = P.jumpV; return; }
-  const side = r.ax === 'x' ? (Math.cos(camYaw) >= 0 ? 1 : -1) : (Math.sin(camYaw) >= 0 ? 1 : -1);      // down on the far side from the camera
-  P.vy = 5; P.px = r.ax === 'x' ? 0 : side * 4.5; P.pz = r.ax === 'x' ? side * 4.5 : 0;
+  if (P.stickMag > .12 && WIRES.includes(r)) { P.vy = P.jumpV; return; }
+  const lean = P.stickMag > .12 ? (r.ax === 'x' ? P.pushZ : P.pushX) || 0 : 0;                       // how far the push points off the fence line
+  const side = Math.abs(lean) > .2 ? Math.sign(lean) : r.ax === 'x' ? (Math.cos(camYaw) >= 0 ? 1 : -1) : (Math.sin(camYaw) >= 0 ? 1 : -1);
+  P.vy = P.stickMag > .12 ? 3.2 : 5; P.px = r.ax === 'x' ? 0 : side * 4.5; P.pz = r.ax === 'x' ? side * 4.5 : 0;
+  const c = r.c;                                                         // start the hop just clear of the boards, so it cannot land back on top
+  if (c && !WIRES.includes(r)) {
+    const mid = r.ax === 'x' ? (c.c + c.d) / 2 : (c.a + c.b) / 2, clear = (r.ax === 'x' ? c.d - c.c : c.b - c.a) / 2 + .22;
+    const nx = r.ax === 'x' ? P.x : mid + side * clear, nz = r.ax === 'x' ? mid + side * clear : P.z;
+    if (!blocked(nx, nz, P.y - .35, P.r, false, P.x, P.z)) { P.x = nx; P.z = nz; }
+  }
 }
 
 /* ---------- small effects: flying bits, and the flash where a blow lands ---------- */
@@ -9424,7 +9432,7 @@ function movePlayer(dt) {
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   const mx = fx * -iy - fz * ix, mz = fz * -iy + fx * ix;
   const ch = P.charge > 0;
-  P.stickMag = mag;
+  P.stickMag = mag; P.pushX = mag > .12 ? mx / mag : 0; P.pushZ = mag > .12 ? mz / mag : 0;
   if (P.rail) {                                                 // a cat on a fence: the fence line does the steering
     const rs = railMove(dt, ix, iy, mx, mz, mag);
     if (rs > 0 && !drag) { const d = angDiff(P.head, camYaw); if (Math.abs(d) < 2.3) camYaw += d * Math.min(1, 1.2 * dt); }
