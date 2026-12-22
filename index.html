@@ -1505,7 +1505,7 @@ const SHOP_STYLE = {
   'SECOND CHANCE RESCUE': { wall: 'brick', awn: 'plain', up: 'box' },
   "MARLOW'S FISH": { wall: 'board', awn: 'stripe' },
   'DAILY GRIND CAFE': { wall: 'brick', awn: 'plain', lights: true },
-  'POST OFFICE': { wall: 'stucco', awn: 'plain' },
+  'ANIMAL HOSPITAL': { wall: 'stucco', awn: 'plain' },
   'SUNNY SIDE DINER': { wall: 'stucco', awn: 'stripe', lights: true },
   'PETAL AND STEM': { wall: 'stucco', awn: 'stripe', up: 'box' },
   'SCOOPS': { wall: 'board', awn: 'stripe', awn2: 0xf1a7c0 },
@@ -1676,17 +1676,18 @@ Object.assign(SHOP_EXTRA, {
       k.ball(0xf4f1ea, .7, y + .32, 5.6, .06); k.ball(0xf4f1ea, .82, y + .44, 5.6, .05);
     });
   },
-  'POST OFFICE': k => {
-    const { bx, b, P } = k, blue = 0x2f4a8a;
-    for (const [dx, dz] of [[.16, -.2], [.16, .2], [.52, -.2], [.52, .2]]) bx(0x1c1e22, dx, .27, 3.6 + dz, .04, .34, .04);   // the mailbox
-    bx(blue, .34, .78, 3.6, .46, .7, .5); b.c(blue, cylGeo(1, 1, 12), P(.34, 1.13, 3.6, .23, .5, .23, PI / 2));
-    bx(0x1c1e22, .575, 1.1, 3.6, .02, .05, .34); bx(0xf4f1ea, .575, .8, 3.6, .012, .2, .3);
-    k.hard(.1, .58, 3.34, 3.86, 1.36);
-    const L = 1.9, sx = .764, sy = .645, z = -1.55;                                                                    // the flag, on a pole over the door
-    k.metal(cylGeo(1, 1, 6), P(.1 + L / 2 * sx, 5.25 + L / 2 * sy, z, .025, L, .025, 0, 0, -.87));
-    k.metal(sphLo, P(.1 + L * sx, 5.25 + L * sy, z, .05, .05, .05));
-    for (let j = 0; j < 7; j++) { const s = L - .05 - (j + .5) * .0857; bx(j % 2 ? 0xf4f1ea : 0xb22234, .1 + s * sx + .53 * sy, 5.25 + s * sy - .53 * sx, z, 1, .0857, .02, 0, 0, -.87); }
-    { const s = L - .05 - .1714; bx(0x3c3b6e, .1 + s * sx + .24 * sy, 5.25 + s * sy - .24 * sx, z, .42, .343, .028, 0, 0, -.87); }
+  'ANIMAL HOSPITAL': k => {
+    const { bx, cyl } = k, teal = 0x23767a, white = 0xf4f6f4;
+    k.blade(-3.9, y => {                                                                             // a white cross on teal, out over the sidewalk
+      k.disc(white, .78, y, -3.9, .47, .036, 'z', 24);
+      k.disc(teal, .78, y, -3.9, .42, .06, 'z', 24);
+      for (const s of [-1, 1]) { bx(white, .78, y, -3.9 + s * .034, .5, .15, .012); bx(white, .78, y, -3.9 + s * .034, .15, .5, .012); }
+    });
+    cyl(0xb8bec4, .56, .06, 1.15, .15, .1, 14); cyl(0x5f9fc0, .56, .1, 1.15, .125, .012, 14);          // a water bowl by the door, for anyone waiting
+    for (const s of [-1, 1]) {                                                                       // square planters with clipped box, either end
+      bx(white, .32, .33, s * 4.25, .5, .46, .5); bx(teal, .32, .58, s * 4.25, .54, .05, .54);
+      k.leaf(.32, .86, s * 4.25, .3, .3); k.hard(.07, .57, s * 4.25 - .25, s * 4.25 + .25, .6);
+    }
   },
   'SUNNY SIDE DINER': k => {
     const { bx, cyl, h } = k;
@@ -1855,7 +1856,7 @@ const SHOPS = [
   [-1, 43, 14, 5.4, 'PRIME CUT BUTCHER', 0xe3dccd, 0x7a2e2a], [-1, 54, 8, 5, 'GOLDEN CRUST', 0xd9b27a, 0x8a5a2b],
   [1, -67, 14, 5.4, 'RESCUE READY PET CO.', 0x6aa0a8, 0xf1ece2], [1, -53, 14, 6.4, 'SECOND CHANCE RESCUE', 0xa38a6a, 0x5b4470],
   [1, -39, 14, 5.4, "MARLOW'S FISH", 0x9ab5c4, 0x2f4858], [1, -25, 14, 5.4, 'DAILY GRIND CAFE', 0x6b4a3a, 0xd98a3d],
-  [1, -13, 10, 7, 'POST OFFICE', 0xc9c1b0, 0x2f4a6b], [1, 15, 14, 5.4, 'SUNNY SIDE DINER', 0xe6c95a, 0xc23b2a],
+  [1, -13, 10, 7, 'ANIMAL HOSPITAL', 0xe2e6e1, 0x23767a], [1, 15, 14, 5.4, 'SUNNY SIDE DINER', 0xe6c95a, 0xc23b2a],
   [1, 29, 14, 6.4, 'PETAL AND STEM', 0xd6a5b5, 0x5c8a4a], [1, 43, 14, 5.4, 'SCOOPS', 0xf1d9e0, 0x4a8fad],
   [1, 54, 8, 5, 'SHOE REPAIR', 0x8f8a80, 0x4a4436],
 ];
@@ -1865,6 +1866,17 @@ function heartPaw(g, cx, cy, r, col) {
   g.beginPath(); g.moveTo(0, 28); g.bezierCurveTo(-12, 19, -22, 11, -22, 1); g.bezierCurveTo(-22, -5, -17, -9, -12, -9); g.bezierCurveTo(-7, -9, -3, -6, 0, -2);
   g.bezierCurveTo(3, -6, 7, -9, 12, -9); g.bezierCurveTo(17, -9, 22, -5, 22, 1); g.bezierCurveTo(22, 11, 12, 19, 0, 28); g.fill();
   for (const [x, y, a] of [[-19, -15, -.35], [-6.5, -21.5, -.12], [6.5, -21.5, .12], [19, -15, .35]]) { g.beginPath(); g.ellipse(x, y, 5, 6.5, a, 0, 7); g.fill(); }
+  g.restore();
+}
+// A rounded cross with a paw print in the middle, for the animal hospital. r is half its width. With no bg the paw is cut out.
+function vetCross(g, cx, cy, r, fg, bg) {
+  const a = r * .36, q = a * .42;
+  const rr = (x, y, w, h) => { g.beginPath(); g.moveTo(x + q, y); g.arcTo(x + w, y, x + w, y + h, q); g.arcTo(x + w, y + h, x, y + h, q); g.arcTo(x, y + h, x, y, q); g.arcTo(x, y, x + w, y, q); g.closePath(); g.fill(); };
+  g.save(); g.fillStyle = fg;
+  rr(cx - a, cy - r, 2 * a, 2 * r); rr(cx - r, cy - a, 2 * r, 2 * a);
+  if (bg) g.fillStyle = bg; else { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; }
+  g.beginPath(); g.ellipse(cx, cy + a * .28, a * .5, a * .42, 0, 0, 7); g.fill();
+  for (const [dx, dy] of [[-.62, -.22], [-.22, -.62], [.22, -.62], [.62, -.22]]) { g.beginPath(); g.ellipse(cx + dx * a, cy + dy * a, a * .19, a * .24, dx * .5, 0, 7); g.fill(); }
   g.restore();
 }
 // every shop sign is drawn into one shared image, two columns by ten rows
@@ -1881,9 +1893,11 @@ const signT = (() => {
     g.fillStyle = lum > .62 ? '#2a241c' : '#fbf6ea';
     const own = /^RESCUE READY PET/.test(s[4]);                    // the real shop: its paw goes on the sign
     if (own) heartPaw(g, x + 52, y + 54, 30, '#c23b2a');
+    const vetS = s[4] === 'ANIMAL HOSPITAL';
+    if (vetS) vetCross(g, x + 56, y + 51, 33, '#fbf6ea', c);
     let px = 58;
-    do { g.font = '800 ' + px + 'px "Trebuchet MS", Arial, sans-serif'; px -= 3; } while (g.measureText(s[4]).width > (own ? 390 : 460));
-    g.fillText(s[4], x + (own ? 292 : 256), y + 54);
+    do { g.font = '800 ' + px + 'px "Trebuchet MS", Arial, sans-serif'; px -= 3; } while (g.measureText(s[4]).width > (own || vetS ? 390 : 460));
+    g.fillText(s[4], x + (own || vetS ? 292 : 256), y + 54);
   });
   { // a spare tile holds the paw on its own, for the sign that hangs out over the sidewalk
     const x = 512, y = 8 * 102.4;
@@ -3895,15 +3909,15 @@ function buildPerson(d) {
   d = Object.assign({}, d, WARDROBE[d.name]);
   const g = new T.Group(), w = d.wide || 1, b = new Batch();
   const sh = d.shirt, pa = d.pants || 0x39404d, sk = d.skin, hr = d.hair, capC = d.capC || pa;
-  const hsh = ((((sh * 7) ^ (hr * 31) ^ (sk * 13) ^ (pa * 3)) >>> 0) + Math.round((d.h || 1) * 977)) >>> 0, pick = (n, m) => (hsh >>> n) % m;
-  const named = !!WARDROBE[d.name] || d.uniform;
+  const hsh = (((((d.idSh !== undefined ? d.idSh : sh) * 7) ^ (hr * 31) ^ (sk * 13) ^ ((d.idPa !== undefined ? d.idPa : pa) * 3)) >>> 0) + Math.round((d.h || 1) * 977)) >>> 0, pick = (n, m) => (hsh >>> n) % m;
+  const named = !!WARDROBE[d.name] || d.uniform || d.plain;
   const top = d.top || (named ? 'tee' : ['tee', 'long', 'stripes', 'jacket', 'tee', 'cardigan'][pick(2, 6)]);
   const acc = d.acc || (named ? '' : ['', 'scarf', '', 'bag', 'necklace', '', 'tie', ''][pick(5, 8)]);
   const glasses = d.glasses !== undefined ? d.glasses : !named && pick(9, 5) === 0;
   const mood = d.mood !== undefined ? d.mood : [1, 0, 1, 0, -1][pick(11, 5)];
   const style = d.style === 'short' && !named && pick(13, 3) === 0 ? 'curly' : d.style === 'long' && !named && pick(13, 2) ? 'pony' : d.style;
   const coat = top === 'jacket' || top === 'cardigan';
-  const outer = coat ? (d.jacket || shade(sh, .62)) : sh, sleeve = top === 'tee' || top === 'stripes' ? null : outer;
+  const outer = coat ? (d.jacket || shade(sh, .62)) : sh, sleeve = top === 'tee' || top === 'stripes' || top === 'scrubs' ? null : outer;
   const accC = d.accC || [0xb8322b, 0x2f7f86, 0xe6c95a, 0x6b5b95, 0x3f7a3a][pick(15, 5)];
   // The shape of the body, so that whatever is worn on it sits on it: the trunk, the shoulders, and the paunch where there is one.
   const belly = w > 1.1 && !d.apron ? { y: 1.1, z: .04, rx: .185 * w, ry: .2, rz: .135 * w } : null;
@@ -3956,9 +3970,16 @@ function buildPerson(d) {
     if (top === 'long') {                                            // a shirt with a collar and buttons
       for (const sx of [1, -1]) b.c(shade(sh, 1.3), boxG, mtx(sx * .04, 1.468, .094 * w, .06, .022, .05, .5, sx * .5, 0));
       for (let k = 0; k < 4; k++) dot(shade(sh, .55), 0, 1.4 - k * .1, .011);
+    } else if (top === 'scrubs') {                                   // scrubs: a v at the neck, a breast pocket with a pen in it, an id card
+      for (let k = 0; k < 4; k++) on(sk, 0, 1.4 + k * .024, .024 + k * .03, .026, .003);                          // skin showing in the v
+      for (const sx of [1, -1]) band(shade(sh, .8), sx * .06, 1.49, sx * .004, 1.388, .014, .005, .001, false, 3); // and its edge
+      on(shade(sh, .93), -.09, 1.29, .085, .09, .005); on(shade(sh, .82), -.09, 1.337, .086, .012, .007);
+      on(0x2f6fb0, -.072, 1.35, .011, .05, .011);
+      on(0x2f7f86, .095, 1.31, .05, .066, .005); on(0xf4f1ea, .095, 1.302, .038, .034, .004, 0, .005);
     } else b.c(shade(sh, top === 'stripes' ? .62 : 1.28), cylGeo(1, 1, 10), mtx(0, 1.512, .003, .068, .018, .064));       // a round neck
   }
-  if (!d.skirt && !d.uniform) {                                      // belt and buckle
+  if (top === 'scrubs') b.c(outer, cylGeo(1, 1.08, 14), mtx(0, .93, 0, .178 * w, .12, .112 * w));      // a scrub top hangs loose over the hips: no belt
+  else if (!d.skirt && !d.uniform) {                                 // belt and buckle
     b.c(0x2b2420, cylGeo(1, 1, 12), mtx(0, .99, 0, .186 * w + .004, .035, .122 * w + .004));
     if (!belly) b.c(0xc9b458, boxG, mtx(0, .99, .122 * w + .008, .036, .03, .01));
   }
@@ -3991,6 +4012,16 @@ function buildPerson(d) {
     b.c(accC, boxG, mtx(-.215 * w, .93, .02, .07, .17, .2)); b.c(shade(accC, .7), boxG, mtx(-.215 * w - .03, .97, .02, .012, .07, .2));
   }
   b.c(sk, cylGeo(1, 1, 8), mtx(0, 1.52, 0, .05, .1, .05));
+  if (acc === 'steth') {                                             // a stethoscope round the neck
+    const tube = 0x34373b, steel = 0xc9ced6;
+    for (const sx of [1, -1]) {
+      band(tube, sx * .066, 1.492, sx * .062, sx > 0 ? 1.34 : 1.31, .017, .012, .002, false, 4);       // down the front
+      band(tube, sx * .066, 1.492, sx * .02, 1.47, .017, .012, 0, true, 2);                             // round the back of the neck
+      for (const sz of [1, -1]) b.c(tube, boxG, mtx(sx * .066, 1.505, sz * .04, .017, .011, .088, sz * .28, 0, 0));   // over the shoulder
+    }
+    dot(steel, -.062, 1.296, .027, .008);                                                               // the chest piece
+    for (const dx of [.05, .074]) dot(steel, dx, 1.333, .011, .008);                                    // and the ear tips
+  }
   // where the front of the skull is at a point on the face, so nothing floats
   const faceZ = (fx, fy) => .005 + .115 * Math.sqrt(Math.max(.02, 1 - ((fy - 1.67) / .125) ** 2 - (fx / .105) ** 2));
   b.c(sk, sphG, mtx(0, 1.67, .005, .105, .125, .115));               // head
@@ -4032,7 +4063,7 @@ function buildPerson(d) {
   if (d.curlers) for (let k = 0; k < 5; k++) b.c(0xe89ab8, cylGeo(1, 1, 6), mtx(-.07 + k * .035, 1.812 - Math.abs(k - 2) * .012, .03, .017, .05, .017, PI / 2, 0, 0));
   if (d.beard) b.c(hr, sphS, mtx(0, 1.6, .06, .085, .075, .07));
   if (d.skirt) { b.c(pa, cylGeo(.7, 1, 12), mtx(0, .7, 0, .27, .48, .215)); b.c(shade(pa, 1.3), cylGeo(.985, 1, 12), mtx(0, .475, 0, .273, .03, .218)); b.c(shade(pa, .7), cylGeo(1, 1, 12), mtx(0, .93, 0, .19, .03, .152)); }
-  const legs = [], arms = [], shoeC = d.uniform ? 0x1c1a18 : [0x2a2623, 0x4a3324, 0x2a2623, 0x7a2e2a, 0xe9e2d0][pick(21, 5)];
+  const legs = [], arms = [], shoeC = d.shoe !== undefined ? d.shoe : d.uniform ? 0x1c1a18 : [0x2a2623, 0x4a3324, 0x2a2623, 0x7a2e2a, 0xe9e2d0][pick(21, 5)];
   for (const sx of [1, -1]) {
     const pv = new T.Group(), knee = d.skirt && !d.seated;          // under a skirt the leg swings from the knee, so it stays under the hem
     pv.position.set(sx * .095, knee ? .5 : .9, 0);
@@ -4701,7 +4732,7 @@ function updCar(c, dt) {
       S.ev.carhit = (S.ev.carhit || 0) + 1;
       SND.screech();
       c.v = 0;
-      if (FEATURES.vet && !S.vet && !S.pound) {       // picked up off the road and taken in
+      if (FEATURES.vet && !S.vet && !S.pound) {       // picked up off the road and taken in (the parked clinic interior)
         S.health = Math.max(35, S.health - 22); S.carry = null; S.heat = 0;
         for (const fo of followers) if (fo.st === 'follow') fo.st = 'wait';
         vetStart(dogQ()
@@ -4709,6 +4740,7 @@ function updCar(c, dt) {
           : 'A bumper, then nothing. You come round on a steel table at the vet clinic, every hair on end. The nurse has not looked up yet.');
         return;
       }
+      if (toVet('car')) return;                         // picked up off the road: the animal hospital on Main Street
       hurt(FEATURES.vet ? 18 + c.v * 2 : 8 + c.v, c.x - c.dx * 2, c.z - c.dz * 2, 13);   // knocked aside: it smarts
       tip('car', 'Cars brake for you if they see you in time. Not if you dart out.');
     } else { P.px = -c.dz * (l > 0 ? 5 : -5); P.pz = c.dx * (l > 0 ? 5 : -5); }               // a crawling car just nudges you aside
@@ -4777,16 +4809,103 @@ function updTraffic(dt) {
 function addHeat(n) { S.heat = clamp(S.heat + n, 0, 100); }
 function relocate(x, z, msg) {                       // fade to black, wake up somewhere else
   S.fade = 1.4;
-  Object.assign(P, { x, z, y: 0, vy: 0, px: 0, pz: 0, charge: 0, sitting: false, busy: 0, dig: null, act: null, loot: null, atkT: 0, rail: null });
+  Object.assign(P, { x, z, y: 0, vy: 0, px: 0, pz: 0, charge: 0, sitting: false, busy: 0, dig: null, act: null, loot: null, atkT: 0, rail: null, hop: null, fallFrom: 0 });
   camera.position.set(x - 6, 3, z);
   camLook.set(x, .6, z);
-  toast(msg, 6.5);
+  if (msg) toast(msg, 6.5);
 }
 function knockout() {
+  if (toVet('ko')) return;
   S.health = 50; S.hunger = Math.max(10, S.hunger - 15); S.heat = Math.max(0, S.heat - 30);
   S.ev.ko = (S.ev.ko || 0) + 1;
   S.carry = null;
   relocate(-30, 6.6, 'You limp off and sleep it off under a porch. Everything hurts.');
+}
+// ---- The animal hospital on Main Street: after a car, a long fall or a beating you come round on its step ----
+const VET_WAKE = { x: 125.75, z: -13.35 };
+const FALL_VET = 3.4 + 2.45 * 2;                       // three storeys of the city: the shop floor and two above it. Higher than that hurts.
+let vetAt = -99;
+function toVet(why) {
+  if (!S.started || S.paused || S.pound || S.vet || !VET_DOC) return false;
+  if (TG - vetAt < 2) return true;                     // already on the way in
+  vetAt = TG;
+  const n = S.ev.vetVisit = (S.ev.vetVisit || 0) + 1, bite = Math.min(10, 4 + (n - 1) * 2);
+  addRep(-bite);
+  S.jail = false; S.carry = null; S.heat = 0;
+  if (S.found && typeof S.found === 'object') S.found.vet = true;
+  S.health = 100; S.hunger = Math.max(S.hunger, 30); S.inv = 3; S.flash = 0;
+  for (const fo of followers) if (fo.st === 'follow') fo.st = 'wait';
+  Object.assign(cop, { state: 'patrol', grace: Math.max(cop.grace, 25), grab: 0, stuck: 0 });        // nobody nets a patient on the hospital step
+  for (const v of VANS) { if (v.st !== 'drive') { v.st = 'drive'; v.off.g.visible = false; } v.grace = Math.max(v.grace, 25); }
+  const doc = VET_DOC;
+  if (doc.down > 0) doc.down = .001;                   // back on his feet for his patient
+  relocate(VET_WAKE.x, VET_WAKE.z, '');
+  camYaw = PI / 2;                                     // looking at the hospital front, with the vet by the door
+  P.head = Math.atan2(doc.x - P.x, doc.z - P.z);
+  doc.g.rotation.y = Math.atan2(P.x - doc.x, P.z - doc.z);
+  const dog = S.species === 'dog', W = (c, d) => dog ? d : c;
+  const N = text => ({ who: '', text }), D = text => ({ who: doc.name, text, npc: doc });
+  const L = why === 'car' ? [
+    N('A bumper, then nothing.'),
+    N('You come round on the step of the animal hospital on Main Street, stiff all over and smelling of disinfectant.'),
+    D('Easy, easy. You went under a car, little one. Somebody carried you in.'),
+    D('Nothing broken, by some miracle. A car cannot stop on a dime. Look before you cross, and please be more careful out there.'),
+  ] : why === 'fall' ? [
+    N('The ground comes up a lot faster than you expected.'),
+    N('You come round on the step of the animal hospital on Main Street, every bone aching.'),
+    D(W('That was a long way down. Cats do not always land on their feet, whatever they tell you.', 'How a dog got up that high I will never know. That was a long way down.')),
+    D('Only bruises, this time. Keep back from the high edges and come down the way you went up. Be more careful.'),
+  ] : [
+    N('Everything goes dark.'),
+    N('You come round on the step of the animal hospital on Main Street, patched up and aching.'),
+    D('Somebody found you in a heap and brought you in. You have been fighting.'),
+    D('Pick your battles. Walk away from the big ones, and rest when you are hurt. Be more cautious out there.'),
+  ];
+  if (n === 2) L[2].text = 'You again? ' + L[2].text;
+  else if (n >= 3) L[2].text = 'Visit number ' + n + '. I am starting to keep a bowl out here just for you. ' + L[2].text;
+  L.push(N('Word gets round that you needed patching up: ' + bite + ' standing lost.'));
+  const T = window.__STORY;
+  if (T && T.talk) T.talk(L);
+  else { say(doc, L[3].text, 6); toast(L[1].text + ' ' + L[L.length - 1].text, 7); }
+  return true;
+}
+// the hospital's windows: a frosted band across each, with the lettering on the outer half and paw prints wandering over the rest
+{
+  const i = SHOPS.findIndex(r => r[4] === 'ANIMAL HOSPITAL');
+  if (i >= 0) {
+    const [side, zc, w] = SHOPS[i], o = -side, xf = 120 + side * 8, pw = (w - 2.4) / 2, teal = '#23767a';
+    const fit = (g, t, px, max, wt) => { do { g.font = (wt || 800) + ' ' + px + 'px "Trebuchet MS", Arial, sans-serif'; px -= 2; } while (g.measureText(t).width > max); };
+    const paw = (g, cx, cy, r, a) => {
+      g.save(); g.translate(cx, cy); g.rotate(a || 0);
+      g.beginPath(); g.ellipse(0, r * .22, r * .48, r * .4, 0, 0, 7); g.fill();
+      for (const [dx, dy] of [[-.6, -.2], [-.22, -.58], [.22, -.58], [.6, -.2]]) { g.beginPath(); g.ellipse(dx * r, dy * r, r * .18, r * .23, dx * .5, 0, 7); g.fill(); }
+      g.restore();
+    };
+    const band = (dz, outerLeft, draw) => {
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160;
+      const g = cv.getContext('2d');
+      g.fillStyle = 'rgba(234,242,241,.86)'; g.fillRect(0, 0, 1024, 160);
+      g.fillStyle = teal; g.fillRect(0, 10, 1024, 5); g.fillRect(0, 145, 1024, 5);
+      g.textBaseline = 'middle'; g.textAlign = 'left';
+      draw(g, outerLeft ? 0 : 512);
+      g.globalAlpha = .5;                                                        // a trail of paw prints across the other half
+      for (let k = 0; k < 6; k++) paw(g, (outerLeft ? 560 : 40) + k * 78, k % 2 ? 98 : 64, 13, (outerLeft ? 1 : 1) * Math.PI / 2);
+      const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
+      const m = new T.Mesh(new T.PlaneGeometry(pw - .24, (pw - .24) * 160 / 1024), new T.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .5 }));
+      m.position.set(xf + o * .125, 1.22, zc + dz); m.rotation.y = o * PI / 2;
+      scene.add(m);
+    };
+    band((pw / 2 + .8) * o, true, (g, x) => {          // the window to the left of the door, seen from the street
+      g.fillStyle = teal; paw(g, x + 66, 82, 44);
+      fit(g, 'DOGS & CATS', 70, 380); g.fillText('DOGS & CATS', x + 122, 66);
+      fit(g, 'AND SMALL FURRY FRIENDS', 30, 380, 700); g.fillText('AND SMALL FURRY FRIENDS', x + 124, 118);
+    });
+    band(-(pw / 2 + .8) * o, false, (g, x) => {        // and to the right of it
+      g.fillStyle = teal; vetCross(g, x + 66, 80, 44, teal, null);
+      fit(g, 'WALK-INS WELCOME', 70, 380); g.fillText('WALK-INS WELCOME', x + 122, 66);
+      fit(g, 'OPEN 7 DAYS', 30, 380, 700); g.fillText('OPEN 7 DAYS', x + 124, 118);
+    });
+  }
 }
 function hurt(n, fx, fz, kb) {
   if (S.inv > 0 || S.paused || !S.started) return;
@@ -4821,11 +4940,18 @@ function mkFolk(o) {
   folk.push(f);
   return f;
 }
+// Dr. Whitfield, the vet, at the door of the animal hospital: one of the people who walked this stretch of Main Street,
+// in white scrubs now. idSh and idPa are the clothes he walked in, so his face, hair and glasses stay his own.
+const VET_AT = { x: 127.2, z: -14.25 };
+let VET_DOC = null;
+const vetDoc = L => ({ kind: 'vendor', name: 'Dr. Whitfield', x: VET_AT.x, z: VET_AT.z, face: -PI / 2, likes: () => true, food: 14,
+  yes: 'A biscuit for a brave patient. There you go.', no: '',
+  look: { shirt: 0xf2f4f3, pants: 0xe5e9e7, idSh: L[0], idPa: L[1], top: 'scrubs', acc: 'steth', shoe: 0xe9e2d0 } });
 // shoppers stroll a stretch of sidewalk and back
 // each has a lane of their own, clear of benches, tables, shopkeepers and the officer's beat
 [[113.6, -72, 113.6, -8, 'kind'], [113.9, 24, 113.9, 58, 'plain'], [126.5, -72, 126.5, -8, 'scared'], [126.5, 8, 126.5, 58, 'kind'], [112.9, -40, 112.9, 34, 'mean'], [126, -60, 126, 40, 'plain'],
  [72, -4.6, 110, -4.6, 'plain'], [70, 4.6, 110, 4.6, 'kind'], [130, -4.6, 190, -4.6, 'scared'], [72, -24, 94, -24, 'kind'], [10, 58.6, 108, 58.6, 'plain'], [100.6, 9, 100.6, 21, 'kind']]
-  .forEach(([x0, z0, x1, z1, mood], k) => mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: (k * .37) % 1, x: x0, z: z0 }));
+  .forEach(([x0, z0, x1, z1, mood], k) => k === 2 ? (VET_DOC = mkFolk(vetDoc(LOOKS[2]))) : mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: (k * .37) % 1, x: x0, z: z0 }));
 // the city crowd: longer stretches, more of them, and in more of a hurry
 [[240, -8.2, 250, -8.2, 'plain'], [274, -8.2, 318, -8.2, 'mean'], [342, -8.2, 368, -8.2, 'plain'],
  [240, 8.2, 250, 8.2, 'kind'], [274, 8.2, 318, 8.2, 'scared'], [342, 8.2, 368, 8.2, 'plain'],
@@ -4992,6 +5118,7 @@ function updFolk(f, dt) {
   if (koTick(f, dt)) return;
   if (f.cd > 0) f.cd -= dt;
   if (f.cd2 > 0) f.cd2 -= dt;
+  if (f.talkT > 0) f.talkT -= dt;
   let mv = 0;
   if (f.kind === 'walk') {
     const L = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
@@ -5036,7 +5163,7 @@ function updFolk(f, dt) {
     f.t += dt * mv * 5.5;
     const sw = mv ? Math.sin(f.t) * .5 : 0;
     f.legs[0].rotation.x = sw; f.legs[1].rotation.x = -sw;
-    f.arms[0].rotation.x = f.tag.t > 0 && !mv ? -.8 : -sw * .7; f.arms[1].rotation.x = sw * .7;
+    f.arms[0].rotation.x = (f.tag.t > 0 || f.talkT > 0) && !mv ? -.8 + (f.talkT > 0 ? Math.sin(TG * 7) * .2 : 0) : -sw * .7; f.arms[1].rotation.x = sw * .7;
   }
   updTag(f, f.x, (f.kind === 'sit' ? 1.5 : 2) * f.hh, f.z, (!!f.name && d < 7) || (f.qmark && d < 45), dt);
 }
@@ -5844,6 +5971,7 @@ function updTown(dt) {
   if (inRect(P.x, P.z, MARKET)) discover('market', 'Found: the farmers market.');
   if (inRect(P.x, P.z, JUNK)) discover('junk', 'Found: the junkyard. Something lives here.');
   if (P.z > 72) discover('creek', 'Found: the creek.');
+  if (Math.hypot(P.x - VET_AT.x, P.z - VET_AT.z) < 7) discover('vet', 'Found: the animal hospital. Dr. Whitfield patches up strays.');
   if (S.jail && !S.pound && !inRect(P.x, P.z, POUND)) { S.jail = false; S.ev.jailbreak = 1; toast('Out. He will be busy with paperwork for a little while.', 5); SND.good(); }
   if (keysItem.held && S.carry !== 'keys') keysItem.held = false;    // dropped when you were knocked out or caught
   keysItem.mesh.visible = !keysItem.held && !keysItem.done;
@@ -9413,7 +9541,7 @@ function autoHop(dt) {
   return true;
 }
 function movePlayer(dt) {
-  if (autoHop(dt)) return;
+  if (autoHop(dt)) { P.fallFrom = P.y; return; }
   if (keys.KeyR) camTilt = Math.min(1.5, camTilt + 1.2 * dt);
   if (keys.KeyT) camTilt = Math.max(-.45, camTilt - 1.2 * dt);
   if (keys.KeyQ) camYaw += 1.9 * dt;
@@ -9436,7 +9564,7 @@ function movePlayer(dt) {
   if (P.rail) {                                                 // a cat on a fence: the fence line does the steering
     const rs = railMove(dt, ix, iy, mx, mz, mag);
     if (rs > 0 && !drag) { const d = angDiff(P.head, camYaw); if (Math.abs(d) < 2.3) camYaw += d * Math.min(1, 1.2 * dt); }
-    if (P.rail) return;
+    if (P.rail) { P.fallFrom = P.y; return; }
   }
   let sp = 0, dx = 0, dz = 0;
   if (mag > .12) {
@@ -9475,6 +9603,12 @@ function movePlayer(dt) {
   const f = floorAt(P.x, P.z, P.y);
   const wasUp = !P.grounded;
   if (P.y <= f) { if (!P.grounded && P.vy < -5) SND.land(); P.y = f; P.vy = 0; P.grounded = true; } else P.grounded = false;
+  if (P.grounded) {
+    const drop = (P.fallFrom === undefined ? P.y : P.fallFrom) - P.y;
+    P.fallFrom = P.y;
+    if (wasUp && drop > FALL_VET && toVet('fall')) return;
+    if (P.y > FALL_VET + .5) tip('highup', 'Careful up here. A drop of more than three storeys is a trip to the vet: come down the way you went up, a ledge at a time.');
+  }
   if (wasUp && P.grounded && P.y > 1.2) railLand();
   P.speed = sp;
 
@@ -10056,7 +10190,7 @@ function start(saved) {
     Object.assign(S, saved.st);
     [P.x, P.y, P.z, P.head] = saved.pl;
     if (S.pound && !FEATURES.cityPound) { S.pound = false; S.jail = true; Object.assign(P, { x: 170, y: 0, z: -52 }); }
-    if (S.vet && !FEATURES.vet) { S.vet = false; Object.assign(P, { x: 300, y: 0, z: -20 }); }
+    if (S.vet && !FEATURES.vet) { S.vet = false; Object.assign(P, { x: VET_WAKE.x, y: 0, z: VET_WAKE.z }); }
     camYaw = P.head;
     (saved.tr || []).forEach((t, i) => { if (people[i]) { people[i].trust = t[0]; people[i].known = !!t[1]; people[i].grudge = !!t[2]; } });
     tank.friend = !!saved.tank;
@@ -10526,7 +10660,7 @@ function renderPanel() {
     const m = jlist(box, `Around town: ${MISSIONS.filter(m => S.done[m.id]).length} of ${MISSIONS.length}`);
     for (const x of MISSIONS) jli(m, S.done[x.id] ? 'yes' : 'no', x.title());
     const pl = jlist(box, 'Places');
-    for (const [k, l] of [['oldhome', 'Your old house'], ['bench', 'Lily\'s bench'], ['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'], ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['depot', 'Swift Movers depot'], ['pound', 'The town pound'], ['city', 'The city'], ['lock', 'Heron Lock'], ['lofts', 'The Wharf Lofts'], ['creek', 'The creek'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']])
+    for (const [k, l] of [['oldhome', 'Your old house'], ['bench', 'Lily\'s bench'], ['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'], ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['vet', 'The animal hospital'], ['depot', 'Swift Movers depot'], ['pound', 'The town pound'], ['city', 'The city'], ['lock', 'Heron Lock'], ['lofts', 'The Wharf Lofts'], ['creek', 'The creek'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']])
       jli(pl, S.found[k] ? 'yes' : 'no', l);
     const lines = playLines();
     if (lines.length || S.ev.mess) { const r = jlist(box, 'Your records'); for (const t of lines) jli(r, 'rec', t); if (S.ev.mess) jli(r, 'rec', 'Things knocked over: ' + S.ev.mess); }
@@ -11449,7 +11583,7 @@ const STORY = (() => {
   // ---- the people ----
   const NPCS = [];
   function npc(o) {
-    const m = buildPerson(Object.assign({ uniform: true, name: o.name }, o.look));
+    const m = buildPerson(Object.assign({ plain: true, name: o.name }, o.look));    // plain: their own clothes, nothing picked at random (uniform would add animal control's badge and radio)
     const g = new T.Group(); g.add(m.g); scene.add(g); shadows(m.g);
     const n = Object.assign({ g, legs: m.legs, arms: m.arms, tag: mkTag(o.name), hh: o.look.h || 1, face: 0, head: 0, vis: true, talkT: 0,
       goal: null, path: [], sp: 1.4, t: 0, wave: 0, y: 0, busy: false }, o);
@@ -11577,15 +11711,20 @@ const STORY = (() => {
   box.innerHTML = '<b></b><p></p><button type="button" aria-label="Next">›</button>';
   const chapEl = document.createElement('div'); chapEl.id = 'stChap'; chapEl.innerHTML = '<small></small><b></b>';
   { const ref = $('panel'); ref.parentNode.insertBefore(box, ref); ref.parentNode.insertBefore(chapEl, ref); }    // under the journal and the end screen
-  // Sit over the middle of the screen's bottom edge, clear of the buttons: beside them where there is room, above them where there is not.
+  // Sit low on the screen, clear of the controls, so the people talking stay in view: between the stick and the buttons
+  // where there is room for it (a phone on its side), otherwise beside the buttons, or above them (a phone upright).
   function placeBox() {
-    const pad = $('pad'), use = $('bUse');                       // (fixed elements have no offsetParent: go by their size on screen)
-    let pr = pad && !pad.hidden ? pad.getBoundingClientRect() : null; if (pr && !pr.width) pr = null;
-    if (pr && use) { const ur = use.getBoundingClientRect(); if (ur.width && ur.height) pr = { left: Math.min(pr.left, ur.left), top: Math.min(pr.top, ur.top), width: pr.width }; }
+    const rect = id => { const e = $(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };     // (fixed elements have no offsetParent: go by their size on screen)
+    let pr = rect('pad'); const ur = rect('bUse'), sr = rect('stick');
+    if (pr && ur) pr = { left: Math.min(pr.left, ur.left), top: Math.min(pr.top, ur.top), width: pr.width };
     let w = Math.min(440, innerWidth - 24), left = (innerWidth - w) / 2, bottom = 204;
-    if (pr && pr.width && left + w > pr.left - 6) {
-      if (pr.left - 18 >= 300) { w = Math.min(w, pr.left - 18); left = Math.max(12, (pr.left - w) / 2); }
-      else bottom = Math.max(bottom, innerHeight - pr.top + 10);
+    if (pr) {
+      const l0 = sr && sr.right < pr.left ? sr.right + 10 : 12, gap = pr.left - 10 - l0;
+      if (sr && gap >= 250) { w = Math.min(440, gap); left = l0 + (gap - w) / 2; bottom = 14; }
+      else if (left + w > pr.left - 6) {
+        if (pr.left - 18 >= 300) { w = Math.min(w, pr.left - 18); left = Math.max(12, (pr.left - w) / 2); }
+        else bottom = Math.max(bottom, innerHeight - pr.top + 10);
+      }
     }
     box.style.width = w + 'px'; box.style.left = left + 'px'; box.style.bottom = bottom + 'px';
   }
@@ -11890,7 +12029,7 @@ const STORY = (() => {
 })();
 
 // For testing and tinkering from the console.
-window.porch = { STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
