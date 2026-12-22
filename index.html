@@ -11203,8 +11203,9 @@ const STORY = (() => {
     g.fillStyle = '#c42f2f'; font(g, 'bold', 18); g.fillText('I WILL COME BACK. L.', 128, 304);
     noteT.needsUpdate = true;
   }
-  const NOTE = { x: DOOR0.x - .07, z: DOOR0.z - .09 };
-  const note = plane(decal(noteT, { roughness: .95 }), .25, .315, NOTE.x, 1.46, NOTE.z, PI);
+  const NOTE = { x: DOOR0.x, z: DOOR0.z };                                    // where you stand to read it, on the porch
+  const doorFace = { x: OLDHOME.x, z: OLDHOME.z + OLDHOME.s * 4.105 };         // the door's own face, in the front wall
+  const note = plane(std({ map: noteT, roughness: .95 }), .25, .315, doorFace.x, 1.34, doorFace.z + OLDHOME.s * .006, OLDHOME.s < 0 ? PI : 0);
   note.rotation.z = .04;
 
   // ---- Lily's bench, on the far side of the pond: Bess's bench first ----
@@ -11627,7 +11628,7 @@ const STORY = (() => {
   const STEPS = [
     // ---------- 1. Left Behind ----------
     { id: 'note', ch: 0, rep: 1, title: 'Read the note on the door', hint: () => 'Something is taped to your old front door.',
-      mark: () => [DOOR0.x, DOOR0.z], ctx: (d, low) => ctxNear(NOTE, 2.2, 'Read the note', low || P.y < 1.4),
+      mark: () => [DOOR0.x, DOOR0.z], ctx: (d, low) => ctxNear(NOTE, 2.4, 'Read the note', low || P.y < 1.4),
       use: () => finish([
         N('A drawing is taped to the door: a girl in a red coat, and you, inside a big wobbly crayon heart. LILY + ' + NAME().toUpperCase() + '.'),
         N('Under it, in grown-up writing: "Gone to the city. The new flat won\'t take pets. Mr. Kowalski next door knows. I am so sorry. D. Henderson."'),
