@@ -4237,9 +4237,25 @@ function toast(msg, dur) {
   const el = $('toast');
   el.textContent = msg;
   el.classList.add('on');
+  clearControls(el);
   toast.t0 = TG; toast.d = dur || 3.6;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => el.classList.remove('on'), (dur || 3.6) * 1000);
+}
+function clearControls(el) {
+  el.style.bottom = el.style.left = '';
+  const rs = [$('pad'), $('bUse')].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  if (!rs.length) return;
+  let m = el.getBoundingClientRect();
+  const hits = () => rs.some(r => m.left < r.right + 4 && m.right > r.left - 4 && m.top < r.bottom + 4 && m.bottom > r.top - 4);
+  if (!hits()) return;
+  const push = m.right - (Math.min(...rs.map(r => r.left)) - 8);
+  if (push > 0 && push < 60 && m.left - push >= 8) {                  // only just clipping them: slide it over a little
+    el.style.left = 'calc(50% - ' + Math.ceil(push) + 'px)';
+    m = el.getBoundingClientRect(); if (!hits()) return;
+    el.style.left = '';
+  }
+  el.style.bottom = Math.round(innerHeight - Math.min(...rs.map(r => r.top)) + 10) + 'px';      // otherwise above them
 }
 let HOME_HOLD = 0;
 function tip(key, msg) { if (S.tips[key] || HOME_HOLD > 0) return; S.tips[key] = 1; keepHint(msg); toast(msg, 5.5); }
@@ -11866,7 +11882,7 @@ const STORY = (() => {
 })();
 
 // For testing and tinkering from the console.
-window.porch = { STORY, FEATURES, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
