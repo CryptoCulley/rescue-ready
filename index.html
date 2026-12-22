@@ -2029,6 +2029,8 @@ const tankBowl = { x: -23.6, z: -30.6, cd: 0 };
 const CITY = { x0: 236, x1: 370, z0: -54, z1: 54 };
 const TOWERS = [];   // every city building: climbing routes and rooftops read this
 const ALLEYS = [];   // the gaps between them, where the cats are
+const WIRES = [];    // lines from roof to roof; they join the rail list further down,
+                     // because rails is not built until after the city is
 let CITYPARK = null; // the central park block, filled in below
 let CITY_GROUP = null;  // everything the city district draws, so it can be switched off from afar
 
@@ -2077,7 +2079,10 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
   // Junction boxes, and the pavement that turns the corner. Without these the
   // grass shows through where two streets meet.
   for (const jx of [262, 330]) for (const jz of [0, -38, 38]) {
-    F(14, 14, M.asph, jx, jz, .036, 3.5, 3.5);
+    // 19, not 14: the carriageway is 8 and the bays take it to 14, but the
+    // kerb line is 9.5 out, so a 14 box left a patch of grass at each corner
+    // where the parking bay and the pavement meet the junction.
+    F(19, 19, M.asph, jx, jz, .036, 4.75, 4.75);
     for (const sx of [-1, 1]) for (const sz of [-1, 1])
       walk(jx + sx * 7, jz + sz * 7, jx + sx * 9.5, jz + sz * 9.5);
   }
@@ -2130,6 +2135,8 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     cb.c(0x2b2d30, boxG, mtx(cx, .36, cz, w + .2, .72, d + .2));      // plinth, knee height only
     cb.c(wall, boxG, mtx(cx, GROUND + .22, z1 + .55, w + .2, .18, 1.2));   // canopy, front
     cb.c(wall, boxG, mtx(cx, GROUND + .22, z0 - .55, w + .2, .18, 1.2));   // and back
+    plat(cx - (w + .2) / 2, cx + (w + .2) / 2, z1 - .05, z1 + 1.15, GROUND + .31);   // both are ledges
+    plat(cx - (w + .2) / 2, cx + (w + .2) / 2, z0 - 1.15, z0 + .05, GROUND + .31);
 
     cb.c(trim, boxG, mtx(cx, h + .24, cz, w + .55, .48, d + .55));    // cornice and parapet
     cb.c(wall, boxG, mtx(cx, h + .62, cz, w + .3, .3, d + .3));
@@ -2158,6 +2165,7 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
           cb.c(i % 2 ? aw : 0xeae4d6, boxG,
             mtx(cx - (w - 1.8) / 2 + (w - 1.8) * (i + .5) / 7, 3.34 - .18, zf + side * .62, (w - 1.8) / 7, .1, 1.1, side * .22, 0, 0));
         cb.c(aw, boxG, mtx(cx, 3.02, zf + side * 1.14, w - 1.8, .3, .08));             // the valance along its edge
+        plat(cx - (w - 1.8) / 2, cx + (w - 1.8) / 2, zf + side * .07, zf + side * 1.17, 3.16);   // and a cat can land on it
       }
       cb.c(0x25282d, boxG, mtx(cx - (w - 1.6) / 2 + .9, 3.62, zf + side * .2, Math.min(5.5, w - 2.4), .62, .1));  // sign board
       const nm = SHOPS[(seed + (side > 0 ? 1 : 7)) % SHOPS.length];                    // its lettering, blocked in
@@ -2186,16 +2194,34 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
       });
     }
 
+    // Air conditioners up the front, left and right by turns, so there is a
+    // way up every building and not just the ones with a fire escape.
+    {
+      const acz = z1 + .34, span = Math.min(w * .18, .95);   // the sideways step, not the whole offset
+      for (let y = GROUND + 1.5, j = 0; y < h - 1.2; y += 2.0, j++) {   // 2.0 up, 1.9 across: a 2.76 hop, inside a cat's 3
+        const ax2 = cx + (j % 2 ? span : -span);
+        cb.c(0xb9b6b0, boxG, mtx(ax2, y, acz, .92, .62, .62));
+        cb.c(0x8a8f96, boxG, mtx(ax2, y + .33, acz, .96, .07, .66));            // the lid
+        cb.c(0x6e7076, boxG, mtx(ax2, y - .3, acz - .16, .7, .07, .3));         // the bracket under it
+        for (let v = -1; v <= 1; v++) cb.c(0x8a8f96, boxG, mtx(ax2 + v * .26, y, acz + .32, .16, .46, .03));
+        plat(ax2 - .46, ax2 + .46, acz - .31, acz + .31, y + .33);
+      }
+    }
+
     // A fire escape on a quarter of the buildings. Nothing says city like one.
-    if (seed % 4 === 0 && h > 9 && w > 9) {
+    if (seed % 2 === 0 && h > 9 && w > 9) {
       const zf = z1 + .5;
-      for (let y = GROUND + 2.4, k = 0; y < h - 2; y += 2.45, k++) {
+      for (let y = GROUND + 2.4, k = 0; y < h - .4; y += 2.45, k++) {
         cb.c(0x3a3d42, boxG, mtx(cx, y, zf + .3, w * .52, .1, 1.1));                   // platform
+        plat(cx - w * .26, cx + w * .26, zf - .25, zf + .85, y + .05);                 // you can stand on it
         cb.c(0x3a3d42, boxG, mtx(cx, y + .45, zf + .82, w * .52, .07, .07));           // handrail
         for (let r = -2; r <= 2; r++) cb.c(0x3a3d42, boxG, mtx(cx + r * (w * .52) / 5, y + .22, zf + .82, .05, .55, .05));
         const sx2 = k % 2 ? 1 : -1;                                                     // the stair, zig-zagging down
-        for (let st = 0; st < 6; st++)
-          cb.c(0x3a3d42, boxG, mtx(cx + sx2 * (w * .2 + st * .14), y - .2 - st * .34, zf + .3, .5, .06, .5));
+        for (let st = 0; st < 6; st++) {
+          const tx = cx + sx2 * (w * .2 + st * .14), ty = y - .2 - st * .34;
+          cb.c(0x3a3d42, boxG, mtx(tx, ty, zf + .3, .5, .06, .5));
+          plat(tx - .25, tx + .25, zf + .05, zf + .55, ty + .03);                       // and climb the treads
+        }
       }
     }
 
@@ -2216,7 +2242,9 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
       cb.c(0x4a4d53, cylGeo(1.25, 1, 8), mtx(cx - w * .3, h + 2.35, cz - d * .25, .3, .3, .3));
     }
 
-    solid(x0, x1, z0, z1, h + .78);
+    // big: the camera's own wall avoidance only looks at collisions flagged
+    // this way, so without it the view slides straight inside the building.
+    solid(x0, x1, z0, z1, h + .78, { big: 1 });
     TOWERS.push({ x0, z0, x1, z1, h, cx, cz, name });
   };
 
@@ -2249,7 +2277,10 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     F(blk.x1 - blk.x0 + 1.6, blk.z1 - blk.z0 + 1.6, M.conc,
       (blk.x0 + blk.x1) / 2, (blk.z0 + blk.z1) / 2, .02,
       (blk.x1 - blk.x0) / 4, (blk.z1 - blk.z0) / 4);
-    const bw = blk.x1 - blk.x0, depth = Math.min(11, (blk.z1 - blk.z0 - 4) / 2);
+    // Leave a yard you can actually walk down. At (depth - 4) / 2 the gap
+    // between the two frontage rows came out at 4, which is narrower than the
+    // player and the camera together.
+    const bw = blk.x1 - blk.x0, depth = Math.min(9, (blk.z1 - blk.z0 - 9) / 2);
     // north frontage faces the street above the block, south frontage the one below
     [[blk.z0, blk.z0 + depth], [blk.z1 - depth, blk.z1]].forEach((span, side) => {
       const spec = ROWS[(bi + side) % ROWS.length];
@@ -2272,6 +2303,26 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     ALLEYS.push({ x0: blk.x0, x1: blk.x1, z0: blk.z0 + depth, z1: blk.z1 - depth,
                   cx: (blk.x0 + blk.x1) / 2, cz: (blk.z0 + blk.z1) / 2, kind: 'yard' });
   });
+
+  // ---------- wires between the roofs ----------
+  for (const t of TOWERS) {
+    const mate = TOWERS.find(o => o !== t && Math.abs(o.cz - t.cz) < 1.5 &&
+      o.x0 > t.x1 && o.x0 - t.x1 > 1.5 && o.x0 - t.x1 < 26 &&
+      Math.abs(o.h - t.h) < 2.4);          // only roofs near enough in height to step off either end
+    if (!mate) continue;
+    const y = Math.min(t.h, mate.h) + .78, x0 = t.x1 - .3, x1 = mate.x0 + .3, f = t.cz;
+    const n = Math.max(6, Math.round((x1 - x0) / 1.6));
+    const dip = Math.min(1.1, (x1 - x0) * .055), sag = u => -Math.sin(u * Math.PI) * dip;
+    for (let i = 0; i < n; i++) {                                     // short pieces, so it can sag
+      const px0 = lerp(x0, x1, i / n), px1 = lerp(x0, x1, (i + 1) / n);
+      const py0 = y + sag(i / n), py1 = y + sag((i + 1) / n);
+      cb.c(0x23262a, boxG, mtx((px0 + px1) / 2, (py0 + py1) / 2, f,
+        Math.hypot(px1 - px0, py1 - py0) + .02, .055, .055, 0, 0, Math.atan2(py1 - py0, px1 - px0)));
+    }
+    for (const bx of [x0, x1]) cb.c(0x3a3d42, boxG, mtx(bx, y + .14, f, .2, .34, .2));   // tied off at each end
+    WIRES.push({ c: { off: false }, ax: 'x', f, lo: x0 + .5, hi: x1 - .5, top: y, wire: 1,
+      fromX: t.x1 - 1, toX: mate.x0 + 1, roofZ: t.cz, fromRoof: t.h + .78, toRoof: mate.h + .78 });
+  }
 
   // Street furniture: lamp posts down the avenues, and a dumpster in each yard
   // and cut. The dumpsters are the first step of the climb up, later on.
@@ -4624,7 +4675,10 @@ const sable = mkRival({
   win: () => {
     S.vk = true;
     addRep(3);
-    for (const r of VKS) { r.beaten = 0; r.hp = r.maxHp; r.state = 'idle'; }
+    // Nothing else here: win() runs once he is already on his side, so
+    // forcing his state back to idle skipped the branch that counts the
+    // knockdown down, and he slid about on his side and never got up.
+    // The others stand down by themselves, because hates() reads S.vk.
     return 'Sable sits down and starts washing a paw, which is how a cat says fine. ' +
       'You run with the Vent Kings now. They know every yard in the city, and they have no love for animal control.';
   },
@@ -4972,6 +5026,7 @@ function drawMap() {
 let townT = 0;
 function updTown(dt) {
   updSignals(dt);
+  wireTry();
   if (S.scentCd > 0) S.scentCd -= dt;
   if (S.trickCd > 0) S.trickCd -= dt;
   updTurf(dt);
@@ -5042,6 +5097,7 @@ for (const c of cols) {
   c.rail = { c, ax, f: ax === 'x' ? (c.c + c.d) / 2 : (c.a + c.b) / 2, lo: ax === 'x' ? c.a : c.c, hi: ax === 'x' ? c.b : c.d, top: c.top };
   rails.push(c.rail);
 }
+for (const w of WIRES) rails.push(w);
 const railPt = (r, s) => r.ax === 'x' ? [s, r.f] : [r.f, s];
 // The fence that carries on from one end of r (sgn says which end). wx, wz is where the stick points, for a T.
 function railNext(r, sgn, wx, wz) {
@@ -5062,6 +5118,21 @@ function railNext(r, sgn, wx, wz) {
     turn = { q, s, dir };
   }
   return turn;
+}
+function wireTry() {
+  // Grounded on a roof, or already in the air off one: you can leap for a line.
+  if (S.species !== 'cat' || P.rail || P.busy > 0 || P.railCd > 0) return;
+  if (!P.grounded && P.vy > 1.5) return;
+  if (!(P.stickMag > .5)) return;
+  for (const r of WIRES) {
+    if (Math.abs(P.z - r.f) > 1.6 || Math.abs(P.y - r.top) > 1.9) continue;
+    if (P.x < r.lo - 1.8 || P.x > r.hi + 1.8) continue;
+    P.rail = { r, s: clamp(P.x, r.lo + .12, r.hi - .12), dir: 0, up: 0, x0: P.x, y0: P.y, z0: P.z, jx: 0, jy: 0 };
+    const p = railPt(r, P.rail.s);
+    P.head = Math.atan2(p[0] - P.x, p[1] - P.z);
+    tip('wire', 'Out on the line. Push along it to cross to the next roof, and jump to drop off.');
+    return;
+  }
 }
 function railTip() { tip('fence', 'Up on the fence. Push along it and you follow the fence line, corners and all. Jump to get down.'); }
 // A running cat comes up against a fence: hop onto it.
@@ -5138,7 +5209,7 @@ function railJump() {
 }
 
 /* ---------- small effects: flying bits, and the flash where a blow lands ---------- */
-const BITS = 56, bits = [];
+const BITS = 240, bits = [];
 const bitM = new T.InstancedMesh(boxG, std({ color: 0xffffff, roughness: 1 }), BITS);
 bitM.frustumCulled = false; bitM.visible = false;
 bitM.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -5162,6 +5233,12 @@ function burst(kind, x, y, z, ax, az, n, fl) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, r = Math.random(), c = Math.cos(a), s = Math.sin(a);
     if (kind === 'dirt') bit(x + c * .08, y, z + s * .08, ax * (1.6 + r * 2.4) + c * .7, 1.8 + r * 2.6, az * (1.6 + r * 2.4) + s * .7, .04 + r * .05, r < .5 ? 0x6b4a2f : 0x4a3320, 1.1, fl);
+    else if (kind === 'stream') bit(x + c * .007, y + s * .007, z + c * .007,
+      ax * (2.9 + r * .22), 1.02 + r * .12, az * (2.9 + r * .22),
+      .0062 + r * .0038, r < .5 ? 0xf2e070 : r < .85 ? 0xe8d24a : 0xdcc13c, .62, fl);
+    else if (kind === 'mist') bit(x + c * .045, y + Math.random() * .06, z + s * .045,
+      ax * (1.3 + r * 1.5) + c * .26, .34 + r * .5, az * (1.3 + r * 1.5) + s * .26,
+      .0046 + r * .0046, r < .45 ? 0xf2e68c : r < .82 ? 0xe8d24a : 0xd6bb38, .34 + r * .18, fl);
     else if (kind === 'trash') bit(x + c * .12, y, z + s * .12, c * (.6 + r * 1.7), 2.4 + r * 2.8, s * (.6 + r * 1.7), .05 + r * .06, TRASH_COLS[(Math.random() * TRASH_COLS.length) | 0], 1.5, fl);
     else bit(x, y, z, ax * 1.4 + c * 1.5, 1.4 + r * 2.2, az * 1.4 + s * 1.5, .028 + r * .03, 0xf4ecd8, .55, fl);
   }
@@ -5471,9 +5548,15 @@ function playerPose(a, dt) {
         tilt = Math.sin(t * 34) * .03 * k; nod = -.1 * k;
         L[2].hip.rotation.x = .22 * k; L[3].hip.rotation.x = .22 * k;
       }
+      if (t > .35 && t < .95 && t > (A.n || 0)) {
+        A.n = t + (dog ? .014 : .022);
+        const bk = -Math.sin(P.head), bz = -Math.cos(P.head);          // straight out behind
+        const sdx = -Math.cos(P.head), sdz = Math.sin(P.head);         // out past the leg it has cocked
+        if (dog) burst('stream', P.x + bk * .2 + sdx * .2, .345, P.z + bz * .2 + sdz * .2, sdx, sdz, 5, 0);
+        else burst('mist', P.x + bk * .3, .21, P.z + bz * .3, bk, bz, 14, 0);
+      }
       if (t > .45 && !A.did) {
         A.did = 1;
-        burst('dirt', P.x - Math.sin(P.head) * .4, .06, P.z - Math.cos(P.head) * .4, 0, 0, 1, 0);
         if (A.turf) markTurf(A.turf);
         else toast('Nothing round here worth claiming.', 2.6);
       }
@@ -9707,7 +9790,7 @@ addEventListener('pagehide', saveLocal);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 
 // For testing and tinkering from the console.
-window.porch = { TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
