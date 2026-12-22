@@ -904,14 +904,42 @@ const wb = new Batch(), wf = new Batch();       // street furniture: wb casts sh
   m.userData.flat = true;
   scene.add(m);
 }
-F(420, 8, M.asph, 50, 0, .03, 105, 2);            // main street, runs east to west
+F(310, 8, M.asph, 105, 0, .03, 77.5, 2);          // main street, from the cul-de-sac east
+{                                                   // the turning circle at its west end
+  const CX = -52.6, R = 7.6;                       // outer kerb at -62.4, clear of the hedge
+  const disc = new T.Mesh(new T.CircleGeometry(R, 40), M.asph);
+  disc.rotation.x = -Math.PI / 2; disc.position.set(CX, .031, 0);
+  disc.userData.flat = true;
+  scene.add(disc);
+  // kerb and pavement round it, open on the east side where the road comes in
+  for (let i = 0; i < 44; i++) {
+    const a = (i + .5) / 44 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    if (ca > .44) continue;                          // the mouth, where Main Street joins
+    const rx = CX + ca * (R + 1.1), rz = sa * (R + 1.1);
+    wf.add(M.conc, boxG, mtx(rx, .05, rz, 1.32, .1, 2.2, 0, -a, 0), 1, 1);   // turned to the curve, so the ring is smooth
+  }
+  for (let i = 0; i < 44; i++) {
+    const a = (i + .5) / 44 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    if (ca > .44) continue;
+    wf.add(M.lineW, boxG, mtx(CX + ca * (R - .35), .039, sa * (R - .35), .12, .012, .95, 0, -a, 0));
+  }
+  // a little island of grass and a tree in the middle, like a real one
+  const isl = new T.Mesh(new T.CircleGeometry(2.6, 28), M.grass);
+  isl.rotation.x = -Math.PI / 2; isl.position.set(CX - .6, .127, 0);   // on top of its kerb, not under it
+  isl.userData.flat = true;
+  scene.add(isl);
+  wb.add(M.conc, cylGeo(1, 1, 28), mtx(CX - .6, .06, 0, 2.78, .12, 2.78));
+  solid(CX - 3.2, CX + 2, -2.6, 2.6, .12);              // a kerb you step up onto
+  tree(CX - .6, 0, 1.05, true, wb);
+}
 F(8, 104, M.asph, 0, 16, .032, 2, 26);            // cross street, park gate to the alley
 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-  wf.box(M.conc, 66, .1, 2, sx * 37, .05, sz * 5, 33, 1);          // raised sidewalk, its edge is the curb
-  plat(sx * 4, sx * 70, sz * 4, sz * 6, .1);
-  wf.box(M.lineW, 66, .012, .12, sx * 37, .038, sz * 3.6);
+  const far = sx < 0 ? 47.5 : 70, len = far - 4;                  // the west side ends where the circle opens out
+  wf.box(M.conc, len, .1, 2, sx * (4 + len / 2), .05, sz * 5, len / 2, 1);   // raised sidewalk, its edge is the curb
+  plat(sx * 4, sx * far, sz * 4, sz * 6, .1);
+  wf.box(M.lineW, len, .012, .12, sx * (4 + len / 2), .038, sz * 3.6);
 }
-for (let x = -70; x <= 198; x += 8) if (Math.abs(x) > 8 && Math.abs(x - 120) > 8) wf.box(M.line, 3, .012, .16, x, .038, 0);
+for (let x = -46; x <= 198; x += 8) if (Math.abs(x) > 8 && Math.abs(x - 120) > 8) wf.box(M.line, 3, .012, .16, x, .038, 0);
 for (let k = -3; k <= 3; k++) {                                    // crosswalks at the corner
   for (const sx of [-1, 1]) wf.box(M.lineW, 1.7, .012, .5, sx * 5.3, .04, k * 1.05);
   for (const sz of [-1, 1]) wf.box(M.lineW, .5, .012, 1.7, k * 1.05, .042, sz * 5.3);
@@ -1011,8 +1039,7 @@ function houseExtra(i, bb, fb, hs, live) {
     hs(cx - .3, cx + .3, cz - .27, cz + .25, .74);
   }
   if (!lived) {                                                        // nobody lives here: there is a sign up
-    fb.c(white, boxG, mtx(-3.8, .7, 8.6, .07, 1.4, .07)); fb.c(white, boxG, mtx(-3.45, 1.32, 8.6, .8, .07, .07));
-    fb.c(0xf4f1ea, boxG, mtx(-3.4, .98, 8.6, .62, .5, .03)); fb.c(0xb8322b, boxG, mtx(-3.4, 1.12, 8.6, .62, .16, .034)); fb.c(0x2b2d30, boxG, mtx(-3.4, .86, 8.6, .4, .04, .034));
+    // the for-sale sign is added after the houses are built (saleSign), with real lettering
   } else if (i % 4 === 0) {                                            // a bird bath
     fb.c(0xbdb7ab, cylGeo(1, 1.4, 8), mtx(-4.4, .4, 8.2, .1, .8, .1)); fb.c(0xbdb7ab, cylGeo(1, .5, 10), mtx(-4.4, .86, 8.2, .42, .12, .42)); fb.c(0x6fb0d0, cylGeo(1, 1, 10), mtx(-4.4, .915, 8.2, .36, .02, .36));
   } else if (i % 4 === 3) {                                            // a pair of flamingos
@@ -1196,6 +1223,70 @@ function buildHouse(i) {
   houses.push(h);
 }
 for (let i = 0; i < LOTS.length; i++) buildHouse(i);
+// the house the player grew up in: the family moved out and left the pet behind
+LOTS.push([-58.5, 19, -1]); sidings.push(0xc9bfae); roofsC.push(0x57504a); accents.push(0x5a4a3c);
+fenced.push(0); occupied.push(0); carC.push(0);
+const OLDHOME = (() => {
+  const sv = seed; buildHouse(16); seed = sv;            // keeps every later random placement where it was
+  const h = houses[16], g = new T.Group();
+  g.position.set(h.x, 0, h.z); g.rotation.y = PI;         // same local space as the house: +z is the street side
+  scene.add(g);
+  const b = new Batch(), rnd = (() => { let s = 77; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
+  // newspapers nobody picked up: a pile at the steps, more thrown on the lawn, the older ones yellowed
+  const paper = (x, z, r, age) => { b.c(age ? 0xc9b98a : 0xe6e0d0, cylGeo(1, 1, 8), mtx(x, .06, z, .06, .3, .06, PI / 2, r, 0));
+    b.c(0x6a8fb0, cylGeo(1, 1, 8), mtx(x, .06, z, .062, .025, .062, PI / 2, r, 0)); };
+  for (let k = 0; k < 7; k++) paper(-.6 + rnd() * 1.2, 7.1 + rnd() * .5, rnd() * 3, k > 2);
+  for (let k = 0; k < 9; k++) paper(-5 + rnd() * 10, 7.6 + rnd() * 2.2, rnd() * 3, k > 2);
+  // mail stuffed under the door, piling up
+  for (let k = 0; k < 6; k++) b.c(k % 3 ? 0xf1ece2 : 0xd8c6a0, boxG, mtx(-.3 + rnd() * .7, .27 + k * .006, 4.35 + rnd() * .35, .24, .005, .15, 0, rnd(), 0));
+  // the pet's old bed by the door, flattened from months of being slept in, and the bowl knocked over and empty
+  b.c(0x7a4b3a, cylGeo(1, 1, 18), mtx(1.35, .3, 4.95, .5, .08, .42));
+  b.c(0x9a6a52, cylGeo(1, 1, 18), mtx(1.35, .35, 4.95, .4, .03, .32));
+  b.c(0x6f8fa0, boxG, mtx(1.15, .39, 4.8, .5, .04, .36, 0, .5, .1));          // an old blanket left on it
+  b.c(0x8d949b, cylGeo(1, .78, 14), mtx(-1.4, .36, 5.7, .21, .1, .21, 1.3, 0, .2));
+  b.c(0xb84a3a, sphG, mtx(-4.2, .11, 8.1, .11, .11, .11));                     // a chewed ball in the long grass
+  b.c(0x8a6a45, boxG, mtx(3.4, .05, 7.4, .7, .06, .06, 0, .7, 0));             // a stick, brought back and never thrown
+  // a dead fern in its pot, dried leaves drifted into the corners of the porch
+  b.c(0x9a5a3c, cylGeo(1, .75, 12), mtx(-1.95, .48, 4.4, .2, .45, .2));
+  for (let k = 0; k < 6; k++) b.c(0x6b5a3c, boxG, mtx(-1.95 + (rnd() - .5) * .2, .82, 4.4 + (rnd() - .5) * .2, .02, .3, .02, (rnd() - .5) * 1.4, 0, (rnd() - .5) * 1.4));
+  for (let k = 0; k < 46; k++) { const lx = -2.2 + rnd() * 4.4, lz = 4.1 + rnd() * 2.2;
+    b.c([0x8a5a2c, 0x6b4a2a, 0xa0703a][k % 3], boxG, mtx(lx, .262, lz, .11, .006, .08, 0, rnd() * 6, 0)); }
+  // weeds and seed heads standing up out of the lawn and through the steps
+  for (let k = 0; k < 70; k++) { const lx = -9.4 + rnd() * 18.8, lz = 6.9 + rnd() * 3, hgt = .35 + rnd() * .5;
+    b.c(k % 4 ? 0x7f8f4a : 0xa59a5a, coneG, mtx(lx, hgt / 2, lz, .05, hgt, .05, (rnd() - .5) * .3, 0, (rnd() - .5) * .3)); }
+  for (let k = 0; k < 5; k++) b.c(0x6f7f3a, coneG, mtx(-1 + k * .5, .12, 6.62, .04, .22, .04));
+  b.build(g);
+  h.oldHome = true; h.seen = false;
+  return h;
+})();
+const SALE_MAT = (() => {                                // one weathered realty board, shared by every empty house
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;
+  const c2 = cv.getContext('2d'); let r = 91; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  c2.fillStyle = '#efe9dc'; c2.fillRect(0, 0, 512, 320);
+  c2.fillStyle = '#9c3328'; c2.fillRect(0, 0, 512, 58); c2.fillRect(0, 262, 512, 58);
+  c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillStyle = '#9c3328';
+  c2.font = 'bold 90px "Trebuchet MS", Arial, sans-serif'; c2.fillText('FOR SALE', 256, 140);
+  c2.fillStyle = '#efe9dc'; c2.font = 'bold 30px "Trebuchet MS", Arial, sans-serif'; c2.fillText('MAPLE LANE REALTY', 256, 291);
+  c2.save(); c2.translate(330, 214); c2.rotate(-.12); c2.fillStyle = '#e8c23a'; c2.fillRect(-150, -24, 300, 48);
+  c2.fillStyle = '#2a241c'; c2.font = 'bold 34px "Trebuchet MS", Arial, sans-serif'; c2.fillText('PRICE REDUCED', 0, 2); c2.restore();
+  c2.fillStyle = 'rgba(120,100,60,.18)'; for (let k = 0; k < 40; k++) c2.fillRect(rnd() * 512, rnd() * 320, 2 + rnd() * 30, 1 + rnd() * 3);
+  const m = std({ map: new T.CanvasTexture(cv), roughness: .85 }); m.side = T.DoubleSide; return m;
+})(), SALE_GEO = new T.PlaneGeometry(1, .62);
+function saleSign(h, lx, lz) {
+  const g = new T.Group(); g.position.set(h.x, 0, h.z); g.rotation.y = h.s > 0 ? 0 : PI; scene.add(g);
+  const b = new Batch();
+  b.c(0xe9e4d8, boxG, mtx(lx, .95, lz, .09, 1.9, .09));
+  b.c(0xe9e4d8, boxG, mtx(lx + .45, 1.8, lz, 1.05, .07, .07));
+  b.c(0x6b6258, boxG, mtx(lx + .75, 1.74, lz, .02, .14, .02));
+  b.c(0x6b6258, boxG, mtx(lx + .22, 1.74, lz, .02, .14, .02));
+  b.build(g);
+  const board = new T.Mesh(SALE_GEO, SALE_MAT); board.position.set(lx + .49, 1.36, lz); board.rotation.z = .03; g.add(board);
+  solid(Math.min(h.x + h.s * (lx - .1), h.x + h.s * (lx + .1)), Math.max(h.x + h.s * (lx - .1), h.x + h.s * (lx + .1)),
+        Math.min(h.z + h.s * (lz - .1), h.z + h.s * (lz + .1)), Math.max(h.z + h.s * (lz - .1), h.z + h.s * (lz + .1)), 2);
+}
+for (const h of houses) if (!h.live && h.i !== 11) {    // Miss Edna's is lived in, whatever the list says
+  if (h === OLDHOME) saleSign(h, 3.6, 9.6); else saleSign(h, -3.95, 8.7);
+}
 
 /* ---------- the wider town: roads, edges, creek, junkyard, market, pound, plaza ---------- */
 function road(x0, z0, x1, z1, y) {                  // asphalt strip with a dashed center line
@@ -1220,14 +1311,14 @@ for (let k = -3; k <= 3; k++) {                     // crosswalks at Main and Ma
   for (const sx of [-1, 1]) wf.box(M.lineW, 1.7, .012, .5, 120 + sx * 5.3, .046, k * 1.05);
 }
 // the edges you cannot cross
-solid(-64, 64, -73.4, -71.8, 99);                   // hedge along the top of the park
+solid(-70.8, 64, -73.4, -71.8, 99);                   // hedge along the top of the park
 solid(62.4, 64, -100, -72, 99);
-solid(-64, -4, 39.3, 39.5, 2.3);                    // alley fence, open where the cross street goes through
+solid(-70, -4, 39.3, 39.5, 2.3);                    // alley fence, open where the cross street goes through
 solid(4, 64, 39.3, 39.5, 2.3);
 
 // creek along the south edge
-F(300, 3, M.dirt, 85, 76.5, .04);
-F(300, 14, M.water, 85, 84.5, .05);
+F(306, 3, M.dirt, 82, 76.5, .04);
+F(306, 14, M.water, 82, 84.5, .05);
 for (let k = 0; k < 40; k++) {
   const x = -60 + srand() * 290, s = .25 + srand() * .45;
   wb.add(M.rock, rockG, mtx(x, s * .3, 76 + srand() * 2.2, s * 1.2, s * .7, s, 0, srand() * 6, 0));
@@ -1865,19 +1956,17 @@ for (const [x0, x1] of [[-62, -5], [5, 62]]) {      // between the back yards an
 }
 {
   const eb = new Batch();                            // tall hedge around the edge of the town
-  hedge(eb, -63.6, -73, -63.6, -6, 3.2, 1.6, M.wall);
-  hedge(eb, -63.6, 6, -63.6, 93, 3.2, 1.6, M.wall);
-  wb.box(M.barrier, .3, .9, 7.6, -62.9, .65, 0);
-  wb.box(M.trim, .32, .25, 7.62, -62.9, .75, 0);
+  hedge(eb, -70, -73, -70, 93, 3.2, 1.6, M.wall);
   hedge(eb, -64, -72.6, 64, -72.6, 3.2, 1.6, M.wall);
+  { const sv = seed; hedge(eb, -70.4, -72.6, -64, -72.6, 3.2, 1.6, M.wall); seed = sv; }
   hedge(eb, 63.2, -100, 63.2, -73, 3.2, 1.6, M.wall);
   hedge(eb, 63, -100.4, 373, -100.4, 3.2, 1.6, M.wall);
   hedge(eb, 372.4, -100, 372.4, 93, 3.2, 1.6, M.wall);
   hedge(eb, 235, 92.6, 373, 92.6, 3.2, 1.6, M.wall);          // and close the south side of the new ground
   eb.build(scene, true);
 }
-for (const [x0, x1] of [[-64, -4], [4, 64]]) wb.box(M.fence, x1 - x0, 2.3, .1, (x0 + x1) / 2, 1.15, 39.4, (x1 - x0) / 1.3, 1);   // tall fence behind the alley, open at the cross street
-for (let x = -64; x <= 64; x += 4) if (Math.abs(x) > 3) wb.box(M.fenceD, .16, 2.45, .16, x, 1.22, 39.4);
+for (const [x0, x1] of [[-70, -4], [4, 64]]) wb.box(M.fence, x1 - x0, 2.3, .1, (x0 + x1) / 2, 1.15, 39.4, (x1 - x0) / 1.3, 1);   // tall fence behind the alley, open at the cross street
+for (let x = -68; x <= 64; x += 4) if (Math.abs(x) > 3) wb.box(M.fenceD, .16, 2.45, .16, x, 1.22, 39.4);
 
 /* ---------- park, trees, street lamps ---------- */
 const POND = { x: 24, z: -56, r: 7 };
@@ -1914,7 +2003,7 @@ for (let n = 0, tries = 0; n < 18 && tries < 400; tries++) {
   tree(x, z, .85 + srand() * .5);
   n++;
 }
-[[-28, -9], [28, -9], [-28, 9], [28, 9], [-52, -9], [52, 9], [-52, 10], [52, -10], [-49, -26], [48, -27], [-48, 26], [28, 27]]
+[[-28, -9], [28, -9], [-28, 9], [28, 9], [-52, -9], [52, 9], [-66, 2.5], [52, -10], [-49, -26], [48, -27], [-48, 26], [28, 27]]
   .forEach(([x, z]) => tree(x, z, .9 + srand() * .35));
 {
   const far = new Batch();                                         // backdrop beyond the edges, one mesh
@@ -3704,13 +3793,13 @@ const S = {
   health: 100, heat: 0, ev: {}, done: {}, carry: null, jail: false, pack: false, inv: 0, flash: 0, fade: 0, calm: 0, alert: 0,
 };
 const P = {
-  x: -30, y: 0, z: 1.5, vy: 0, head: PI / 2, speed: 0, sitting: false, busy: 0, dig: null, grounded: true,
+  x: -59.1, y: .25, z: 13.6, vy: 0, head: PI, speed: 0, sitting: false, busy: 0, dig: null, grounded: true,
   px: 0, pz: 0, r: .3, a: null, charge: 0, spoke: 0, voiceCd: 0, lunge: 0, walk: 3.2, run: 7, jumpV: 5.9, scale: 1,
 };
 const player = { tag: mkTag('') };
 const joy = { x: 0, y: 0 }, keys = {};
 let camTilt = 0, camZoom = 1;                              // yours to set: they survive a new game
-let camYaw = PI / 2, drag = null, ctx = null, TG = 0, pondCd = 0, rustleCd = 0, stepAcc = 0;
+let camYaw = 0, drag = null, ctx = null, TG = 0, pondCd = 0, rustleCd = 0, stepAcc = 0;
 const camLook = new T.Vector3(), camGoal = new T.Vector3(), lookGoal = new T.Vector3();
 
 const dist = e => Math.hypot(P.x - e.x, P.z - e.z);
@@ -3729,7 +3818,8 @@ function toast(msg, dur) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => el.classList.remove('on'), (dur || 3.6) * 1000);
 }
-function tip(key, msg) { if (S.tips[key]) return; S.tips[key] = 1; keepHint(msg); toast(msg, 5.5); }
+let HOME_HOLD = 0;
+function tip(key, msg) { if (S.tips[key] || HOME_HOLD > 0) return; S.tips[key] = 1; keepHint(msg); toast(msg, 5.5); }
 function eat(n) {
   if (n >= 6 && S.started && !(P.busy > 0)) act('eat', 1.05);     // anything worth eating gets eaten where you stand
   S.hunger = clamp(S.hunger + n, 0, 100);
@@ -3783,8 +3873,8 @@ function standUp(t) {
 }
 function reset() {
   Object.assign(S, { hunger: 55, clock: 110, found: {}, home: null, alleyOK: false, alleyT: 0, alleyBan: false, play: 0, hits: 0, sense: 0, powerCd: 0, atkCd: 0, warnCd: 0, warned: false, tips: {}, paused: false });
-  Object.assign(P, { x: -30, y: 0, z: 1.5, vy: 0, head: PI / 2, speed: 0, sitting: false, busy: 0, dig: null, px: 0, pz: 0, charge: 0, spoke: 0, voiceCd: 0, lunge: 0, rail: null, railCd: 0, stickMag: 0, act: null, loot: null, atkT: 0, atkSide: 1 });
-  camYaw = PI / 2; pondCd = 0;
+  Object.assign(P, { x: -59.1, y: .25, z: 13.6, vy: 0, head: PI, speed: 0, sitting: false, busy: 0, dig: null, px: 0, pz: 0, charge: 0, spoke: 0, voiceCd: 0, lunge: 0, rail: null, railCd: 0, stickMag: 0, act: null, loot: null, atkT: 0, atkSide: 1 });
+  camYaw = 0; pondCd = 0;
   resetTown();
   for (const p of people) {
     p.x = p.ax; p.z = p.az; p.base = p.trust = firstImpression(p); p.known = false; p.study = 0; p.cmd = null; p.grudge = false; p.won = false;
@@ -4939,10 +5029,10 @@ const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
   mapBase.width = 582; mapBase.height = 258; $('map').width = 396; $('map').height = 258;
   const g = mapBase.getContext('2d'); g.scale(3, 3);
   const R = (c, x0, z0, x1, z1) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * MK, (z1 - z0) * MK); };
-  R('#456f3d', -64, -100, 372, 92);
+  R('#456f3d', -70, -100, 372, 92);
   R('#3c3f44', 236, -54, 370, 54);                                   // the city reads as grey, not field
   R('#37603a', -62, -72, 62, -36);                                   // park
-  R('#4c86a3', -64, 77, 234, 92);                                    // creek
+  R('#4c86a3', -70, 77, 234, 92);                                    // creek
   g.fillStyle = '#4c86a3'; g.beginPath(); g.arc(mx(24), mz(-56), 7 * MK, 0, 7); g.fill();
   R('#6d665c', 66, 10, 98, 56); R('#8c8676', 68, -38, 96, -10); R('#9aa0a7', 160, -70, 180, -46);
   g.strokeStyle = '#2e3033'; g.lineWidth = 3.4; g.lineCap = 'butt';
@@ -5025,6 +5115,15 @@ function drawMap() {
 /* ---------- everything in the wider town, once per frame ---------- */
 let townT = 0;
 function updTown(dt) {
+  if (OLDHOME && !S.pound && !S.vet) {
+    const dh = Math.hypot(P.x - OLDHOME.door.x, P.z - OLDHOME.door.z);
+    if (HOME_HOLD > 0) HOME_HOLD -= dt;
+    if (dh < 7.5 && !OLDHOME.seen) {
+      OLDHOME.seen = true; HOME_HOLD = 5.5;
+      toast(S.species === 'dog' ? 'Home. Or it was. The family moved away, and Mack waited on this porch alone for months.'
+        : 'Home. Or it was. The family moved away, and Connor slept on this porch alone for months.', 5);
+    } else if (dh > 18) OLDHOME.seen = false;
+  }
   updSignals(dt);
   wireTry();
   if (S.scentCd > 0) S.scentCd -= dt;
@@ -5937,7 +6036,7 @@ const nearFolk = (x, z, R, kind) => {
     const col = solid(x - .25, x + .25, z - .5, z + .5, .95, { prop: st[2] });
     for (const b of st) { b.mates = st; b.col = col; }
   }
-  for (const z of [-2.4, 0, 2.4]) addProp('cone', -61.1, .03, z, z);                                                                       // the end of the road
+                                                                       // the end of the road
 }
 const debN = props.filter(pr => pr.K.breaks !== undefined).length;
 // Instanced meshes get materials of their own: one for plain instances, one for tinted ones. (Sharing a material between the two kinds breaks the renderer.)
@@ -7642,7 +7741,7 @@ function fishStart() {
   });
 }
 /* buried bones, for dogs: eight of them, found by nose */
-const BONES = [[-50, -58, 'the west end of the park'], [8, -50, 'the middle of the park'], [44, -57, 'the park, east of the pond'], [-52, 24, 'a yard at the west end of Maple Street'],
+const BONES = [[-50, -58, 'the west end of the park'], [8, -50, 'the middle of the park'], [44, -57, 'the park, east of the pond'], [-50, 27.5, 'the back yard of your old house'],
   [10, 36, 'the alley behind Maple Street'], [74, 36, 'the junkyard'], [148, -34, 'the field east of Main Street'], [188, 44, 'the far east field']];
 const BONE = { m: null, mine: () => S.species === 'dog', m4: new T.Matrix4(), v: new T.Vector3(), q: new T.Quaternion(), s: new T.Vector3(), sniff: 0, hot: -1 };
 {
@@ -8130,7 +8229,7 @@ function movePlayer(dt) {
   }
   if (S.vet) { P.x = clamp(P.x, 154, 195); P.z = clamp(P.z, -299, -281); }
   else if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
-  else { P.x = clamp(P.x, -61.5, 372); P.z = clamp(P.z, -98.5, 90.5); }
+  else { P.x = clamp(P.x, -68.6, 372); P.z = clamp(P.z, -98.5, 90.5); }
 
   P.vy -= 22 * dt;
   P.y += P.vy * dt;
