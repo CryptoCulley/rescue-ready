@@ -136,6 +136,8 @@ ul{list-style:none}
   <button id="bVoice" type="button">Bark</button>
   <button id="bSit" type="button">Sit</button>
   <button id="bWarn" type="button">Growl</button>
+  <button id="bTrick" type="button">Trick</button>
+  <button id="bScent" type="button">Scent</button>
   <button id="bJump" type="button" class="jump">Jump</button>
 </div>
 
@@ -195,7 +197,7 @@ ul{list-style:none}
 #plays{margin:10px 0 0;font-size:13px;color:var(--dim)}
 </style>
 <aside id="panel" hidden aria-label="Journal">
-  <div class="phead"><h2>Journal</h2><div><button id="btnSound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="btnClose" type="button">Close</button></div></div>
+  <div class="phead"><h2>Journal</h2><div><button id="btnSound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="btnMenu" type="button">Save and quit</button><button id="btnClose" type="button">Close</button></div></div>
   <p id="jline"></p>
   <div id="jtabs" role="tablist"><button type="button" role="tab" data-t="kit">Kit</button><button type="button" role="tab" data-t="people">People</button><button type="button" role="tab" data-t="missions">Missions</button><button type="button" role="tab" data-t="ach">Achievements</button><button type="button" role="tab" data-t="hints">Hints</button></div>
   <div id="jbody"></div>
@@ -308,6 +310,7 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
     </ul>
     <p class="read" id="read">A small dog gets a softer first look. A clean coat reads as healthy. No collar, so nobody is looking for you.</p>
     <button class="go" id="btnResume" type="button" hidden style="margin-bottom:10px">Continue your run</button>
+    <button id="btnWipe" type="button" hidden style="margin-bottom:10px">Start a new stray</button>
     <button class="go" id="btnStart" type="button">Step onto the street</button>
     <button class="go2" id="btnTogether" type="button">Play with friends</button>
     <p id="plays" hidden></p>
@@ -631,8 +634,9 @@ const M = {
 
 /* ---------- shapes ---------- */
 const boxG = new T.BoxGeometry(1, 1, 1);
-const sphG = new T.SphereGeometry(1, 14, 10);
-const sphS = new T.SphereGeometry(1, 9, 7);            // small parts
+const sphG = new T.SphereGeometry(1, 18, 12);          // heads: one per person, so worth the sides
+const sphB = new T.SphereGeometry(1, 12, 9);           // a person's shoulders, hips and hair
+const sphS = new T.SphereGeometry(1, 9, 7);            // small parts, and everything else in the world
 const sphZ = new T.SphereGeometry(1, 14, 10);          // poles along z, so fur stripes wrap around a body
 sphZ.rotateX(PI / 2);
 const coneG = new T.ConeGeometry(1, 1, 8);
@@ -861,11 +865,42 @@ function insideBig(x, z, y) {
 }
 
 /* ---------- ground, streets ---------- */
+let cityVis = true;
+const SIG_NODES = [[262, 0], [330, 0], [262, -38], [330, 38]];
+const SIGB = {};                       // one lamp batch per phase, built with the city
+// 0 east-west green, 1 east-west amber, 2 north-south green, 3 north-south amber
+const SIG = { t: 0, phase: 0 };
+const SIG_LEN = [13, 2.6, 13, 2.6];
+const sigGreenEW = () => SIG.phase === 0;
+function updSignals(dt) {
+  SIG.t += dt;
+  if (SIG.t >= SIG_LEN[SIG.phase]) { SIG.t = 0; SIG.phase = (SIG.phase + 1) % 4; }
+  const show = ['ew', 'ewA', 'ns', 'nsA'][SIG.phase];
+  for (const k of ['ew', 'ewA', 'ns', 'nsA']) if (SIGB[k]) SIGB[k].visible = (k === show);
+}
+// How far is this car from a signal it has to obey, and is that signal red?
+function sigStop(c) {
+  const a = NODES[c.from], b = NODES[c.to];
+  if (!a || !b) return 0;
+  const ew = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
+  const green = ew ? SIG.phase === 0 : SIG.phase === 2;
+  const amber = ew ? SIG.phase === 1 : SIG.phase === 3;
+  if (green) return 0;
+  if (!SIG_NODES.some(n => Math.abs(n[0] - b[0]) < .5 && Math.abs(n[1] - b[1]) < .5)) return 0;
+  const left = c.L - c.s - 13;                       // the stop bar sits 13 back from the middle
+  if (left < -1.5 || left > 26) return 0;            // already through, or still a long way off
+  if (amber && left < 3) return 0;                   // too close to pull up safely
+  return left;
+}
 const wb = new Batch(), wf = new Batch();       // street furniture: wb casts shadows, wf lies flat
 {
-  const g = new T.PlaneGeometry(520, 520);
+  const GW = 960, GS = GW / 520;
+  const g = new T.PlaneGeometry(GW, GW);
   g.rotateX(-PI / 2);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * GS, uv.getY(i) * GS);
   const m = new T.Mesh(g, M.grass);
+  m.position.x = 150;                               // far enough east to sit under the city
   m.userData.flat = true;
   scene.add(m);
 }
@@ -1994,6 +2029,8 @@ const tankBowl = { x: -23.6, z: -30.6, cd: 0 };
 const CITY = { x0: 236, x1: 370, z0: -54, z1: 54 };
 const TOWERS = [];   // every city building: climbing routes and rooftops read this
 const ALLEYS = [];   // the gaps between them, where the cats are
+let CITYPARK = null; // the central park block, filled in below
+let CITY_GROUP = null;  // everything the city district draws, so it can be switched off from afar
 
 {
   const cb = new Batch();
@@ -2006,14 +2043,44 @@ const ALLEYS = [];   // the gaps between them, where the cats are
   road(236, 38, 370, 38, .037);                      // Dock Street
 
   // Sidewalks. Wide ones, the way a city has.
+  // Each street is 8 of carriageway, a 3 parking bay either side, then the
+  // kerb. Blocks therefore start 9.5 back from the middle of the road.
   for (const [a, b, c, d] of [
-    [236, -6, 258, -4], [266, -6, 326, -4], [334, -6, 370, -4],     // along Maple
-    [236, 4, 258, 6], [266, 4, 326, 6], [334, 4, 370, 6],
-    [258, -34, 262, -6], [258, 6, 262, 34], [262, -34, 266, -6], [262, 6, 266, 34],
-    [326, -34, 330, -6], [326, 6, 330, 34], [330, -34, 334, -6], [330, 6, 334, 34],
-    [236, -34, 258, -32], [266, -34, 326, -32], [334, -34, 370, -32],  // along Canal
-    [236, 32, 258, 34], [266, 32, 326, 34], [334, 32, 370, 34],        // along Dock
+    [236, -9.5, 252.5, -7], [271.5, -9.5, 320.5, -7], [339.5, -9.5, 370, -7],   // Maple, north kerb
+    [236, 7, 252.5, 9.5], [271.5, 7, 320.5, 9.5], [339.5, 7, 370, 9.5],         // Maple, south kerb
+    [252.5, -28.5, 255, -9.5], [252.5, 9.5, 255, 28.5],                          // Fifth, west kerb
+    [269, -28.5, 271.5, -9.5], [269, 9.5, 271.5, 28.5],                          // Fifth, east kerb
+    [320.5, -28.5, 323, -9.5], [320.5, 9.5, 323, 28.5],                          // Eighth, west kerb
+    [337, -28.5, 339.5, -9.5], [337, 9.5, 339.5, 28.5],                          // Eighth, east kerb
+    [236, -31, 252.5, -28.5], [271.5, -31, 320.5, -28.5], [339.5, -31, 370, -28.5],  // Canal
+    [236, 28.5, 252.5, 31], [271.5, 28.5, 320.5, 31], [339.5, 28.5, 370, 31],        // Dock
   ]) walk(a, b, c, d);
+
+  // The parking bays: asphalt alongside the carriageway, with a white line
+  // between each pair of spaces so the kerb reads as somewhere you may park.
+  const bay = (x0, z0, x1, z1) => {
+    const w = Math.abs(x1 - x0), d = Math.abs(z1 - z0), ew = w > d;
+    F(w, d, M.asph, (x0 + x1) / 2, (z0 + z1) / 2, .036, Math.max(1, w / 4), Math.max(1, d / 4));
+    for (let t = 6; t < (ew ? w : d) - 3; t += 6)
+      wf.box(M.lineW, ew ? .14 : d, .012, ew ? d : .14,
+        ew ? Math.min(x0, x1) + t : (x0 + x1) / 2, .046, ew ? (z0 + z1) / 2 : Math.min(z0, z1) + t);
+  };
+  for (const [a, b, c, d] of [
+    [236, -7, 252.5, -4], [271.5, -7, 320.5, -4], [339.5, -7, 370, -4],          // Maple
+    [236, 4, 252.5, 7], [271.5, 4, 320.5, 7], [339.5, 4, 370, 7],
+    [255, -28.5, 258, -9.5], [255, 9.5, 258, 28.5], [266, -28.5, 269, -9.5], [266, 9.5, 269, 28.5],   // Fifth
+    [323, -28.5, 326, -9.5], [323, 9.5, 326, 28.5], [334, -28.5, 337, -9.5], [334, 9.5, 337, 28.5],   // Eighth
+    [236, -34, 252.5, -31], [271.5, -34, 320.5, -31], [339.5, -34, 370, -31],    // Canal
+    [236, 31, 252.5, 34], [271.5, 31, 320.5, 34], [339.5, 31, 370, 34],          // Dock
+  ]) bay(a, b, c, d);
+
+  // Junction boxes, and the pavement that turns the corner. Without these the
+  // grass shows through where two streets meet.
+  for (const jx of [262, 330]) for (const jz of [0, -38, 38]) {
+    F(14, 14, M.asph, jx, jz, .036, 3.5, 3.5);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+      walk(jx + sx * 7, jz + sz * 7, jx + sx * 9.5, jz + sz * 9.5);
+  }
 
   // A tower. Street level is what a player actually looks at, so the ground
   // floor is a glazed shopfront under a canopy rather than a dark plinth, and
@@ -2066,6 +2133,89 @@ const ALLEYS = [];   // the gaps between them, where the cats are
 
     cb.c(trim, boxG, mtx(cx, h + .24, cz, w + .55, .48, d + .55));    // cornice and parapet
     cb.c(wall, boxG, mtx(cx, h + .62, cz, w + .3, .3, d + .3));
+
+    // ---------- the detail that makes a facade read as a building ----------
+    // Everything below is picked from the building's own coordinates, never
+    // from srand(), so adding it does not shift anything else in the world.
+    const seed = (Math.abs(Math.round(cx) * 7 + Math.round(cz) * 13)) % 12;
+    const AWN = [0x9a3a32, 0x2f5d50, 0x3f5f8c, 0x6b4f33, 0x7a4a62, 0x2b6b57];
+    const SHOPS = ['LAUNDRY', 'DELI', 'HARDWARE', 'BARBER', 'PHARMACY', 'BODEGA', 'RECORDS', 'SHOE REPAIR', 'TAILOR', 'BAKERY', 'PRINTS', 'LOCKSMITH'];
+
+    // Shopfront: an awning over the pavement, a sign board, a door with a
+    // kick plate, a bulkhead under the glass and mullions across it.
+    const shopFace = (side) => {                                       // side  1 = +z face, -1 = -z face
+      const zf = side > 0 ? z1 : z0, out = side * .1, aw = AWN[(seed + (side > 0 ? 0 : 3)) % AWN.length];
+      cb.c(0x1f2124, boxG, mtx(cx, .52, zf + side * .16, w - 1.6, .62, .12));        // bulkhead under the glass
+      for (let i = -1; i <= 1; i++)                                                   // mullions across the shop window
+        cb.c(trim, boxG, mtx(cx + i * (w - 1.6) / 3, 1.9, zf + side * .17, .1, 2, .1));
+      cb.c(trim, boxG, mtx(cx, 2.95, zf + side * .17, w - 1.5, .14, .12));            // transom above the glass
+      const dx = cx + (w - 1.6) / 2 - .75;                                            // the door, off to one side
+      cb.c(0x33373d, boxG, mtx(dx, 1.12, zf + side * .19, 1.1, 2.24, .1));
+      cb.c(0x8a8f96, boxG, mtx(dx + .38, 1.2, zf + side * .25, .07, .5, .06));        // handle
+      cb.c(0x6e7076, boxG, mtx(dx, .22, zf + side * .21, 1.06, .34, .07));            // kick plate
+      if (seed % 3 !== 2) {                                                            // most, not all, have an awning
+        for (let i = 0; i < 7; i++)                                                    // striped, sloping out over the kerb
+          cb.c(i % 2 ? aw : 0xeae4d6, boxG,
+            mtx(cx - (w - 1.8) / 2 + (w - 1.8) * (i + .5) / 7, 3.34 - .18, zf + side * .62, (w - 1.8) / 7, .1, 1.1, side * .22, 0, 0));
+        cb.c(aw, boxG, mtx(cx, 3.02, zf + side * 1.14, w - 1.8, .3, .08));             // the valance along its edge
+      }
+      cb.c(0x25282d, boxG, mtx(cx - (w - 1.6) / 2 + .9, 3.62, zf + side * .2, Math.min(5.5, w - 2.4), .62, .1));  // sign board
+      const nm = SHOPS[(seed + (side > 0 ? 1 : 7)) % SHOPS.length];                    // its lettering, blocked in
+      for (let i = 0; i < nm.length && i < 11; i++)
+        if (nm[i] !== ' ') cb.c(0xe8d9a8, boxG,
+          mtx(cx - (w - 1.6) / 2 + 1.1 + i * .36, 3.62, zf + side * .26, .22, .3, .04));
+      cb.c(0x25282d, boxG, mtx(dx + .95, 2.7, zf + side * .5, .07, .07, .9));          // a bracket and a hanging sign
+      cb.c(aw, boxG, mtx(dx + .95, 2.38, zf + side * .88, .5, .56, .06));
+    };
+    shopFace(1); shopFace(-1);
+
+    // Window frames and a mullion, on the floors anyone can actually see.
+    let fl = 0;
+    for (let y = GROUND + 1.6; y < h - 1.5 && fl < 4; y += 2.45, fl++) {
+      faceWindows(w, (o, step) => {
+        const ww = Math.min(1.5, step * .62);
+        for (const zf of [z1 + .02, z0 - .02]) {
+          cb.c(trim, boxG, mtx(cx + o, y, zf, ww + .22, 1.56, .07));                   // the frame behind the pane
+          cb.c(trim, boxG, mtx(cx + o, y, zf + (zf > cz ? .05 : -.05), .07, 1.35, .05));  // centre mullion
+          cb.c(trim, boxG, mtx(cx + o, y + .12, zf + (zf > cz ? .05 : -.05), ww, .07, .05));  // transom
+        }
+        if ((seed + Math.round(o)) % 5 === 0)                                          // an air conditioner here and there
+          cb.c(0xb9b6b0, boxG, mtx(cx + o, y - .66, z1 + .22, ww * .7, .42, .4));
+        if ((seed + Math.round(o) + fl) % 4 === 1)                                     // and a blind half drawn
+          cb.c(0xd8d2c4, boxG, mtx(cx + o, y + .34, z1 + .07, ww - .1, .62, .03));
+      });
+    }
+
+    // A fire escape on a quarter of the buildings. Nothing says city like one.
+    if (seed % 4 === 0 && h > 9 && w > 9) {
+      const zf = z1 + .5;
+      for (let y = GROUND + 2.4, k = 0; y < h - 2; y += 2.45, k++) {
+        cb.c(0x3a3d42, boxG, mtx(cx, y, zf + .3, w * .52, .1, 1.1));                   // platform
+        cb.c(0x3a3d42, boxG, mtx(cx, y + .45, zf + .82, w * .52, .07, .07));           // handrail
+        for (let r = -2; r <= 2; r++) cb.c(0x3a3d42, boxG, mtx(cx + r * (w * .52) / 5, y + .22, zf + .82, .05, .55, .05));
+        const sx2 = k % 2 ? 1 : -1;                                                     // the stair, zig-zagging down
+        for (let st = 0; st < 6; st++)
+          cb.c(0x3a3d42, boxG, mtx(cx + sx2 * (w * .2 + st * .14), y - .2 - st * .34, zf + .3, .5, .06, .5));
+      }
+    }
+
+    // Roof clutter: a water tank, a vent hood, a stack.
+    if (h > 10) {
+      const rx = cx + (seed % 2 ? 1 : -1) * w * .22, rz = cz + (seed % 3 ? 1 : -1) * d * .18;
+      if (seed % 2 === 0) {
+        for (let i = 0; i < 4; i++)                                                     // the legs
+          cb.c(0x4a4038, boxG, mtx(rx + (i % 2 ? .7 : -.7), h + 1.2, rz + (i < 2 ? .7 : -.7), .12, .9, .12));
+        cb.c(0x6b4f33, cylGeo(1, 1, 12), mtx(rx, h + 2.6, rz, 1.05, 2, 1.05));          // the tank
+        cb.c(0x4a4038, coneG, mtx(rx, h + 3.9, rz, 1.15, .6, 1.15));                    // its conical lid
+        cb.c(0x4a4038, boxG, mtx(rx, h + 2.6, rz, 2.14, .1, 2.14));                     // hoop
+      } else {
+        cb.c(0x8a8f96, boxG, mtx(rx, h + 1.3, rz, 1.8, 1.1, 1.4));                      // plant housing
+        cb.c(0x6e7076, boxG, mtx(rx, h + 1.95, rz, 1.5, .25, 1.1));
+      }
+      cb.c(0x6e7076, cylGeo(1, 1, 8), mtx(cx - w * .3, h + 1.5, cz - d * .25, .22, 1.5, .22));  // a stack
+      cb.c(0x4a4d53, cylGeo(1.25, 1, 8), mtx(cx - w * .3, h + 2.35, cz - d * .25, .3, .3, .3));
+    }
+
     solid(x0, x1, z0, z1, h + .78);
     TOWERS.push({ x0, z0, x1, z1, h, cx, cz, name });
   };
@@ -2088,11 +2238,13 @@ const ALLEYS = [];   // the gaps between them, where the cats are
     { w: [14, 18, 13, 17], gap: 3 }, { w: [20, 15, 14, 13], gap: 1 },
   ];
   const CITYBLOCKS = [
-    { x0: 238, x1: 258, z0: -32, z1: -6 }, { x0: 266, x1: 326, z0: -32, z1: -6 }, { x0: 334, x1: 370, z0: -32, z1: -6 },
-    { x0: 238, x1: 258, z0: 6, z1: 32 }, { x0: 266, x1: 326, z0: 6, z1: 32 }, { x0: 334, x1: 370, z0: 6, z1: 32 },
+    { x0: 238, x1: 252.5, z0: -28.5, z1: -9.5 }, { x0: 271.5, x1: 320.5, z0: -28.5, z1: -9.5 }, { x0: 339.5, x1: 370, z0: -28.5, z1: -9.5 },
+    { x0: 238, x1: 252.5, z0: 9.5, z1: 28.5 }, { x0: 271.5, x1: 320.5, z0: 9.5, z1: 28.5, park: true }, { x0: 339.5, x1: 370, z0: 9.5, z1: 28.5 },
   ];
+  CITYPARK = CITYBLOCKS.find(b => b.park);
 
   CITYBLOCKS.forEach((blk, bi) => {
+    if (blk.park) return;                       // the central park: grass, not pavement and frontage
     // the block's own ground: city dirt, not the town's grass
     F(blk.x1 - blk.x0 + 1.6, blk.z1 - blk.z0 + 1.6, M.conc,
       (blk.x0 + blk.x1) / 2, (blk.z0 + blk.z1) / 2, .02,
@@ -2137,7 +2289,13 @@ const ALLEYS = [];   // the gaps between them, where the cats are
     a.climb = [dx, 1.55, dz];                                         // where a cat gets up from
   }
 
-  cb.build(scene);
+  // The city is one merged mesh, so its bounding box spans the whole district
+  // and it is drawn in full whenever any part of it falls in the frustum, even
+  // from across the map where fog hides every bit of it. Give it its own group
+  // and switch it off while the player is nowhere near.
+  CITY_GROUP = new T.Group();
+  cb.build(CITY_GROUP);
+  scene.add(CITY_GROUP);
 }
 
 /* ---------- the city pound ---------- */
@@ -2162,22 +2320,22 @@ const pndMatWall = 0x6e7076, pndMatTrim = 0x4a4d53, pndFloor = 0x8d8f93, pndDuct
   // solid() blocks from the floor up, so anything you walk under is drawn only
   const pb = (x0, z0, x1, z1, base, h, hex) =>
     b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
-  const T = .6;
+  const TW = .6;
 
   // --- the holding room ---
   const R = PND.room;
   f.c(pndFloor, boxG, mtx((R.a + R.b) / 2, .02, (R.c + R.d) / 2, R.b - R.a, .04, R.d - R.c));
-  pw(R.a - T, R.c, R.a, R.d, 0, PND_H, pndMatWall);                       // west
-  pw(R.a, R.d, R.b, R.d + T, 0, PND_H, pndMatWall);                       // south
+  pw(R.a - TW, R.c, R.a, R.d, 0, PND_H, pndMatWall);                       // west
+  pw(R.a, R.d, R.b, R.d + TW, 0, PND_H, pndMatWall);                       // south
   // north wall, with the vent hole at x 283..286 from y 2 to 3
-  pw(R.a, R.c - T, 283, R.c, 0, PND_H, pndMatWall);
-  pw(286, R.c - T, R.b, R.c, 0, PND_H, pndMatWall);
-  pw(283, R.c - T, 286, R.c, 0, DUCT_Y, pndMatWall);                      // under the vent
-  pb(283, R.c - T, 286, R.c, 3, .5, pndMatWall);                          // over it
+  pw(R.a, R.c - TW, 283, R.c, 0, PND_H, pndMatWall);
+  pw(286, R.c - TW, R.b, R.c, 0, PND_H, pndMatWall);
+  pw(283, R.c - TW, 286, R.c, 0, DUCT_Y, pndMatWall);                      // under the vent
+  pb(283, R.c - TW, 286, R.c, 3, .5, pndMatWall);                          // over it
   // east wall, with the doorway at z -295..-292
-  pw(R.b, R.c, R.b + T, -295, 0, PND_H, pndMatWall);
-  pw(R.b, -292, R.b + T, R.d, 0, PND_H, pndMatWall);
-  pb(R.b, -295, R.b + T, -292, 2.4, 1.1, pndMatWall);                     // lintel
+  pw(R.b, R.c, R.b + TW, -295, 0, PND_H, pndMatWall);
+  pw(R.b, -292, R.b + TW, R.d, 0, PND_H, pndMatWall);
+  pb(R.b, -295, R.b + TW, -292, 2.4, 1.1, pndMatWall);                     // lintel
   f.c(pndMatTrim, boxG, mtx((R.a + R.b) / 2, PND_H, (R.c + R.d) / 2, R.b - R.a + 2, .12, R.d - R.c + 2));  // ceiling
   // a crate to spring from, and the vent grille frame
   b.c(0x7a6a52, boxG, mtx(284.5, .6, -298.4, 2.2, 1.2, 1.6));
@@ -2188,20 +2346,20 @@ const pndMatWall = 0x6e7076, pndMatTrim = 0x4a4d53, pndFloor = 0x8d8f93, pndDuct
   // --- the corridor ---
   const H = PND.hall;
   f.c(pndFloor, boxG, mtx((H.a + H.b) / 2, .02, (H.c + H.d) / 2, H.b - H.a, .04, H.d - H.c));
-  pw(H.a, H.c - T, H.b, H.c, 0, PND_H, pndMatWall);                       // south side
+  pw(H.a, H.c - TW, H.b, H.c, 0, PND_H, pndMatWall);                       // south side
   // north side, with two alcoves cut into it
-  for (const [x0, x1] of [[H.a, 304], [308, 322], [326, H.b]]) pw(x0, H.d, x1, H.d + T, 0, PND_H, pndMatWall);
+  for (const [x0, x1] of [[H.a, 304], [308, 322], [326, H.b]]) pw(x0, H.d, x1, H.d + TW, 0, PND_H, pndMatWall);
   for (const [x0, x1] of [[304, 308], [322, 326]]) {                      // the alcoves themselves
     f.c(pndFloor, boxG, mtx((x0 + x1) / 2, .02, -285.5, x1 - x0, .04, 5));
-    pw(x0 - T, -288, x0, -283, 0, PND_H, pndMatWall);
-    pw(x1, -288, x1 + T, -283, 0, PND_H, pndMatWall);
-    pw(x0 - T, -283 - T, x1 + T, -283, 0, PND_H, pndMatWall);
+    pw(x0 - TW, -288, x0, -283, 0, PND_H, pndMatWall);
+    pw(x1, -288, x1 + TW, -283, 0, PND_H, pndMatWall);
+    pw(x0 - TW, -283 - TW, x1 + TW, -283, 0, PND_H, pndMatWall);
     f.c(pndMatTrim, boxG, mtx((x0 + x1) / 2, PND_H, -285.5, x1 - x0 + 1.2, .12, 5.6));
   }
   // the far end, with the way out at z -294..-291
-  pw(H.b, H.c, H.b + T, -294, 0, PND_H, pndMatWall);
-  pw(H.b, -291, H.b + T, H.d, 0, PND_H, pndMatWall);
-  pb(H.b, -294, H.b + T, -291, 2.4, 1.1, pndMatWall);
+  pw(H.b, H.c, H.b + TW, -294, 0, PND_H, pndMatWall);
+  pw(H.b, -291, H.b + TW, H.d, 0, PND_H, pndMatWall);
+  pb(H.b, -294, H.b + TW, -291, 2.4, 1.1, pndMatWall);
   f.c(pndMatTrim, boxG, mtx((H.a + H.b) / 2, PND_H, (H.c + H.d) / 2, H.b - H.a, .12, H.d - H.c + 2));
   for (let x = 302; x < H.b; x += 8) {                                    // strip lights down the ceiling
     b.c(0xfff4d8, boxG, mtx(x, PND_H - .16, -292, 2.4, .1, .5));
@@ -2212,17 +2370,246 @@ const pndMatWall = 0x6e7076, pndMatTrim = 0x4a4d53, pndFloor = 0x8d8f93, pndDuct
   const D = PND.duct;
   f.c(pndDuctF, boxG, mtx((D.a + D.b) / 2, DUCT_Y - .05, (D.c + D.d) / 2, D.b - D.a, .1, D.d - D.c));
   plat(D.a, D.b, D.c, D.d, DUCT_Y);
-  pw(D.a - T, D.c, D.a, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);   // outer skin
-  pw(D.b, D.c, D.b + T, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
-  pw(D.a - T, D.c - T, D.b + T, D.c, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+  pw(D.a - TW, D.c, D.a, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);   // outer skin
+  pw(D.b, D.c, D.b + TW, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+  pw(D.a - TW, D.c - TW, D.b + TW, D.c, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
   for (const [x0, x1] of [[D.a, 283], [286, D.b]])                        // south skin, open at the vent
-    pw(x0, D.d, x1, D.d + T, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+    pw(x0, D.d, x1, D.d + TW, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
   // the maze: three dividers that each leave one end open, and two false pockets
   pw(288, -324, 288.6, -300, DUCT_Y, 2.2, pndMatWall);                    // open at the north end
   pw(304, -330, 304.6, -306, DUCT_Y, 2.2, pndMatWall);                    // open at the south end
   pw(320, -324, 320.6, -300, DUCT_Y, 2.2, pndMatWall);                    // open at the north end
   pw(273, -315, 283, -314.4, DUCT_Y, 2.2, pndMatWall);                    // a turning that goes nowhere
   pw(304.6, -311, 310, -310.4, DUCT_Y, 2.2, pndMatWall);                  // and another
+  // ---------- city street life ----------
+  {
+    const conc = M.conc;
+    // a hot dog cart: body, canopy, wheels, bottles, and a little steam
+    const cart = (cx, cz, face, canopy) => {
+      const g = new T.Group(), q = new Batch();
+      q.c(0xd8dade, boxG, mtx(0, .78, 0, 2.2, .62, 1.1));               // the steel body
+      q.c(0x9aa0a8, boxG, mtx(0, .46, 0, 2.26, .12, 1.16));             // trim
+      q.c(0x3a3d42, boxG, mtx(0, 1.11, 0, 2.24, .08, 1.14));            // lid
+      q.c(0x6e7076, boxG, mtx(-.62, 1.2, 0, .1, .1, 1));                // hatch handles
+      q.c(0x6e7076, boxG, mtx(.62, 1.2, 0, .1, .1, 1));
+      for (const sx of [-.8, .8]) {                                      // wheels
+        q.c(0x17191c, cylGeo(1, 1, 10), mtx(sx, .3, .62, .3, .1, .3, Math.PI / 2, 0, 0));
+        q.c(0x17191c, cylGeo(1, 1, 10), mtx(sx, .3, -.62, .3, .1, .3, Math.PI / 2, 0, 0));
+      }
+      q.c(0x8a8f96, boxG, mtx(0, 1.6, 0, .07, 1, .07));                 // the pole
+      for (let i = 0; i < 8; i++) {                                      // a scalloped canopy
+        const a = i / 8 * Math.PI * 2;
+        q.c(i % 2 ? canopy : 0xf2efe6, boxG,
+          mtx(Math.cos(a) * .72, 2.12 - Math.abs(Math.cos(a * 2)) * .05, Math.sin(a) * .72, .62, .07, .62, 0, -a, .16));
+      }
+      q.c(canopy, boxG, mtx(0, 2.2, 0, .5, .1, .5));
+      q.c(0xc23b2a, boxG, mtx(-.5, 1.22, .3, .12, .22, .12));           // ketchup
+      q.c(0xe6c95a, boxG, mtx(-.3, 1.22, .3, .12, .22, .12));           // mustard
+      q.c(0x6f9a4e, boxG, mtx(-.1, 1.22, .3, .12, .22, .12));           // relish
+      q.c(0xf4f1ea, boxG, mtx(.72, 1.3, -.2, .5, .3, .4));              // a tray of buns
+      q.build(g);
+      shadows(g);
+      g.position.set(cx, 0, cz);
+      g.rotation.y = face;
+      scene.add(g);
+      solid(cx - 1.2, cx + 1.2, cz - .7, cz + .7, 1.2);
+      const s = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: C(0xe8e8e8), transparent: true, opacity: .16, depthWrite: false }));
+      s.scale.set(1.6, 1.9, 1); s.position.set(cx, 2.7, cz); scene.add(s);
+    };
+    cart(276, -8.4, Math.PI, 0xc23b2a);            // Maple, just east of Fifth
+    cart(297, 8.4, 0, 0x2f6f8c);                   // halfway down Maple
+    cart(345, 29.8, 0, 0x3f8a5a);                  // Dock Street
+
+    // Signals that actually run, with a crossing on every approach. The three
+    // lenses of each head live in one batch per phase; only one batch is ever
+    // visible, so the whole junction system costs four draw calls, not dozens.
+    SIGB.ew = new Batch(); SIGB.ewA = new Batch(); SIGB.ns = new Batch(); SIGB.nsA = new Batch();
+    const DARK = 0x2a2b2e, RED = 0xd94b3a, AMB = 0xe8a73a, GRN = 0x48b06a;
+    for (const [lx, lz] of SIG_NODES) {
+      // zebra crossings, set back from the junction on all four approaches
+      for (const [ox, oz, ew] of [[-10.5, 0, 0], [10.5, 0, 0], [0, -10.5, 1], [0, 10.5, 1]])
+        for (let i = -3; i <= 3; i++)
+          wf.box(M.lineW, ew ? .55 : 7.4, .013, ew ? 7.4 : .55,
+            lx + ox + (ew ? i * .95 : 0), .047, lz + oz + (ew ? 0 : i * .95));
+      // stop bars
+      for (const [ox, oz, ew] of [[-13, 2, 0], [13, -2, 0], [2, 13, 1], [-2, -13, 1]])
+        wf.box(M.lineW, ew ? 3.6 : .3, .013, ew ? .3 : 3.6, lx + ox, .047, lz + oz);
+      // four heads: two watching the east-west traffic, two the north-south
+      for (const [ox, oz, axis, fx, fz] of [[-8.6, -8.6, 0, 1, 0], [8.6, 8.6, 0, -1, 0],
+                                            [8.6, -8.6, 1, 0, 1], [-8.6, 8.6, 1, 0, -1]]) {
+        const x = lx + ox, z = lz + oz;
+        wb.c(0x3a3d42, cylGeo(1, 1, 8), mtx(x, 2.6, z, .11, 5.2, .11));            // post
+        wb.c(0x3a3d42, boxG, mtx(x + fx * 1.7, 5, z + fz * 1.7, fx ? 3.4 : .12, .12, fz ? 3.4 : .12));  // mast
+        const hx = x + fx * 3.2, hz = z + fz * 3.2;
+        wb.c(0x25282d, boxG, mtx(hx, 4.4, hz, fx ? .32 : .36, 1.05, fz ? .32 : .36));   // housing
+        solid(x - .3, x + .3, z - .3, z + .3, 5.2);
+        // the same three lenses drawn once per phase, lit differently each time
+        for (const [bk, go] of [[SIGB.ew, axis === 0 ? 2 : 0], [SIGB.ewA, axis === 0 ? 1 : 0],
+                                [SIGB.ns, axis === 1 ? 2 : 0], [SIGB.nsA, axis === 1 ? 1 : 0]]) {
+          const col = [RED, AMB, GRN];
+          for (let i = 0; i < 3; i++)
+            bk.c(go === (2 - i) ? col[i] : DARK, boxG,
+              mtx(hx + fx * .2, 4.73 - i * .28, hz + fz * .2, fx ? .06 : .21, .21, fz ? .06 : .21));
+        }
+      }
+    }
+    for (const k of ['ew', 'ewA', 'ns', 'nsA']) { const g = new T.Group(); SIGB[k].build(g, true); scene.add(g); SIGB[k] = g; }
+
+    // hydrants, bins, newspaper boxes and parking meters down both kerbs
+    let n = 0;
+    for (const [sx, sz, dir] of [[238, -8.2, 1], [238, 8.2, 1], [238, -29.8, 1], [238, 29.8, 1]])
+      for (let i = 0; i < 9; i++) {
+        const x = sx + i * 14.5, z = sz;
+        if (x > 368 || (x > 251 && x < 273) || (x > 319 && x < 341)) continue;
+        const kind = (n++) % 4;
+        if (kind === 0) {                                                 // fire hydrant
+          wb.c(0xb33a2b, cylGeo(1, 1, 8), mtx(x, .34, z, .17, .68, .17));
+          wb.c(0xb33a2b, sphLo, mtx(x, .72, z, .19, .16, .19));
+          wb.c(0x8f2d20, boxG, mtx(x, .42, z, .54, .13, .13));
+        } else if (kind === 1) {                                          // wire bin
+          wb.c(0x4a4d53, cylGeo(1, .86, 10), mtx(x, .46, z, .4, .92, .4));
+          wb.c(0x2f3237, cylGeo(1, 1, 10), mtx(x, .95, z, .42, .07, .42));
+          solid(x - .4, x + .4, z - .4, z + .4, .95);
+        } else if (kind === 2) {                                          // newspaper boxes
+          for (let b2 = 0; b2 < 2; b2++) {
+            wb.c(b2 ? 0x2f6f8c : 0xc9a23a, boxG, mtx(x + b2 * .62, .55, z, .55, 1.1, .5));
+            wb.c(0x25282d, boxG, mtx(x + b2 * .62, .95, z + .26, .36, .3, .04));
+          }
+          solid(x - .35, x + .95, z - .3, z + .3, 1.1);
+        } else {                                                          // parking meters
+          wb.c(0x6e7076, cylGeo(1, 1, 8), mtx(x, .6, z, .07, 1.2, .07));
+          wb.c(0x3a3d42, boxG, mtx(x, 1.3, z, .22, .34, .18));
+          wb.c(0x9aa0a8, boxG, mtx(x, 1.34, z + .1, .13, .16, .03));
+        }
+      }
+
+    // a bus shelter on Maple
+    {
+      const bx = 286, bz = 8.6;
+      wb.c(0x3a3d42, boxG, mtx(bx, 1.3, bz + .9, 6.4, 2.6, .12));
+      for (const ox of [-3.1, 3.1]) wb.c(0x3a3d42, boxG, mtx(bx + ox, 1.3, bz, .12, 2.6, 1.9));
+      wb.c(0x25282d, boxG, mtx(bx, 2.68, bz, 6.8, .14, 2.3));
+      wb.c(0x6b4f33, boxG, mtx(bx, .52, bz + .55, 5.4, .12, .5));
+      solid(bx - 3.3, bx + 3.3, bz - .2, bz + 1, 2.7);
+    }
+
+    // cars parked along the kerbs, so the streets are never empty
+    const parkM = [std({ color: 0x9a3a32, roughness: .35, metalness: .55, env: 1 }), std({ color: 0x2f4a6b, roughness: .35, metalness: .55, env: 1 }),
+                   std({ color: 0xd9d4c8, roughness: .35, metalness: .55, env: 1 }), std({ color: 0x2b2d30, roughness: .35, metalness: .55, env: 1 })];
+    // A car's yaw here is atan2(-dx, -dz), so east is -PI/2 and north is 0.
+    // laneAt puts eastbound traffic on the +z side, so a car parked at the
+    // kerb points the way its own lane runs, never across the street.
+    const EAST = -Math.PI / 2, WEST = Math.PI / 2, NORTH = 0, SOUTH = Math.PI;
+    const parked = [[240, -5.5, WEST], [246, -5.5, WEST], [280, -5.5, WEST], [288, -5.5, WEST],   // Maple, north bay
+                    [296, -5.5, WEST], [344, -5.5, WEST], [352, -5.5, WEST],
+                    [242, 5.5, EAST], [276, 5.5, EAST], [304, 5.5, EAST], [312, 5.5, EAST], [348, 5.5, EAST],
+                    [244, -32.5, WEST], [300, -32.5, WEST], [356, -32.5, WEST],                   // Canal bay
+                    [280, 32.5, EAST], [340, 32.5, EAST],                                         // Dock bay
+                    [256.5, 20, SOUTH], [256.5, -20, SOUTH],                                      // Fifth, west bay
+                    [335.5, 14, NORTH], [335.5, -16, NORTH]];                                     // Eighth, east bay
+    parked.forEach(([px, pz, ry], i) => {
+      carParts(wb, mtx(px, 0, pz, 1, 1, 1, 0, ry, 0), parkM[i % parkM.length]);
+      const alongX = Math.abs(Math.sin(ry)) > .5;                      // east or west: the car is long in x
+      solid(px - (alongX ? 2.2 : 1), px + (alongX ? 2.2 : 1),
+            pz - (alongX ? 1 : 2.2), pz + (alongX ? 1 : 2.2), 1.3);
+    });
+  }
+
+  // ---------- the central park ----------
+  {
+    const PK = CITYPARK;
+    const pcx = (PK.x0 + PK.x1) / 2, pcz = (PK.z0 + PK.z1) / 2;
+    const PATH = 0xcfc4ad, RAIL = 0xe8e4d8, RING = 0x6f9550;   // mown, a shade lighter than the rough grass
+
+    // paths across it, and the show ring's mown grass
+    F(PK.x1 - PK.x0, 2.6, M.conc, pcx, PK.z0 + 1.6, .05, (PK.x1 - PK.x0) / 3, 1);
+    F(2.6, PK.z1 - PK.z0, M.conc, pcx - 17, pcz, .05, 1, (PK.z1 - PK.z0) / 3);
+    F(2.6, PK.z1 - PK.z0, M.conc, pcx + 17, pcz, .05, 1, (PK.z1 - PK.z0) / 3);
+    wf.c(RING, boxG, mtx(pcx, .045, pcz + 1.5, 42, .03, 13));
+    wf.c(0x5f8545, boxG, mtx(pcx, .04, pcz, PK.x1 - PK.x0, .025, PK.z1 - PK.z0));   // the park's own turf
+
+    // the rail round the ring, with a gap at the near side to walk in
+    for (const [x0, z0, x1, z1] of [[pcx - 21, pcz - 5, pcx - 6, pcz - 5], [pcx + 6, pcz - 5, pcx + 21, pcz - 5],
+                                    [pcx - 21, pcz + 8, pcx + 21, pcz + 8],
+                                    [pcx - 21, pcz - 5, pcx - 21, pcz + 8], [pcx + 21, pcz - 5, pcx + 21, pcz + 8]]) {
+      const ew = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = ew ? x1 - x0 : z1 - z0;
+      wb.c(RAIL, boxG, mtx((x0 + x1) / 2, .74, (z0 + z1) / 2, ew ? L : .09, .07, ew ? .09 : L));
+      wb.c(RAIL, boxG, mtx((x0 + x1) / 2, .44, (z0 + z1) / 2, ew ? L : .09, .07, ew ? .09 : L));
+      for (let t = 0; t <= Math.abs(L); t += 3)
+        wb.c(RAIL, boxG, mtx(ew ? Math.min(x0, x1) + t : x0, .4, ew ? z0 : Math.min(z0, z1) + t, .1, .8, .1));
+    }
+
+    // ---- the agility course, laid out west to east ----
+    const AF = { x: pcx - 15, z: pcz + 1.5 };                    // A-frame: up one side, down the other
+    for (const dir of [-1, 1]) {
+      const x0 = AF.x + (dir < 0 ? -4.2 : 0), x1 = AF.x + (dir < 0 ? 0 : 4.2);
+      const h = (x) => {
+        const u = dir < 0 ? (x - x0) / 4.2 : 1 - (x - x0) / 4.2;
+        return .12 + Math.max(0, Math.min(1, u)) * 1.68;
+      };
+      for (let i = 0; i < 14; i++) {                              // the boards, stepped to follow the slope
+        const sx = x0 + (i + .5) * 4.2 / 14, hh = h(sx);
+        wb.c(dir < 0 ? 0x4a7fa8 : 0xd9a92b, boxG, mtx(sx, hh - .06, AF.z, 4.2 / 14 + .02, .12, 3.2));
+      }
+      plat(x0, x1, AF.z - 1.6, AF.z + 1.6, 0, (x) => h(x));
+    }
+    wb.c(0x8a8f96, boxG, mtx(AF.x, .9, AF.z - 1.7, .1, 1.8, .1));
+    wb.c(0x8a8f96, boxG, mtx(AF.x, .9, AF.z + 1.7, .1, 1.8, .1));
+
+    // two hoops: posts at the sides, nothing in the middle, so you jump through
+    const HOOPS = [[pcx - 6, pcz + 1.5, 0xc23b2a], [pcx + 1, pcz + 1.5, 0x3f8a5a]];
+    for (const [hx, hz, col] of HOOPS) {
+      wb.c(col, torusG, mtx(hx, 1.5, hz, 1.05, 1.05, 1.05, 0, Math.PI / 2, 0));
+      for (const oz of [-1.5, 1.5]) {
+        wb.c(0xe8e4d8, boxG, mtx(hx, .9, hz + oz, .09, 1.8, .09));
+        solid(hx - .1, hx + .1, hz + oz - .1, hz + oz + .1, 1.8);
+      }
+      wb.c(0xe8e4d8, boxG, mtx(hx, 2.5, hz, .09, .09, 3.1));
+    }
+
+    // weave poles
+    for (let i = 0; i < 6; i++) {
+      const wx = pcx + 6 + i * 1.5, wz = pcz + 1.5 + (i % 2 ? .9 : -.9);
+      wb.c(0xe8e4d8, boxG, mtx(wx, .62, wz, .08, 1.24, .08));
+      wb.c(0x4a7fa8, boxG, mtx(wx, 1.2, wz, .11, .2, .11));
+      solid(wx - .09, wx + .09, wz - .09, wz + .09, 1.24);
+    }
+
+    // the seesaw, tipped the way the last dog left it
+    {
+      const sx = pcx + 17.5, sz = pcz + 1.5;
+      wb.c(0x6b4f33, boxG, mtx(sx, .34, sz, .5, .68, 1.2));        // the pivot
+      const h2 = (x) => .68 + (x - (sx - 3.4)) / 6.8 * -.56 + .28;
+      for (let i = 0; i < 12; i++) {
+        const bx2 = sx - 3.4 + (i + .5) * 6.8 / 12;
+        wb.c(0xd9a92b, boxG, mtx(bx2, h2(bx2) - .05, sz, 6.8 / 12 + .02, .1, 2.4));
+      }
+      plat(sx - 3.4, sx + 3.4, sz - 1.2, sz + 1.2, 0, (x) => h2(x));
+    }
+
+    // a bunting line and a judge's table at the far rail
+    for (let i = 0; i < 26; i++)
+      wb.c([0xc23b2a, 0xe8c45c, 0x3f8a5a, 0x4a7fa8][i % 4], boxG,
+        mtx(pcx - 20 + i * 1.6, 2.6 - Math.abs(Math.sin(i * .6)) * .18, pcz + 8, .5, .34, .04));
+    wb.c(0xb9a07a, boxG, mtx(pcx + 12, .74, pcz + 7, 2.8, .1, 1.2));
+    for (const ox of [-1.2, 1.2]) wb.c(0x8a7658, boxG, mtx(pcx + 12 + ox, .37, pcz + 7, .1, .74, 1.1));
+    solid(pcx + 10.6, pcx + 13.4, pcz + 6.4, pcz + 7.6, .79);
+
+    // trees, benches and a drinking fountain round the edges
+    for (const [tx, tz, ts] of [[PK.x0 + 3, PK.z1 - 3, 1.15], [PK.x0 + 10, PK.z1 - 2.4, .95], [PK.x1 - 3, PK.z1 - 3, 1.1],
+                                [PK.x1 - 10, PK.z1 - 2.4, 1], [PK.x0 + 3, PK.z0 + 5, .9], [PK.x1 - 3, PK.z0 + 5, .95]])
+      tree(tx, tz, ts, true, wb);
+    for (const [bx2, bz2, face] of [[pcx - 10, PK.z0 + 4, 0], [pcx + 10, PK.z0 + 4, 0], [pcx, PK.z1 - 2.2, Math.PI]]) {
+      wb.c(0x6b4f33, boxG, mtx(bx2, .44, bz2, 2.6, .1, .55, 0, face, 0));
+      wb.c(0x6b4f33, boxG, mtx(bx2, .72, bz2 + (face ? .26 : -.26), 2.6, .5, .09));
+      for (const ox of [-1.1, 1.1]) wb.c(0x4a4d53, boxG, mtx(bx2 + ox, .22, bz2, .1, .44, .5));
+      solid(bx2 - 1.3, bx2 + 1.3, bz2 - .3, bz2 + .3, .5);
+    }
+    wb.c(0x8a8f96, cylGeo(1, 1, 10), mtx(pcx - 20, .45, PK.z0 + 4, .22, .9, .22));
+    wb.c(0xd8dade, cylGeo(1, .7, 10), mtx(pcx - 20, .95, PK.z0 + 4, .36, .2, .36));
+    solid(pcx - 20.4, pcx - 19.6, PK.z0 + 3.6, PK.z0 + 4.4, 1.05);
+  }
+
   // A shell over the whole building so you are never looking at open sky from
   // inside it. Drawn only, never collided with, and kept out of the shadow pass
   // so the interior does not go black. The follow camera stays well under it.
@@ -2325,6 +2712,308 @@ function updPound(dt) {
     SND.good();
     relocate(300, 20, 'Out the back door and gone before he turns round.');
   }
+}
+
+/* ---------- the vet clinic ---------- */
+const VET = { a: 156, b: 196, c: -300, d: -280, out: 157.5, table: [163, -295] };
+const VET_TOP = 1.55;                                  // the worktop a cat can use
+const vetProps = [];                                   // everything that clatters
+
+{
+  const b = wb, f = wf, WH = 3.3, TH = .5;
+  const vw = (x0, z0, x1, z1, base, h, hex) => {
+    b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
+    solid(x0, x1, z0, z1, base + h);
+  };
+  const vd = (x0, z0, x1, z1, base, h, hex) =>        // drawn, never collided with
+    b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
+  const WALL = 0xdfe3e6, TRIM = 0xaeb6bb, LINO = 0xcfd6d2, STEEL = 0xc3c8cc;
+
+  f.c(LINO, boxG, mtx((VET.a + VET.b) / 2, .02, (VET.c + VET.d) / 2, VET.b - VET.a, .04, VET.d - VET.c));
+  vw(VET.a, VET.c - TH, VET.b, VET.c, 0, WH, WALL);                       // north
+  vw(VET.a, VET.d, VET.b, VET.d + TH, 0, WH, WALL);                       // south
+  vw(VET.b, VET.c, VET.b + TH, VET.d, 0, WH, WALL);                       // east
+  vw(VET.a - TH, VET.c, VET.a, -292, 0, WH, WALL);                        // west, with the back door
+  vw(VET.a - TH, -289, VET.a, VET.d, 0, WH, WALL);
+  vd(VET.a - TH, -292, VET.a, -289, 2.2, 1.1, WALL);                      // its lintel, drawn only
+  b.c(0x6b7b74, boxG, mtx(VET.a - .3, .42, -290.5, .14, .84, 2.6));       // the flap in the bottom of it
+  f.c(TRIM, boxG, mtx((VET.a + VET.b) / 2, WH, (VET.c + VET.d) / 2, VET.b - VET.a + 1.4, .12, VET.d - VET.c + 1.4));
+  for (let x = 162; x < VET.b; x += 9) b.c(0xfdfbf2, boxG, mtx(x, WH - .14, -290, 3.4, .1, .5));   // strip lights
+
+  // the worktop down the north wall: a cat's road out, clear of the floor
+  b.c(TRIM, boxG, mtx((VET.a + VET.b) / 2, VET_TOP, -298.2, VET.b - VET.a - 2, .12, 1.5));
+  plat(VET.a + 1, VET.b - 1, -299, -297.5, VET_TOP + .06);
+  for (let x = VET.a + 2; x < VET.b - 1; x += 5.5)                        // cupboards under it
+    b.c(0xe8ece9, boxG, mtx(x, .74, -298.3, 4.6, 1.48, 1.3));
+  solid(VET.a + 1, VET.b - 1, -299, -297.6, VET_TOP);
+
+  // the exam table you wake up on
+  b.c(STEEL, boxG, mtx(VET.table[0], .92, VET.table[1], 2.6, .1, 1.5));
+  for (const [ox, oz] of [[-1.1, -.6], [1.1, -.6], [-1.1, .6], [1.1, .6]])
+    b.c(0x9aa0a8, boxG, mtx(VET.table[0] + ox, .46, VET.table[1] + oz, .1, .92, .1));
+  solid(VET.table[0] - 1.3, VET.table[0] + 1.3, VET.table[1] - .75, VET.table[1] + .75, .97);
+
+  // the nurse's desk, over in the corner
+  b.c(0xb9a07a, boxG, mtx(191, .74, -283, 3.4, .1, 1.6));
+  for (const ox of [-1.5, 1.5]) b.c(0x8a7658, boxG, mtx(191 + ox, .37, -283, .12, .74, 1.5));
+  b.c(0xe9e6de, boxG, mtx(190.4, .83, -283.1, .9, .06, .7));              // paperwork
+  b.c(0x3a3d42, boxG, mtx(192.2, 1.02, -283.3, .5, .5, .1));              // a monitor
+  solid(189.3, 192.7, -283.8, -282.2, .79);
+
+  // Everything that makes a noise if you blunder into it at speed. Floor
+  // clutter for a dog to pick through, glassware up top for a cat.
+  const prop = (x, y, z, kind) => {
+    const g2 = new T.Group(), q = new Batch();
+    if (kind === 'bowl') { q.c(STEEL, cylGeo(1, .6, 10), mtx(0, .09, 0, .3, .18, .3)); }
+    else if (kind === 'bucket') { q.c(0x4a7fa8, cylGeo(1, .78, 10), mtx(0, .3, 0, .33, .6, .33)); q.c(0x9aa0a8, boxG, mtx(0, .62, 0, .72, .05, .05)); }
+    else if (kind === 'bin') { q.c(0xd9dde0, cylGeo(1, .88, 10), mtx(0, .44, 0, .36, .88, .36)); q.c(0x8a8f96, cylGeo(1, 1, 10), mtx(0, .9, 0, .38, .06, .38)); }
+    else if (kind === 'trolley') {
+      q.c(STEEL, boxG, mtx(0, .78, 0, 1.3, .07, .8)); q.c(STEEL, boxG, mtx(0, .38, 0, 1.2, .06, .7));
+      for (const [ox, oz] of [[-.55, -.3], [.55, -.3], [-.55, .3], [.55, .3]]) q.c(0x6e7076, boxG, mtx(ox, .2, oz, .07, .4, .07));
+      q.c(0xd9dde0, boxG, mtx(.2, .86, 0, .5, .1, .4));
+    } else if (kind === 'scales') { q.c(0xe3e7ea, boxG, mtx(0, .09, 0, 1.1, .18, .8)); q.c(0x3a3d42, boxG, mtx(0, .22, -.3, .4, .1, .18)); }
+    else if (kind === 'jar') { q.c(0xd8e6e2, cylGeo(1, 1, 8), mtx(0, .16, 0, .11, .32, .11)); q.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(0, .34, 0, .12, .05, .12)); }
+    else { q.c(0xe3e7ea, boxG, mtx(0, .13, 0, .5, .26, .36)); }           // a kidney dish
+    q.build(g2);
+    shadows(g2);
+    g2.position.set(x, y, z);
+    scene.add(g2);
+    vetProps.push({ g: g2, x, y, z, kind, down: 0, hy: y });
+  };
+  for (const [x, z, k] of [[168, -293, 'bowl'], [172, -288, 'bucket'], [176, -295, 'trolley'], [180, -286, 'bin'],
+                           [184, -293, 'scales'], [188, -289, 'bowl'], [170, -283, 'dish'], [178, -282, 'bowl'],
+                           [186, -296, 'bucket'], [192, -293, 'dish'], [166, -287, 'bin'], [182, -290, 'dish']])
+    prop(x, 0, z, k);
+  for (let x = VET.a + 4; x < VET.b - 2; x += 3.4) prop(x, VET_TOP + .06, -298.2, 'jar');   // the glassware up top
+
+  // a shell overhead, so you are never looking at sky from inside a building
+  const SH = { a: 150, b: 202, c: -306, d: -274 }, SHY = 10;
+  f.c(0x23252a, boxG, mtx((SH.a + SH.b) / 2, SHY, (SH.c + SH.d) / 2, SH.b - SH.a, .4, SH.d - SH.c));
+  for (const [cx2, cz2, w2, d2] of [[SH.a, (SH.c + SH.d) / 2, .5, SH.d - SH.c], [SH.b, (SH.c + SH.d) / 2, .5, SH.d - SH.c],
+                                    [(SH.a + SH.b) / 2, SH.c, SH.b - SH.a, .5], [(SH.a + SH.b) / 2, SH.d, SH.b - SH.a, .5]])
+    f.c(0x2b2e34, boxG, mtx(cx2, SHY / 2, cz2, w2, SHY, d2));
+}
+
+// The nurse: head down over her paperwork, up every so often for a look.
+const vetNurse = { x: 191, z: -284.4, face: Math.PI / 2, up: 0, t: 0, obj: null };
+{
+  const o = new T.Group(), q = new Batch();
+  q.c(0x3f7d78, boxG, mtx(0, .95, 0, .62, 1.3, .36));
+  q.c(0x3f7d78, boxG, mtx(0, .35, 0, .5, 1.1, .32));
+  q.c(0xe3b592, sphLo, mtx(0, 1.78, 0, .23, .26, .23));
+  q.c(0x4a3a2c, boxG, mtx(0, 1.9, -.04, .3, .22, .3));
+  q.build(o);
+  shadows(o);
+  o.position.set(vetNurse.x, 0, vetNurse.z);
+  scene.add(o);
+  vetNurse.obj = o;
+}
+
+function vetStart(msg) {
+  S.vet = true; S.vetNoise = 0; S.vetStrikes = S.vetStrikes || 0;
+  for (const pr of vetProps) { pr.down = 0; pr.g.rotation.set(0, 0, 0); pr.g.position.set(pr.x, pr.hy, pr.z); }
+  relocate(VET.table[0], VET.table[1], msg);
+  P.y = .97; P.grounded = true;                       // you come round on the table
+}
+function vetBack(msg) {
+  for (const pr of vetProps) { pr.down = 0; pr.g.rotation.set(0, 0, 0); pr.g.position.set(pr.x, pr.hy, pr.z); }
+  relocate(VET.table[0], VET.table[1], msg);
+  P.y = .97; P.grounded = true;
+  S.vetNoise = 0;
+}
+
+function updVet(dt) {
+  if (!S.vet) return;
+  vetNurse.t += dt;
+  const looking = (vetNurse.t % 11) > 8;              // she glances up now and then
+  vetNurse.obj.rotation.y = looking ? Math.PI * 1.5 : Math.PI * 1.5 + .5;
+  vetNurse.obj.position.y = looking ? 0 : -.12;
+
+  if (S.fade > 0) return;
+  // out through the flap in the back door
+  if (P.x < VET.out && P.z > -293 && P.z < -288.5) {
+    S.vet = false; S.ev.vetOut = 1;
+    SND.good();
+    relocate(300, -20, 'Out through the flap and into the side street. Nothing broken that will not mend.');
+    return;
+  }
+  // anything you blunder into at speed goes over, and she hears it
+  const fast = P.speed > 2.9;
+  for (const pr of vetProps) {
+    if (pr.down > 0) { pr.down -= dt; continue; }
+    const dy = Math.abs(P.y - pr.hy);
+    if (dy > 1) continue;
+    if (Math.hypot(P.x - pr.x, P.z - pr.z) > (pr.kind === 'trolley' ? 1.25 : .85)) continue;
+    if (!fast) continue;
+    pr.down = 6;
+    pr.g.rotation.z = 1.4;
+    pr.g.position.y = Math.max(0, pr.hy - .3);
+    SND.bad();
+    S.vetNoise++;
+    if (S.vetNoise >= 3 || looking) {
+      S.vetStrikes++;
+      vetBack(looking
+        ? 'She looks straight up. "And where do you think you are going?" Back on the table.'
+        : 'That was one clatter too many. She comes through and lifts you back onto the table.');
+      return;
+    }
+    toast(S.vetNoise === 1
+      ? 'It goes over with a clang. She half looks up. Slow down: it is speed that knocks things flying.'
+      : 'Another one. One more and she will come through.', 4.5);
+    return;
+  }
+}
+/* ---------- fitting out the pound ---------- */
+{
+  const b = wb, f = wf;
+  const d1 = (hex, x0, z0, x1, z1, base, h) =>          // drawn only
+    b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
+  const R = PND.room, H = PND.hall;
+  const SKIRT = 0x4a4d53, BAR = 0x9aa0a8, DOORC = 0x5b6168;
+
+  // skirting round both rooms, so the walls meet the floor properly
+  for (const [x0, z0, x1, z1] of [[R.a, R.c, R.b, R.c + .08], [R.a, R.d - .08, R.b, R.d],
+                                  [R.a, R.c, R.a + .08, R.d], [R.b - .08, R.c, R.b, R.d],
+                                  [H.a, H.c, H.b, H.c + .08], [H.a, H.d - .08, H.b, H.d]])
+    d1(SKIRT, x0, z0, x1, z1, 0, .18);
+
+  // kennel runs down the west end of the holding room: bars, gates, bedding
+  for (let k = 0; k < 3; k++) {
+    const z0 = R.c + 1.2 + k * 3.4, z1 = z0 + 3;
+    d1(0xbfc4c8, R.a + .1, z0, R.a + 2.9, z1, 0, .05);                     // the pen floor
+    d1(0x7f6a52, R.a + .5, z0 + .5, R.a + 2.4, z1 - .5, .05, .1);          // a flattened blanket
+    for (let i = 0; i <= 9; i++)                                           // the front bars
+      d1(BAR, R.a + 2.9, z0 + i * (z1 - z0) / 9, R.a + 2.96, z0 + i * (z1 - z0) / 9 + .05, .1, 2.1);
+    d1(BAR, R.a + 2.88, z0, R.a + 2.98, z1, 2.1, .08);                     // rail along the top
+    d1(BAR, R.a + 2.88, z0, R.a + 2.98, z1, .1, .06);
+    for (let i = 0; i <= 6; i++)                                           // the divider between pens
+      d1(BAR, R.a + .1 + i * 2.8 / 6, z1, R.a + .15 + i * 2.8 / 6, z1 + .05, .1, 2.1);
+    d1(0x6e7076, R.a + 2.86, z0 + 1.3, R.a + 3.0, z0 + 1.45, .9, .2);      // the latch
+    b.c(0xd8dade, cylGeo(1, .6, 10), mtx(R.a + 1.1, .09, z0 + 2.3, .26, .18, .26));   // a water bowl
+  }
+  solid(R.a, R.a + 3, R.c, R.d, 2.1);
+
+  // a drain, and the scuffs round it
+  b.c(0x6e7076, cylGeo(1, 1, 12), mtx(R.a + 7, .02, (R.c + R.d) / 2, .55, .04, .55));
+  b.c(0x3a3d42, cylGeo(1, 1, 12), mtx(R.a + 7, .035, (R.c + R.d) / 2, .42, .04, .42));
+  for (let i = 0; i < 5; i++)
+    b.c(0x8d8f93, boxG, mtx(R.a + 7, .055, (R.c + R.d) / 2 - .34 + i * .17, .8, .02, .06));
+
+  // pipework and conduit under the ceiling, in both rooms
+  for (const [x0, x1, z] of [[R.a, R.b, R.c + 1.4], [H.a, H.b, H.c + 1.2], [H.a, H.b, H.d - 1.1]]) {
+    b.c(0x8a8f96, cylGeo(1, 1, 8), mtx((x0 + x1) / 2, PND_H - .42, z, .11, x1 - x0, .11, 0, 0, Math.PI / 2));
+    for (let x = x0 + 3; x < x1; x += 6) d1(0x6e7076, x - .12, z - .18, x + .12, z + .18, PND_H - .58, .16);
+  }
+  for (const [x0, x1, z] of [[H.a + 1, H.b - 1, H.c + .45]])
+    b.c(0x4a4d53, cylGeo(1, 1, 6), mtx((x0 + x1) / 2, PND_H - .8, z, .05, x1 - x0, .05, 0, 0, Math.PI / 2));
+
+  // the corridor: lockers, a bench, a radiator, a mop and bucket
+  for (let i = 0; i < 4; i++) {
+    const lx = H.a + 3 + i * 1.05;
+    d1(0x4f6b7a, lx, H.c + .1, lx + 1, H.c + .72, 0, 2.1);
+    d1(0x3d5461, lx + .04, H.c + .06, lx + .96, H.c + .12, .1, 1.95);
+    b.c(0x9aa0a8, boxG, mtx(lx + .78, 1.05, H.c + .05, .06, .14, .06));
+    for (let s = 0; s < 3; s++) d1(0x33474f, lx + .2, H.c + .04, lx + .8, H.c + .08, 1.62 + s * .07, .03);
+  }
+  solid(H.a + 3, H.a + 7.2, H.c, H.c + .75, 2.1);
+  d1(0x6b4f33, H.a + 13, H.c + .15, H.a + 16.4, H.c + .62, .42, .1);        // a bench
+  for (const ox of [.3, 3.1]) d1(0x4a4d53, H.a + 13 + ox, H.c + .2, H.a + 13.2 + ox, H.c + .56, 0, .42);
+  solid(H.a + 13, H.a + 16.4, H.c + .1, H.c + .7, .52);
+  for (let i = 0; i < 9; i++)                                               // a radiator
+    d1(0xd8dade, H.b - 7 + i * .16, H.c + .12, H.b - 6.9 + i * .16, H.c + .36, .25, .72);
+  b.c(0x4a7fa8, cylGeo(1, .8, 10), mtx(H.b - 2.2, .3, H.c + .5, .28, .6, .28));   // bucket
+  b.c(0x8a6a45, cylGeo(1, 1, 8), mtx(H.b - 2.5, 1.05, H.c + .45, .045, 2, .045, .12, 0, .1));
+  b.c(0xd8d2c4, sphLo, mtx(H.b - 2.62, .12, H.c + .42, .22, .12, .22));
+
+  // a notice board, a clock and the signage
+  d1(0x6b4f33, H.a + 9, H.d - .1, H.a + 12.2, H.d - .04, 1.3, 1.1);
+  d1(0xe9e6de, H.a + 9.15, H.d - .14, H.a + 12.05, H.d - .1, 1.42, .86);
+  for (const [ox, oy, w2, h2] of [[.3, .2, .5, .34], [1.0, .26, .62, .4], [1.9, .18, .44, .5], [2.4, .34, .36, .28]])
+    d1([0xf4f1ea, 0xe8d9a8, 0xd8e6e2, 0xf0e2e2][Math.round(ox * 3) % 4], H.a + 9.15 + ox, H.d - .16, H.a + 9.15 + ox + w2, H.d - .14, 1.45 + oy, h2);
+  b.c(0xf4f1ea, cylGeo(1, 1, 14), mtx(H.a + 20, 2.6, H.d - .12, .3, .06, .3, Math.PI / 2, 0, 0));
+  b.c(0x25282d, boxG, mtx(H.a + 20, 2.68, H.d - .16, .03, .18, .02));
+  b.c(0x25282d, boxG, mtx(H.a + 20.09, 2.6, H.d - .16, .14, .03, .02));
+  d1(0x2f5d50, H.b - .18, -294.6, H.b - .14, -291.4, 2.45, .42);            // EXIT sign over the way out
+  for (let i = 0; i < 4; i++) d1(0xeaf5ee, H.b - .22, -294.1 + i * .7, H.b - .19, -293.85 + i * .7, 2.55, .22);
+}
+
+/* ---------- fitting out the clinic ---------- */
+{
+  const b = wb, f = wf;
+  const d1 = (hex, x0, z0, x1, z1, base, h) =>
+    b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
+  const V = VET, STEEL = 0xc3c8cc, WHITE = 0xf2f5f4;
+
+  for (const [x0, z0, x1, z1] of [[V.a, V.c, V.b, V.c + .08], [V.a, V.d - .08, V.b, V.d],
+                                  [V.a, V.c, V.a + .08, V.d], [V.b - .08, V.c, V.b, V.d]])
+    d1(0x8fa3a8, x0, z0, x1, z1, 0, .16);                                   // coved skirting
+
+  // cabinet doors, handles and a sink set into the worktop
+  for (let x = V.a + 2.2; x < V.b - 2; x += 1.15) {
+    d1(0xdfe5e2, x, -297.62, x + 1.05, -297.58, .12, 1.28);
+    b.c(0x9aa0a8, boxG, mtx(x + .52, 1.08, -297.55, .34, .05, .05));
+  }
+  b.c(0xbfc8cb, boxG, mtx(V.a + 7, VET_TOP - .02, -298.2, 1.5, .18, 1.05));       // the sink basin
+  b.c(0xe6ebe9, boxG, mtx(V.a + 7, VET_TOP + .04, -298.2, 1.3, .1, .85));
+  b.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(V.a + 7, VET_TOP + .26, -298.7, .035, .44, .035));
+  b.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(V.a + 7, VET_TOP + .46, -298.45, .03, .5, .03, Math.PI / 2, 0, 0));
+
+  // a shelf of bottles above the worktop
+  d1(0xdfe5e2, V.a + 3, -298.9, V.b - 3, -298.6, 2.25, .07);
+  for (let i = 0; i < 22; i++) {
+    const x = V.a + 3.4 + i * 1.5, hh = .2 + (i % 3) * .07;
+    b.c([0xd8e6e2, 0xe6d9b8, 0xd9c6d2, 0xcfe0d6][i % 4], cylGeo(1, 1, 8), mtx(x, 2.32 + hh / 2, -298.75, .08, hh, .08));
+    b.c(0x6e7076, cylGeo(1, 1, 8), mtx(x, 2.32 + hh + .02, -298.75, .055, .05, .055));
+  }
+
+  // an X-ray light box and a wall chart on the east wall
+  d1(0x3a3d42, V.b - .16, -292.4, V.b - .12, -289.6, 1.35, 1.05);
+  d1(0xeef5fb, V.b - .2, -292.2, V.b - .16, -289.8, 1.45, .85);
+  d1(0x6f8794, V.b - .22, -291.9, V.b - .2, -291.1, 1.6, .5);
+  d1(0xe9e6de, V.b - .16, -288.4, V.b - .12, -286.2, 1.3, 1.5);
+  for (let i = 0; i < 7; i++) d1(0x9aa6ad, V.b - .2, -288.2, V.b - .17, -286.5, 2.55 - i * .2, .05);
+  b.c(0xf4f1ea, cylGeo(1, 1, 14), mtx(V.b - .14, 2.75, -294.5, .26, .05, .26, 0, 0, Math.PI / 2));
+
+  // a bank of recovery kennels along the south wall
+  for (let k = 0; k < 4; k++) {
+    const x0 = V.a + 4 + k * 3.1;
+    d1(0xdfe5e2, x0, V.d - 1.5, x0 + 2.9, V.d - .1, 0, 1.3);
+    d1(0xc8d2d0, x0 + .1, V.d - 1.56, x0 + 2.8, V.d - 1.5, .1, 1.1);
+    for (let i = 0; i <= 8; i++)
+      d1(0x9aa0a8, x0 + .15 + i * 2.6 / 8, V.d - 1.62, x0 + .2 + i * 2.6 / 8, V.d - 1.56, .12, 1.06);
+    d1(0x7f6a52, x0 + .3, V.d - 1.4, x0 + 2.6, V.d - .3, 1.3, .06);
+  }
+  solid(V.a + 4, V.a + 16.3, V.d - 1.65, V.d, 1.3);
+
+  // a drip stand beside the table, and a mat by the back door
+  b.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(V.table[0] + 2, 1, V.table[1] - .9, .035, 2, .035));
+  b.c(0x9aa0a8, boxG, mtx(V.table[0] + 2, 1.98, V.table[1] - .9, .5, .04, .04));
+  b.c(0xdfeae6, boxG, mtx(V.table[0] + 2.2, 1.78, V.table[1] - .9, .14, .34, .14));
+  for (const ox of [-.28, .28]) b.c(0x6e7076, cylGeo(1, 1, 6), mtx(V.table[0] + 2 + ox, .03, V.table[1] - .9, .18, .06, .18));
+  f.c(0x4a6b64, boxG, mtx(V.a + 2.2, .05, -290.6, 2.4, .04, 2.2));
+  f.c(0x8d8f93, boxG, mtx(V.a - 3.5, .03, -290.5, 7, .06, 7));                  // the yard outside the flap
+  b.c(0x8fa3a8, boxG, mtx(V.a - 3.5, 1.6, -294.3, 7, 3.2, .5));
+  b.c(0x8fa3a8, boxG, mtx(V.a - 3.5, 1.6, -286.7, 7, 3.2, .5));
+  b.c(0x8fa3a8, boxG, mtx(V.a - 7.2, 1.6, -290.5, .5, 3.2, 8));
+  f.c(0x3a3d42, boxG, mtx(V.a - 3.5, 3.3, -290.5, 8, .14, 8.4));
+
+  // Beyond each way out there was open ground, so looking down the corridor
+  // you saw a wedge of grass where the outside should be. Give both exits a
+  // short vestibule: a floor, two walls and a lid.
+  const vest = (x0, z0, x1, z1, hex) => {
+    f.c(0x8d8f93, boxG, mtx((x0 + x1) / 2, .03, (z0 + z1) / 2, x1 - x0, .06, z1 - z0));
+    b.c(hex, boxG, mtx((x0 + x1) / 2, 1.7, z0 - .3, x1 - x0, 3.4, .5));
+    b.c(hex, boxG, mtx((x0 + x1) / 2, 1.7, z1 + .3, x1 - x0, 3.4, .5));
+    b.c(hex, boxG, mtx(x1 + .3, 1.7, (z0 + z1) / 2, .5, 3.4, z1 - z0 + 1.2));
+    f.c(0x3a3d42, boxG, mtx((x0 + x1) / 2, 3.45, (z0 + z1) / 2, x1 - x0 + 1.2, .14, z1 - z0 + 1.2));
+  };
+  vest(338, -296, 345, -288, 0x6e7076);
+
+  // The rooms' ceilings only covered the rooms, so above the wall tops you
+  // could see the shell, lit green from underneath by the sky light. Carry a
+  // ceiling right across both buildings so there is no gap to look through.
+  wf.c(0x34383d, boxG, mtx(307, 4.3, -305, 78, .5, 56));        // over the pound and its duct run
+  wf.c(0x34383d, boxG, mtx(176, 4.3, -290, 52, .5, 32));        // over the clinic
 }
 
 wb.build(scene);
@@ -2680,10 +3369,11 @@ function buildPerson(d) {
     for (let i = 0; i < n; i++) { const t = (i + .5) / n; on(col, lerp(x0, x1, t), lerp(y0, y1, t), wd, L * 1.14, th, rz, lift, back); }
   };
   const dot = (col, x, y, r, lift = 0) => b.c(col, sphT, mtx(x, y, front(y, x) + lift + r * .25, r, r, r * .7));
-  b.c(pa, sphS, mtx(0, .95, 0, .185 * w, .15, .125 * w));            // hips
-  b.c(outer, cylGeo(1, .86, 12), mtx(0, 1.2, 0, .2 * w, .5, .12 * w));   // trunk
-  b.c(outer, sphS, mtx(0, 1.43, 0, .225 * w, .085, .13 * w));        // shoulders
-  if (belly) b.c(outer, sphS, mtx(0, belly.y, belly.z, belly.rx, belly.ry, belly.rz));
+  b.c(pa, sphB, mtx(0, .95, 0, .185 * w, .15, .125 * w));            // hips
+  b.c(sk, cylGeo(1, 1, 10), mtx(0, 1.5, .01, .052, .09, .05));           // neck, so the head is not sitting on the shoulders
+  b.c(outer, cylGeo(1, .86, 16), mtx(0, 1.2, 0, .2 * w, .5, .12 * w));   // trunk
+  b.c(outer, sphB, mtx(0, 1.43, 0, .225 * w, .085, .13 * w));        // shoulders
+  if (belly) b.c(outer, sphB, mtx(0, belly.y, belly.z, belly.rx, belly.ry, belly.rz));
   if (top === 'stripes') for (let k = 0; k < 4; k++) {               // hoops, round the paunch too
     const y = 1.04 + k * .1, kk = .86 + .14 * (y - .95) / .5, c = shade(sh, k % 2 ? 1.4 : .62);
     b.c(c, cylGeo(1, .985, 12), mtx(0, y, 0, .2 * w * kk + .004, .034, .12 * w * kk + .004));
@@ -2739,18 +3429,30 @@ function buildPerson(d) {
     b.c(accC, boxG, mtx(-.215 * w, .93, .02, .07, .17, .2)); b.c(shade(accC, .7), boxG, mtx(-.215 * w - .03, .97, .02, .012, .07, .2));
   }
   b.c(sk, cylGeo(1, 1, 8), mtx(0, 1.52, 0, .05, .1, .05));
+  // where the front of the skull is at a point on the face, so nothing floats
+  const faceZ = (fx, fy) => .005 + .115 * Math.sqrt(Math.max(.02, 1 - ((fy - 1.67) / .125) ** 2 - (fx / .105) ** 2));
   b.c(sk, sphG, mtx(0, 1.67, .005, .105, .125, .115));               // head
-  b.c(shade(sk, .93), sphS, mtx(0, 1.652, .116, .017, .023, .02));   // nose
+  b.c(sk, sphB, mtx(0, 1.618, .012, .093, .062, .101));              // jaw, a little narrower than the skull
+
   const eyeC = [0x3a2616, 0x3a2616, 0x2f5a78, 0x4a6b3a, 0x241712][pick(17, 5)], lipC = mixC(sk, 0x8a2f2c, .6);
   for (const sx of [1, -1]) {
-    b.c(0xf7f4ee, sphT, mtx(sx * .041, 1.686, .1005, .021, .016, .012));                             // eyes
-    b.c(eyeC, sphT, mtx(sx * .041, 1.685, .1085, .0115, .0125, .007));
-    b.c(shade(hr, .6), boxG, mtx(sx * .041, 1.713 + (mood < 0 ? .002 : 0), .104, .04, .008, .012, 0, 0, sx * (mood < 0 ? .3 : mood > 0 ? -.08 : 0)));     // brows say a lot
+    b.c(0x241c18, sphT, mtx(sx * .0425, 1.6875, faceZ(.0425, 1.6875) + .0012, .0178, .025, .005));    // one clean oval
+    b.c(0xf2f0ec, sphT, mtx(sx * .0468, 1.6945, faceZ(.0468, 1.6945) + .0042, .0052, .0062, .003));       // and a glint                             // eyes
+    b.c(eyeC, sphT, mtx(sx * .0425, 1.6855, faceZ(.0425, 1.6855) + .0036, .0074, .0084, .003));       // the iris, flat on it
+    b.c(shade(hr, .45), boxG, mtx(sx * .0425, 1.7145 + (mood < 0 ? .002 : 0), faceZ(.0425, 1.7145) + .0024,
+      .028, .0068, .004, 0, 0, sx * (mood < 0 ? .34 : mood > 0 ? -.1 : 0)));                       // one printed brow
     b.c(sk, sphT, mtx(sx * .105, 1.665, 0, .02, .03, .02));                                          // ears
-    if (mood > 0) b.c(mixC(sk, 0xc8604f, .3), sphT, mtx(sx * .063, 1.634, .088, .022, .016, .013)); // a little colour in the cheeks of the cheerful ones
-    b.c(lipC, boxG, mtx(sx * .026, 1.612 + mood * .005, .103, .022, .007, .01, 0, 0, sx * mood * .45));       // the corners of the mouth
+ // a little colour in the cheeks of the cheerful ones
+
   }
-  b.c(lipC, boxG, mtx(0, 1.609, .107, .034, .007, .01));
+  b.c(shade(sk, .99), sphS, mtx(0, 1.6565, faceZ(0, 1.6565) + .0035, .0125, .0205, .009));     // the bridge
+  b.c(shade(sk, .95), sphS, mtx(0, 1.6455, faceZ(0, 1.6455) + .0052, .0152, .0098, .0105));   // the tip
+  for (const nx of [-.0072, .0072])
+    b.c(mixC(sk, 0x2a1b16, .45), sphT, mtx(nx, 1.6415, faceZ(nx, 1.6415) + .0072, .0035, .0026, .0022));   // nostrils
+  for (let i = 0; i < 11; i++) {                                    // the mouth, as one curve
+    const t = i / 10 * 2 - 1, mx = t * .034, my = 1.6065 + mood * .0105 * t * t;
+    b.c(mixC(lipC, 0x2a1b16, .55), boxG, mtx(mx, my, faceZ(mx, my) + .0026, .0115, .0078, .005, 0, 0, -mood * t * .34));
+  }
   if (glasses) {
     for (const sx of [1, -1]) { b.c(0x1c1e22, torusG, mtx(sx * .041, 1.686, .114, .025, .023, .02)); b.c(0x1c1e22, boxG, mtx(sx * .085, 1.69, .06, .006, .006, .11)); }
     b.c(0x1c1e22, boxG, mtx(0, 1.69, .116, .03, .006, .006));
@@ -2783,24 +3485,31 @@ function buildPerson(d) {
     } else {
       const fy = knee ? -.445 : -.845;
       if (knee) lb.c(sk, cylGeo(1, .8, 8), mtx(0, -.2, 0, .07, .46, .07));
-      else { lb.c(pa, cylGeo(1, .72, 8), mtx(0, -.41, 0, .085, .82, .085)); lb.c(shade(pa, .75), cylGeo(1, 1, 8), mtx(0, -.795, 0, .066, .04, .066)); }
+      else {
+        lb.c(pa, cylGeo(1, .84, 12), mtx(0, -.21, 0, .087, .42, .087));                 // thigh
+        lb.c(pa, sphS, mtx(0, -.425, .004, .072, .062, .072));                          // knee
+        lb.c(pa, cylGeo(.88, .74, 12), mtx(0, -.63, 0, .076, .43, .076));               // shin
+        lb.c(shade(pa, .75), cylGeo(1, 1, 12), mtx(0, -.795, 0, .066, .04, .066));      // turn-up
+      }
       lb.c(shoeC, sphS, mtx(0, fy, .045, .062, .05, .13));
       lb.c(shoeC === 0xe9e2d0 ? 0xb4ad9e : 0x1a1714, boxG, mtx(0, fy - .042, .045, .094, .018, .2));
     }
     lb.build(pv);
     legs.push(pv);
     const av = new T.Group();
-    av.position.set(sx * .265 * w, 1.42, 0);
+    av.position.set(sx * .229 * w, 1.418, 0);
     av.rotation.z = sx * .07;
     if (d.seated) { av.rotation.x = -.7; av.rotation.z = -sx * .25; }  // hands resting on the lap
     g.add(av);
     const ab = new Batch();
-    ab.c(outer, cylGeo(1, .85, 8), mtx(0, -.15, 0, .062, .3, .062));
-    if (!sleeve) ab.c(shade(outer, .78), cylGeo(1, 1, 8), mtx(0, -.292, 0, .056, .022, .056));           // the hem of a short sleeve
-    ab.c(sleeve || sk, cylGeo(1, .85, 8), mtx(0, -.43, 0, sleeve ? .052 : .045, .27, sleeve ? .052 : .045));
-    if (sleeve) ab.c(shade(sleeve, 1.25), cylGeo(1, 1, 8), mtx(0, -.545, 0, .05, .035, .05));         // cuff
+    ab.c(outer, sphS, mtx(0, .012, 0, .076, .082, .074));                              // deltoid, filling the joint
+    ab.c(outer, cylGeo(.95, .88, 12), mtx(0, -.155, 0, .064, .32, .064));
+    ab.c(sleeve || shade(outer, .95), sphS, mtx(0, -.305, 0, .053, .05, .053));         // elbow
+    if (!sleeve) ab.c(shade(outer, .78), cylGeo(1, 1, 12), mtx(0, -.292, 0, .056, .022, .056));          // the hem of a short sleeve
+    ab.c(sleeve || sk, cylGeo(1, .85, 12), mtx(0, -.43, 0, sleeve ? .052 : .045, .27, sleeve ? .052 : .045));
+    if (sleeve) ab.c(shade(sleeve, 1.25), cylGeo(1, 1, 12), mtx(0, -.545, 0, .05, .035, .05));        // cuff
     else if (sx === -1 && pick(19, 3) === 0) ab.c(0x2b2420, cylGeo(1, 1, 8), mtx(0, -.53, 0, .045, .025, .045));     // a watch
-    ab.c(sk, sphS, mtx(0, -.6, 0, .045, .055, .04));
+    ab.c(sk, sphS, mtx(0, -.605, .004, .046, .058, .042));                              // hand
     if (d.net && sx === 1) {                                         // animal control's catch net
       ab.c(0x8a6a45, cylGeo(1, 1, 6), mtx(0, -.6, .7, .018, 1.5, .018, PI / 2, 0, 0));
       ab.c(0x9aa0a7, torusG, mtx(0, -.6, 1.7, .27, .27, .27, PI / 2, 0, 0));
@@ -2940,6 +3649,7 @@ const S = {
   started: false, paused: false, hunger: 55, clock: 110, clockName: 'Afternoon', n: 0, dusk: 0,
   found: {}, home: null, alleyOK: false, alleyT: 0, alleyBan: false, play: 0, hits: 0,
   sense: 0, powerCd: 0, atkCd: 0, warnCd: 0, warned: false, tips: {},
+  turf: {}, mark: {}, rmark: {}, scentCd: 0, trickCd: 0, lastTrick: '',
   health: 100, heat: 0, ev: {}, done: {}, carry: null, jail: false, pack: false, inv: 0, flash: 0, fade: 0, calm: 0, alert: 0,
 };
 const P = {
@@ -3013,6 +3723,7 @@ function configure() {
   $('bAttack').textContent = dog ? 'Bite' : 'Scratch';
   $('bVoice').textContent = dog ? 'Bark' : 'Meow';
   $('bWarn').textContent = dog ? 'Growl' : 'Hiss';
+  $('bScent').textContent = dog ? 'Mark' : 'Spray';
   dressPlayer();
 }
 function standUp(t) {
@@ -3362,8 +4073,10 @@ function surfaceAt(x, z, y) {
 }
 
 /* ---------- traffic: cars loop the town's roads and do not always stop in time ---------- */
-const NODES = { A: [0, 0], B: [120, 0], C: [200, 0], D: [0, 64], E: [120, 64], F: [200, 64], G: [120, -80], H: [200, -80] };
-const LINKS = { A: 'BD', B: 'ACEG', C: 'BFH', D: 'AE', E: 'DBF', F: 'EC', G: 'BH', H: 'GC' };
+const NODES = { A: [0, 0], B: [120, 0], C: [200, 0], D: [0, 64], E: [120, 64], F: [200, 64], G: [120, -80], H: [200, -80],
+  I: [262, 0], J: [330, 0], L: [262, -38], M: [330, -38], N: [262, 38], O: [330, 38] };   // Fifth, Eighth, Canal and Dock
+const LINKS = { A: 'BD', B: 'ACEG', C: 'BFHI', D: 'AE', E: 'DBF', F: 'EC', G: 'BH', H: 'GC',
+  I: 'CJLN', J: 'IMO', L: 'IM', M: 'JL', N: 'IO', O: 'JN' };
 const CAR_COLORS = [0x9a3a32, 0x2f4a6b, 0xd9d4c8, 0x35563f, 0x2b2d30, 0xc9a23a, 0x7c8690, 0x5b4470, 0xb85c2e];
 const carGlowM = new T.SpriteMaterial({ map: glowT, color: C(0xfff2c8), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
 const cars = [];
@@ -3375,9 +4088,9 @@ function laneAt(from, to, s) {
 {
   const edges = [];
   for (const a in LINKS) for (const b of LINKS[a]) edges.push([a, b]);
-  for (let k = 0; k < 9; k++) {
+  for (let k = 0; k < 18; k++) {
     const g = new T.Group(), b = new Batch();
-    carParts(b, mtx(0, 0, 0), std({ color: CAR_COLORS[k], roughness: .3, metalness: .6, env: 1 }));
+    carParts(b, mtx(0, 0, 0), std({ color: CAR_COLORS[k % CAR_COLORS.length], roughness: .3, metalness: .6, env: 1 }));
     b.build(g);
     shadows(g);
     for (const sx of [-.6, .6]) { const s = new T.Sprite(carGlowM); s.scale.set(1.7, 1.7, 1); s.position.set(sx, .74, -2.4); g.add(s); }
@@ -3392,6 +4105,8 @@ function updCar(c, dt) {
   if (c.hit > 0) c.hit -= dt;
   if (c.honk > 0) c.honk -= dt;
   let target = c.vmax;
+  const stopIn = sigStop(c);                        // a red light ahead of this car
+  if (stopIn) target = Math.min(target, Math.max(0, stopIn - 1.2) * .9);
   // you, in the road ahead: the driver brakes and leans on the horn
   const px = P.x - c.x, pz = P.z - c.z, f = px * c.dx + pz * c.dz, l = pz * c.dx - px * c.dz;
   const onRoad = S.started && P.y < .06;                               // sidewalks sit a step up, and a step up is safe
@@ -3403,10 +4118,18 @@ function updCar(c, dt) {
   if (onRoad && Math.abs(l) < 1.15 && Math.abs(f) < 2.4 && px * px + pz * pz < 9 && c.hit <= 0) {
     c.hit = 1.2;
     if (c.v > 2.5) {
-      hurt(18 + c.v * 2, c.x - c.dx * 2, c.z - c.dz * 2, 13);
       S.ev.carhit = (S.ev.carhit || 0) + 1;
       SND.screech();
       c.v = 0;
+      if (!S.vet && !S.pound) {                       // picked up off the road and taken in
+        S.health = Math.max(35, S.health - 22); S.carry = null; S.heat = 0;
+        for (const fo of followers) if (fo.st === 'follow') fo.st = 'wait';
+        vetStart(dogQ()
+          ? 'A bumper, then nothing. You come round on a steel table at the vet clinic. The nurse is at her desk with her head down.'
+          : 'A bumper, then nothing. You come round on a steel table at the vet clinic, every hair on end. The nurse has not looked up yet.');
+        return;
+      }
+      hurt(18 + c.v * 2, c.x - c.dx * 2, c.z - c.dz * 2, 13);
       tip('car', 'Cars brake for you if they see you in time. Not if you dart out.');
     } else { P.px = -c.dz * (l > 0 ? 5 : -5); P.pz = c.dx * (l > 0 ? 5 : -5); }               // a crawling car just nudges you aside
   }
@@ -3523,6 +4246,63 @@ function mkFolk(o) {
 [[113.6, -72, 113.6, -8, 'kind'], [113.9, 24, 113.9, 58, 'plain'], [126.5, -72, 126.5, -8, 'scared'], [126.5, 8, 126.5, 58, 'kind'], [112.9, -40, 112.9, 34, 'mean'], [126, -60, 126, 40, 'plain'],
  [72, -4.6, 110, -4.6, 'plain'], [70, 4.6, 110, 4.6, 'kind'], [130, -4.6, 190, -4.6, 'scared'], [72, -24, 94, -24, 'kind'], [10, 58.6, 108, 58.6, 'plain'], [100.6, 9, 100.6, 21, 'kind']]
   .forEach(([x0, z0, x1, z1, mood], k) => mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: (k * .37) % 1, x: x0, z: z0 }));
+// the city crowd: longer stretches, more of them, and in more of a hurry
+[[240, -8.2, 250, -8.2, 'plain'], [274, -8.2, 318, -8.2, 'mean'], [342, -8.2, 368, -8.2, 'plain'],
+ [240, 8.2, 250, 8.2, 'kind'], [274, 8.2, 318, 8.2, 'scared'], [342, 8.2, 368, 8.2, 'plain'],
+ [276, -8.2, 314, -8.2, 'scared'], [280, 8.2, 316, 8.2, 'plain'], [244, -8.2, 250, -8.2, 'kind'],
+ [240, -29.8, 250, -29.8, 'plain'], [274, -29.8, 318, -29.8, 'mean'], [240, 29.8, 250, 29.8, 'kind'],
+ [342, 29.8, 368, 29.8, 'plain'], [253.8, -27, 253.8, -11, 'plain'], [270.3, -27, 270.3, -11, 'scared'],
+ [321.8, 11, 321.8, 27, 'kind'], [338.3, 11, 338.3, 27, 'plain'], [253.8, 11, 253.8, 27, 'mean']]
+  .forEach(([x0, z0, x1, z1, mood], k) => mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: (k * .41) % 1, x: x0, z: z0 }));
+// People out walking their dogs, and the show in the park. The dog rides in
+// its owner's group, so it follows them along the pavement by itself, and its
+// legs are stepped by the same animator the strays use.
+const dogWalkers = [];
+function leashedDog(f, size, col, scruffy) {
+  const d = buildAnimal({ species: 'dog', size, coat: scruffy ? 'scruffy' : 'clean', color: col });
+  d.g.position.set(.85, 0, -.5);
+  d.g.rotation.y = .14;
+  f.g.add(d.g);
+  shadows(d.g);
+  const lb = new Batch(), lg = new T.Group();
+  lb.c(0x6b4f33, boxG, mtx(.5, .74, -.22, .05, .05, 1.15, -.58, 0, .45));     // the lead, hand to collar
+  lb.build(lg);
+  f.g.add(lg);
+  dogWalkers.push({ f, d, px: f.x, pz: f.z, sp: 0 });
+  return d;
+}
+[[246, -8.2, 316, -8.2, 'kind', 'small', 0xb8926a, 0],
+ [278, 8.2, 366, 8.2, 'plain', 'medium', 0x3a332c, 1],
+ [244, 29.8, 316, 29.8, 'kind', 'small', 0xd8d2c4, 0],
+ [276, -29.8, 348, -29.8, 'plain', 'large', 0x5a4a40, 1],
+ [270.3, -26, 270.3, -11, 'kind', 'medium', 0x8a6a46, 0]]
+  .forEach(([x0, z0, x1, z1, mood, size, col, sc], k) =>
+    leashedDog(mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: (k * .23) % 1, x: x0, z: z0 }), size, col, sc));
+
+let cullT = 0;
+function cullFar() {
+  const R = 168 * 168;                                   // past this, fog has already hidden it
+  const far = o => { const dx = o.x - P.x, dz = o.z - P.z; return dx * dx + dz * dz > R; };
+  for (const f of folk) if (f.g) f.g.visible = !far(f);
+  for (const r of rivals) if (r.obj) r.obj.visible = !far(r);
+  for (const c of cars) if (c.g) c.g.visible = !far(c);
+  if (typeof vetProps !== 'undefined') for (const q of vetProps) q.g.visible = !!S.vet;
+  if (typeof vetNurse !== 'undefined' && vetNurse.obj) vetNurse.obj.visible = !!S.vet;
+  if (typeof PND_GUARDS !== 'undefined') for (const q of PND_GUARDS) if (q.obj) q.obj.visible = !!S.pound;
+  if (typeof pndDoor !== 'undefined' && pndDoor.mesh) pndDoor.mesh.visible = !!S.pound && !pndDoor.open;
+}
+
+function updDogWalkers(dt) {
+  cullT -= dt;
+  if (cullT <= 0) { cullT = .25; cullFar(); }
+  for (const w of dogWalkers) {
+    const sp = Math.hypot(w.f.x - w.px, w.f.z - w.pz) / Math.max(dt, .001);
+    w.px = w.f.x; w.pz = w.f.z;
+    w.sp += (Math.min(sp, 8) - w.sp) * Math.min(1, dt * 7);
+    animAnimal(w.d, dt, w.sp, 0, TG, w.sp < .3 ? 1 : .35, 0, 0);
+  }
+}
+
 // shopkeepers decide by what you are and how you look
 const dogOnly = () => S.species === 'dog', catOnly = () => S.species === 'cat', tidy = () => S.coat === 'clean', anyone = () => true;
 [{ name: 'Butcher', x: 113.2, z: 43, face: PI / 2, likes: dogOnly, food: 38, yes: 'Good dog. Here is a bone.', no: 'No cats in my shop! Shoo!', look: { apron: true, wide: 1.15, style: 'balding' } },
@@ -3534,8 +4314,35 @@ const dogOnly = () => S.species === 'dog', catOnly = () => S.species === 'cat', 
  { name: 'June', x: 127.3, z: -50.6, face: -PI / 2, likes: anyone, food: 26, yes: 'There you go, sweetheart. Eat.', no: '', look: { apron: true, style: 'short', shirt: 0x3f8a7a } },
  { name: 'Market stall', x: 82, z: -29.6, face: 0, likes: tidy, food: 24, yes: 'A bit of sausage. Shh.', no: 'Mind the produce! Shoo!', look: { apron: true, style: 'bun' } },
 ].forEach(o => mkFolk(Object.assign({ kind: 'vendor' }, o)));
+// The show: handlers working the ring, a judge at her table, and people on
+// the grass throwing things for their own dogs.
+{
+  const pcx = (CITYPARK.x0 + CITYPARK.x1) / 2, pcz = (CITYPARK.z0 + CITYPARK.z1) / 2;
+  [[pcx - 18, pcz + 1.5, pcx - 11, pcz + 1.5, 'small', 0xe3c89a],          // waiting their turn at the A-frame
+   [pcx + 3, pcz + 4.5, pcx + 12, pcz + 4.5, 'medium', 0x6b5a45],
+   [pcx - 8, pcz + 6.5, pcx + 6, pcz + 6.5, 'large', 0x2f2b28]]
+    .forEach(([x0, z0, x1, z1, size, col], k) =>
+      leashedDog(mkFolk({ kind: 'walk', x0, z0, x1, z1, mood: 'kind', u: (k * .4) % 1, x: x0, z: z0 }), size, col, 0));
+  // people out on the grass with their own animals
+  [[CITYPARK.x0 + 6, CITYPARK.z1 - 5, CITYPARK.x0 + 16, CITYPARK.z1 - 5, 'medium', 0xc9a06a],
+   [CITYPARK.x1 - 18, CITYPARK.z1 - 5, CITYPARK.x1 - 7, CITYPARK.z1 - 5, 'small', 0x8f8d88]]
+    .forEach(([x0, z0, x1, z1, size, col], k) =>
+      leashedDog(mkFolk({ kind: 'walk', x0, z0, x1, z1, mood: 'kind', u: (k * .5) % 1, x: x0, z: z0 }), size, col, 1));
+  // the judge, and the crowd along the rail
+  mkFolk({ kind: 'vendor', name: 'Show judge', x: pcx + 12, z: pcz + 7.9, face: Math.PI, likes: () => true, food: 18,
+           yes: 'Well. You are not entered, but have a sausage anyway.', no: '', look: { style: 'bun', shirt: 0x2f3a4a } });
+  [[pcx - 14, pcz - 6.2, 0], [pcx - 11.5, pcz - 6.2, 0], [pcx + 9, pcz - 6.2, 0], [pcx + 11.5, pcz - 6.2, 0],
+   [pcx - 2, pcz - 6.2, 0], [pcx + 2, pcz - 6.2, 0]]
+    .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 2 ? 'kind' : 'plain' }));
+}
+[{ name: 'Sal', x: 276, z: -9.9, face: 0, likes: anyone, food: 30, yes: 'One went on the floor. Go on, take it.', no: '', look: { style: 'cap', apron: true, shirt: 0xc23b2a } },
+ { name: 'Pretzel man', x: 297, z: 9.9, face: Math.PI, likes: anyone, food: 26, yes: 'Here. Salt is bad for you anyway.', no: '', look: { style: 'balding', apron: true, shirt: 0x2f6f8c } },
+ { name: 'Dockside Franks', x: 345, z: 31.3, face: Math.PI, likes: () => !!S.collar, food: 32, yes: 'Somebody owns you. Here you go.', no: 'No tag, no frank. Off you go.', look: { style: 'bun', apron: true, shirt: 0x3f8a5a } },
+].forEach(o => mkFolk(Object.assign({ kind: 'vendor' }, o)));
 [[127.3, -28, 0], [127.3, -26.4, PI], [127.3, -23.6, 0], [127.3, 11.7, 0], [127.3, 13.3, PI], [104.6, 10.6, 0], [110, 19.5, PI]]
   .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 3 ? 'kind' : 'plain' }));
+[[284.4, 9.15, 0], [287.6, 9.15, 0], [272, 8.2, Math.PI], [310, -8.2, 0]]
+  .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 2 ? 'plain' : 'kind' }));
 
 function scareFolk(f, heat) {
   if (f.kind !== 'walk' || f.run > 0) return;
@@ -3795,10 +4602,23 @@ for (const [x, z] of [[18, -52], [20, -60]])
 // until you have stood up to Sable, and after that they watch your back.
 const CITYZONE = { a: 238, b: 370, c: -54, d: 54 };
 const vkIn = () => !!S.vk;
+// They hold the through-alleys, which open onto the street, not the yards
+// buried inside a block: a cat you can never reach is a cat that just hisses
+// at you through a wall. Each keeps to a patch around its own alley mouth.
+const vkSpots = (() => {
+  const cuts = ALLEYS.filter(a => a.kind === 'cut');
+  if (cuts.length >= 4) {
+    const s = cuts.slice().sort((p, q) => p.cx - q.cx);
+    return [0, 1, 2, 3].map(i => s[Math.round(i * (s.length - 1) / 3)]).map(a => [a.cx, a.cz]);
+  }
+  return [[258, -5.5], [296, 5.5], [334, -5.5], [362, 5.5]];
+})();
+const vkZone = ([x, z]) => ({ a: Math.max(238, x - 11), b: Math.min(370, x + 11), c: Math.max(-52, z - 13), d: Math.min(52, z + 13) });
 const sable = mkRival({
   name: 'Sable', kind: 'cat', pitch: 150,
   a: buildAnimal({ species: 'cat', size: 'large', coat: 'scruffy', color: 0x2e2b2c }),
-  sc: 1.3, hx: 296, hz: -19, zone: CITYZONE, maxHp: 4, dmg: 7, speed: 5.4,
+  sc: 1.3, hx: vkSpots[1][0], hz: vkSpots[1][1], zone: vkZone(vkSpots[1]),
+  maxHp: 4, dmg: 7, speed: 5.4, range: 9, warnT: 1.1,
   warn: 'HSSSS.', hit: '*yowl*',
   hates: () => !vkIn(),
   win: () => {
@@ -3810,21 +4630,58 @@ const sable = mkRival({
   },
 });
 const VKS = [sable];
-for (const [nm, x, z, col] of [['Rizzo', 345, -19, 0x7a6a58], ['Pepper', 288, 19, 0x9a9490], ['Tin', 352, 19, 0xc0b6a4]])
+[['Rizzo', 0, 0x7a6a58], ['Pepper', 2, 0x9a9490], ['Tin', 3, 0xc0b6a4]].forEach(([nm, si, col]) =>
   VKS.push(mkRival({
     name: nm, kind: 'cat', pitch: 320,
     a: buildAnimal({ species: 'cat', size: 'small', coat: 'scruffy', color: col }),
-    hx: x, hz: z, zone: CITYZONE, maxHp: 2, dmg: 4, speed: 5.2,
+    hx: vkSpots[si][0], hz: vkSpots[si][1], zone: vkZone(vkSpots[si]),
+    maxHp: 2, dmg: 4, speed: 5.2, range: 9, warnT: 1.1,
     warn: 'hsss.', hit: '*yowl*',
     hates: () => !vkIn(),
     win: () => 'It backs off, but it keeps watching you. Sable is the one who decides.',
-  }));
+  })));
+
+// The Vent Kings work the city as a pack: down the street, into an alley,
+// a while nosing about, then on to the next one. Idle rivals wander around
+// their home point, so walking the pack is a matter of walking that point.
+const VK_ROUTE = (() => {
+  const cuts = ALLEYS.filter(a => a.kind === 'cut').slice().sort((p, q) => p.cx - q.cx);
+  if (cuts.length < 2) return [[252, -5.2], [252, -8], [300, 5.2], [300, 8], [350, -5.2], [350, -8]];
+  const pick = cuts.length > 6 ? [0, 1, 2, 3, 4, 5].map(i => cuts[Math.round(i * (cuts.length - 1) / 5)]) : cuts;
+  const pts = [];
+  for (const a of pick) {
+    const street = a.cz < 0 ? (a.cz > -20 ? -5.2 : -33.2) : (a.cz < 20 ? 5.2 : 33.2);
+    pts.push([a.cx, street], [a.cx, a.cz]);                 // in off the street, then the alley itself
+  }
+  return pts;
+})();
+const VK_OFF = [[0, 0], [-2.3, 1.7], [2.1, -1.5], [-1.5, -2.3]];
+let vkLeg = 0, vkU = 0, vkPause = 2;
+function vkPatrol(dt) {
+  const A = VK_ROUTE[vkLeg], B = VK_ROUTE[(vkLeg + 1) % VK_ROUTE.length];
+  if (vkPause > 0) vkPause -= dt;
+  else {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    vkU += dt * 2.1 / L;
+    if (vkU >= 1) { vkU = 0; vkLeg = (vkLeg + 1) % VK_ROUTE.length; vkPause = 3 + (vkLeg % 2) * 4; }
+  }
+  const cx = lerp(A[0], B[0], vkU), cz = lerp(A[1], B[1], vkU);
+  VKS.forEach((r, i) => {
+    if (r.dead > 0 || r.down > 0) return;
+    if (r.state === 'fight' || r.state === 'warn' || r.state === 'wind' || r.state === 'rest') return;
+    const ox = cx + VK_OFF[i][0], oz = cz + VK_OFF[i][1];
+    r.hx = ox; r.hz = oz;
+    r.zone.a = ox - 7.5; r.zone.b = ox + 7.5; r.zone.c = oz - 7.5; r.zone.d = oz + 7.5;
+  });
+}
 
 // Once you are in, they keep an eye out. A Vent King near you while animal
 // control is closing in will get under his feet, and he loses the thread.
 let vkT = 0;
 function updVK(dt) {
-  if (!vkIn() || !S.started || S.jail) return;
+  if (!S.started || S.jail || S.pound) return;
+  vkPatrol(dt);
+  if (!vkIn()) return;
   vkT -= dt;
   if (vkT > 0) return;
   vkT = .5;
@@ -3994,7 +4851,15 @@ const CITYJAIL = {
   mark: () => [P.x, P.z],
 };
 const JAIL = { title: () => 'Get out of the pound', hint: () => dogQ() ? 'Push the gate open.' : 'Run at the fence to hop up on it, then jump down the far side.', mark: () => [170, -44] };
-const currentMission = () => S.pound ? CITYJAIL : S.jail ? JAIL : PLAY.now || activeQuest() || MISSIONS.find(m => !S.done[m.id]);      // an errand you have taken on comes first
+const VETJOB = {
+  title: () => 'Get out of the vet clinic',
+  hint: () => P.y > 1.2
+    ? 'Along the worktop and down by the back door. Walk: knock the glass over and she will hear it.'
+    : (dogQ() ? 'Pick your way to the back door. Anything you hit at a run goes over with a clang.'
+              : 'Get down, or go up on the worktop. Speed is what knocks things flying.'),
+  mark: () => [P.x, P.z],
+};
+const currentMission = () => S.vet ? VETJOB : S.pound ? CITYJAIL : S.jail ? JAIL : PLAY.now || activeQuest() || MISSIONS.find(m => !S.done[m.id]);      // an errand you have taken on comes first
 function checkMissions() {
   for (const m of MISSIONS) {
     if (S.done[m.id] || !m.test()) continue;
@@ -4037,6 +4902,24 @@ const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
 // drawn world is 194, so it only ever moves sideways.
 const mapPan = () => clamp(mx(P.x) - 66, 0, 194 - 132);
 function drawMap() {
+  if (S.vet) {
+    if (!mapOn) return;
+    const g = $('map').getContext('2d');
+    g.setTransform(3, 0, 0, 3, 0, 0);
+    g.clearRect(0, 0, 194, 86);
+    g.fillStyle = '#23262b'; g.fillRect(0, 0, 194, 86);
+    g.fillStyle = '#cfd6d2'; g.fillRect(12, 16, 164, 60);
+    g.fillStyle = '#aeb6bb'; g.fillRect(12, 8, 164, 8);          // the worktop
+    g.fillStyle = '#6b7b74'; g.fillRect(6, 40, 6, 14);           // the flap
+    g.fillStyle = '#b9a07a'; g.fillRect(152, 62, 18, 8);         // her desk
+    g.fillStyle = '#8a8f96';
+    for (const pr of vetProps) if (pr.down <= 0 && pr.kind !== 'jar') {
+      g.beginPath(); g.arc(12 + (pr.x - 156) * 4.1, 16 + (pr.z + 300) * 3, 1.8, 0, 7); g.fill();
+    }
+    g.fillStyle = '#e8c45c';
+    g.beginPath(); g.arc(clamp(12 + (P.x - 156) * 4.1, 2, 190), clamp(16 + (P.z + 300) * 3, 2, 82), 3, 0, 7); g.fill();
+    return;
+  }
   if (S.pound) {
     if (!mapOn) return;
     const g = $('map').getContext('2d');
@@ -4088,6 +4971,14 @@ function drawMap() {
 /* ---------- everything in the wider town, once per frame ---------- */
 let townT = 0;
 function updTown(dt) {
+  updSignals(dt);
+  if (S.scentCd > 0) S.scentCd -= dt;
+  if (S.trickCd > 0) S.trickCd -= dt;
+  updTurf(dt);
+  updDogWalkers(dt);
+  updVet(dt);
+  const cityNear = P.x > 150;                   // well clear of the district, and past the fog
+  if (cityNear !== cityVis && CITY_GROUP) { cityVis = cityNear; CITY_GROUP.visible = cityNear; }
   updVK(dt);
   updPound(dt);
   for (const k of ['inv', 'flash', 'fade']) if (S[k] > 0) S[k] -= dt;
@@ -4130,6 +5021,8 @@ function resetTown() {
   warReset(); S.gangFoe = 0; S.gangCalm = 0;
   resetQuests();
   S.wing = false; S.wingOff = false; S.wearCol = {}; S.vk = false; S.pound = false;
+  S.vet = false; S.vetNoise = 0; S.vetStrikes = 0;
+  S.turf = {}; S.mark = {}; S.rmark = {}; S.scentCd = 0; S.trickCd = 0; S.lastTrick = '';
   resetPlay();
   Object.assign(mack, { x: mack.hx, z: mack.hz, cd: 0, lean: 0, wt: 0 });
 }
@@ -4567,6 +5460,55 @@ function playerPose(a, dt) {
       if (dog) { const e = Math.abs(Math.sin(u * 2 * PI)); nod = -.34 * e; pitch = -.07 * e; lift = .025 * e; jaw = .55 * e; }
       else { const e = Math.pow(env, .6); nod = -.32 * e; pitch = -.05 * e; mouth = e; tailUp = e; }
     } else if (A.type === 'sense') nod = -.14 * env;
+    else if (A.type === 'scent') {
+      // A dog cocks a back leg against whatever is nearest. A cat backs up,
+      // stands its tail straight up and shivers it.
+      if (dog) {
+        L[3].hip.rotation.z = -1.15 * k; L[3].hip.rotation.x = -.25 * k; L[3].knee.rotation.x = .5 * k;
+        lean = .1 * k; tilt = -.08 * k; nod = -.05 * k; tailUp = .5 * k;
+      } else {
+        pitch = -.18 * k; lift = .02 * k; tailUp = k;
+        tilt = Math.sin(t * 34) * .03 * k; nod = -.1 * k;
+        L[2].hip.rotation.x = .22 * k; L[3].hip.rotation.x = .22 * k;
+      }
+      if (t > .45 && !A.did) {
+        A.did = 1;
+        burst('dirt', P.x - Math.sin(P.head) * .4, .06, P.z - Math.cos(P.head) * .4, 0, 0, 1, 0);
+        if (A.turf) markTurf(A.turf);
+        else toast('Nothing round here worth claiming.', 2.6);
+      }
+    }
+    else if (A.type === 'trick') {
+      const id = A.tr ? A.tr.id : 'spin';
+      if (id === 'spin' || id === 'tail') {
+        const spins = id === 'tail' ? 2.4 : 1;
+        P.head = (A.h0 === undefined ? (A.h0 = P.head) : A.h0) + u * Math.PI * 2 * spins;
+        lean = Math.sin(u * Math.PI) * .18; nod = id === 'tail' ? .3 * env : 0;
+        tailUp = id === 'tail' ? 1 : env; pitch = id === 'tail' ? .12 * env : 0;
+      } else if (id === 'beg') {
+        pitch = -.95 * env; lift = .16 * env; nod = -.12 * env; tailUp = env;
+        for (let i = 0; i < 2; i++) { L[i].hip.rotation.x = -1.5 * env; L[i].knee.rotation.x = 1.3 * env + Math.sin(t * 9) * .12 * env; }
+        L[2].hip.rotation.x = .5 * env; L[3].hip.rotation.x = .5 * env;
+      } else if (id === 'bow') {
+        pitch = .62 * env; nod = .45 * env; tailUp = 1;
+        for (let i = 0; i < 2; i++) { L[i].hip.rotation.x = -.85 * env; L[i].knee.rotation.x = 1.1 * env; }
+      } else if (id === 'rollover') {
+        const r = u < .25 ? 0 : u > .85 ? 0 : (u - .25) / .6;
+        tilt = Math.sin(r * Math.PI * 2) * 1.0 + (r > .5 ? 0 : 0);
+        lean = Math.sin(r * Math.PI) * .5;
+        lift = Math.sin(r * Math.PI) * .1;
+        for (let i = 0; i < 4; i++) L[i].hip.rotation.x = -.7 * Math.sin(r * Math.PI);
+        nod = .2 * Math.sin(r * Math.PI);
+      } else if (id === 'shake') {
+        pitch = -.3 * env; lift = .03 * env;
+        L[0].hip.rotation.x = (-1.25 + Math.sin(t * 11) * .3) * env; L[0].knee.rotation.x = .9 * env;
+        nod = -.1 * env; tailUp = env;
+      } else if (id === 'playdead') {
+        const r = clamp((t - .25) / .45, 0, 1) * clamp((A.dur - t) / .4, 0, 1);
+        tilt = 1.45 * r; lift = -.04 * r; nod = .25 * r;
+        for (let i = 0; i < 4; i++) { L[i].hip.rotation.x = -.95 * r; L[i].knee.rotation.x = .5 * r; }
+      }
+    }
     else if (A.type === 'rub') { lean = -A.side * .2 * k; tilt = -A.side * .32 * k; nod = .12 * k; tailUp = k; }
     else if (A.type === 'warn') {                              // head low and teeth showing; a cat stands tall with its tail up
       if (dog) { nod = .22 * k; pitch = .09 * k; fwd += .05 * k; jaw = .22 * k; tilt = Math.sin(t * 46) * .035 * k; }
@@ -6691,6 +7633,107 @@ function jump() {
   P.vy = P.jumpV; P.grounded = false; P.sitting = false;
   SND.jump(); playDid('jump');
 }
+/* ---------- territory ---------- */
+const TURF = [
+  { id: 'junk', name: 'The junkyard', a: 66, b: 98, c: 10, d: 56 },
+  { id: 'main', name: 'Main Street', a: 110, b: 132, c: -70, d: 58 },
+  { id: 'market', name: 'The market', a: 68, b: 96, c: -38, d: -10 },
+  { id: 'park', name: 'The city park', a: 271, b: 321, c: 9, d: 29 },
+  { id: 'dock', name: 'Dock Street', a: 238, b: 370, c: 28, d: 42 },
+  { id: 'fifth', name: 'Fifth Avenue', a: 252, b: 272, c: -29, d: 29 },
+];
+const turfAt = (x, z) => TURF.find(t => x > t.a && x < t.b && z > t.c && z < t.d) || null;
+const turfMine = () => TURF.filter(t => S.turf[t.id] === 'you').length;
+function turfState(t) { return { held: S.turf[t.id] || null, mine: (S.mark[t.id] || 0), theirs: (S.rmark[t.id] || 0) }; }
+
+function markTurf(t) {
+  S.mark[t.id] = Math.min(3, (S.mark[t.id] || 0) + 1);
+  S.rmark[t.id] = Math.max(0, (S.rmark[t.id] || 0) - 1);
+  if (S.mark[t.id] >= 3 && S.turf[t.id] !== 'you') {
+    S.turf[t.id] = 'you';
+    S.rmark[t.id] = 0;
+    addRep(5);
+    SND.good();
+    toast(t.name + ' is yours. Everything round here knows it now.', 5.5);
+    S.ev.turf = turfMine();
+  } else if (S.turf[t.id] !== 'you') {
+    toast('You leave your mark on ' + t.name.toLowerCase() + '. ' + S.mark[t.id] + ' of 3.', 4);
+  } else {
+    toast('You freshen your mark. ' + t.name + ' is still yours.', 3.2);
+  }
+}
+
+// Somebody else works the same corners. Every so often one of them marks over
+// a place you hold, and if you do not go back and see to it you lose it.
+let turfT = 40;
+const CHALLENGERS = ['A big ginger tom', 'A terrier off its lead', 'Sable', 'One of the junkyard dogs', 'A lean grey cat', 'Duke'];
+function updTurf(dt) {
+  if (!S.started || S.pound || S.vet) return;
+  turfT -= dt;
+  if (turfT > 0) return;
+  turfT = 45 + srand() * 40;
+  const held = TURF.filter(t => S.turf[t.id] === 'you');
+  if (!held.length) return;
+  const t = held[Math.floor(srand() * held.length)];
+  S.rmark[t.id] = (S.rmark[t.id] || 0) + 1;
+  const who = CHALLENGERS[Math.floor(srand() * CHALLENGERS.length)];
+  if (S.rmark[t.id] >= 3) {
+    S.turf[t.id] = null; S.mark[t.id] = 0; S.rmark[t.id] = 0;
+    addRep(-3);
+    toast(who + ' has marked right over you. ' + t.name + ' is not yours any more.', 6);
+    SND.bad();
+  } else {
+    toast(who + ' has been marking on ' + t.name.toLowerCase() + '. Go back and see to it.', 5);
+  }
+}
+
+/* ---------- scent marking ---------- */
+function scent() {
+  if (!S.started || S.paused || P.busy > 0 || !P.grounded || S.scentCd > 0) return;
+  if (P.y > .4) { toast('Not from up here.', 2); return; }
+  const dog = S.species === 'dog';
+  S.scentCd = 3.2;
+  P.busy = dog ? 1.5 : 1.2;
+  P.sitting = false;
+  act('scent', P.busy);
+  playDid('scent');
+  SND.rustle();
+  const t = turfAt(P.x, P.z);
+  P.act.turf = t;
+}
+
+/* ---------- tricks ---------- */
+const TRICKS = [
+  { id: 'spin', name: 'a spin', dur: 1.5 },
+  { id: 'beg', name: 'sitting up to beg', dur: 1.9 },
+  { id: 'bow', name: 'a play bow', dur: 1.5 },
+  { id: 'rollover', name: 'a roll over', dur: 2 },
+  { id: 'shake', name: 'offering a paw', dur: 1.6 },
+  { id: 'playdead', name: 'playing dead', dur: 2.2 },
+  { id: 'tail', name: 'chasing its own tail', dur: 1.8 },
+];
+function trick() {
+  if (!S.started || S.paused || P.busy > 0 || !P.grounded || S.trickCd > 0) return;
+  const pool = TRICKS.filter(t => t.id !== S.lastTrick);
+  const tr = pool[Math.floor(srand() * pool.length)];
+  S.lastTrick = tr.id;
+  S.trickCd = 2.4;
+  P.busy = tr.dur;
+  P.sitting = false;
+  act('trick', tr.dur);
+  P.act.tr = tr;
+  playDid('trick');
+  // somebody watching is worth more than doing it to an empty street
+  const who = nearFolk(P.x, P.z, 7, 'walk') || nearFolk(P.x, P.z, 8, 'sit') || nearFolk(P.x, P.z, 9, 'vendor');
+  if (who && !(who.down > 0)) {
+    P.act.aud = who;
+    if ((S.ev.trickFor = (S.ev.trickFor || 0) + 1) % 3 === 1) {
+      addRep(2);
+      say(who, ['Look at that!', 'Clever thing.', 'Oh, well done!', 'Did you see that?'][Math.floor(srand() * 4)], 2.4);
+    }
+  }
+}
+
 function sit() {
   if (!S.started || S.paused || P.busy > 0 || !P.grounded) return;
   P.sitting = !P.sitting; if (P.sitting) playDid('sit');
@@ -7002,7 +8045,8 @@ function movePlayer(dt) {
     const k = Math.exp(-5 * dt);
     P.px *= k; P.pz *= k;
   }
-  if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
+  if (S.vet) { P.x = clamp(P.x, 154, 195); P.z = clamp(P.z, -299, -281); }
+  else if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
   else { P.x = clamp(P.x, -61.5, 372); P.z = clamp(P.z, -98.5, 90.5); }
 
   P.vy -= 22 * dt;
@@ -7425,6 +8469,8 @@ function drawHud() {
   if (b.textContent !== label) b.textContent = label;
   objArrow();
   $('bPower').disabled = S.powerCd > 0;
+  $('bTrick').disabled = S.trickCd > 0 || P.busy > 0;
+  $('bScent').disabled = S.scentCd > 0 || P.busy > 0;
   $('sense').classList.toggle('on', S.sense > 0);
 }
 function togglePanel(show) {
@@ -7614,6 +8660,9 @@ function press(id, fn) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); if (!b.disabled) fn(); });
   b.addEventListener('click', e => { if (e.detail === 0 && !b.disabled) fn(); });   // keyboard activation
 }
+if ($('btnWipe')) $('btnWipe').addEventListener('click', wipeSave);
+$('btnMenu').addEventListener('click', () => { try { saveLocal(); } catch (e) {} location.reload(); });
+press('bTrick', trick); press('bScent', scent);
 press('bUse', use); press('bPower', power); press('bAttack', attack); press('bVoice', voice); press('bSit', sit); press('bWarn', warn); press('bJump', jump);
 
 // Floating thumb stick: it appears wherever the left thumb lands.
@@ -7986,6 +9035,12 @@ function renderPanel() {
       'One of them near you in the city will pull animal control off your trail.</i></div></li>');
     if (S.carry) parts.push('<li><div><b>Carrying: ' + S.carry + '</b><i>Put it down where it needs to go.</i></div></li>');
     parts.push('</ul>');
+    parts.push('<li><div><b>Turf</b><i>' +
+      TURF.map(t => { const st = turfState(t);
+        return t.name + ': ' + (st.held === 'you'
+          ? 'yours' + (st.theirs ? ', and somebody has been marking on it (' + st.theirs + ' of 3)' : '')
+          : (st.mine ? 'marked ' + st.mine + ' of 3' : 'not yours'));
+      }).join('<br>') + '</i></div></li>');
     box.innerHTML = parts.join('');
   } else if (jtab === 'people') {
     const nb = document.createElement('h3'); nb.textContent = 'Neighbors'; box.append(nb);
@@ -8596,7 +9651,8 @@ function snapshot() {
   if (!S.started) return {};
   return {
     cfg: { species: S.species, breed: S.breed, size: S.size, coat: S.coat, collar: S.collar, fur: S.fur, eye: S.eye },
-    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, wingOff: S.wingOff, wearCol: S.wearCol, vk: S.vk, pound: S.pound, fun: S.fun, tk: S.tk, met: S.met },
+    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, wingOff: S.wingOff, wearCol: S.wearCol, vk: S.vk, pound: S.pound, vet: S.vet,
+      turf: S.turf, mark: S.mark, rmark: S.rmark, fun: S.fun, tk: S.tk, met: S.met },
     pl: [P.x, P.y, P.z, P.head],
     tr: people.map(p => [Math.round(p.trust), p.known ? 1 : 0, p.grudge ? 1 : 0]),
     tank: tank.friend ? 1 : 0,
@@ -8614,6 +9670,12 @@ try {
 
 // Offer any stored run on the title screen. Resuming is the player's choice:
 // dropping someone straight back in would hide the fact that a save exists.
+function wipeSave() {
+  try { clearLocal(); } catch (e) {}
+  const w = $('btnWipe'), r = $('btnResume');
+  if (w) w.hidden = true;
+  if (r) r.hidden = true;
+}
 function offerResume() {
   const btn = $('btnResume');
   if (!btn) return;
@@ -8624,6 +9686,7 @@ function offerResume() {
   const when = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : Math.round(mins / 60) + ' hr ago';
   btn.textContent = 'Continue as ' + name + ' (' + when + ')';
   btn.hidden = false;
+  if ($('btnWipe')) $('btnWipe').hidden = false;
 }
 if ($('btnResume')) {
   $('btnResume').addEventListener('click', () => {
@@ -8644,7 +9707,7 @@ addEventListener('pagehide', saveLocal);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 
 // For testing and tinkering from the console.
-window.porch = { caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
