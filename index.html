@@ -155,7 +155,18 @@ ul{list-style:none}
 .bar2 i{display:block;height:100%;background:var(--lamp)}
 .note{font-size:13px;color:var(--dim);line-height:1.35}
 #jline{font-size:12.5px;color:var(--dim);margin-bottom:10px}
-#jtabs{position:sticky;top:-14px;z-index:1;display:grid;grid-template-columns:.8fr 1fr 1.35fr .75fr;gap:2px;margin:0 -4px;padding:4px;background:#141d2d;border-radius:12px}
+#kitlist{list-style:none;padding:0;margin:8px 0 0}
+#kitlist li{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+#kitlist .nopic,#kitlist img{flex:none;width:62px;height:62px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.07)}
+#kitlist b{display:block;font-size:13px}
+#kitlist i{display:block;font-style:normal;color:var(--dim);font-size:12px;margin-bottom:5px}
+#kitlist button{border:0;border-radius:8px;min-height:32px;padding:0 11px;font-weight:700;font-size:12px;background:rgba(255,255,255,.1);color:var(--ink)}
+#kitlist button.on{background:var(--lamp);color:#2a1e05}
+#kitlist .sw{width:24px;height:24px;min-height:24px;padding:0;border-radius:50%;margin:5px 5px 0 0;border:2px solid transparent}
+#kitlist .sw[aria-pressed="true"]{border-color:var(--ink)}
+#kitlist .cols{display:flex;flex-wrap:wrap;margin-top:3px}
+#kitlist em.lock{color:var(--dim);font-size:12px}
+#jtabs{position:sticky;top:-14px;z-index:1;display:grid;grid-template-columns:.6fr .8fr 1fr 1.35fr .75fr;gap:2px;margin:0 -4px;padding:4px;background:#141d2d;border-radius:12px}
 #jtabs button{border:0;background:none;border-radius:9px;min-height:40px;padding:0 1px;font-weight:700;font-size:12px;color:var(--dim)}
 #jtabs button[aria-selected="true"]{background:var(--lamp);color:#2a1e05}
 .phead div{display:flex;gap:7px;align-items:center}
@@ -186,7 +197,7 @@ ul{list-style:none}
 <aside id="panel" hidden aria-label="Journal">
   <div class="phead"><h2>Journal</h2><div><button id="btnSound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="btnClose" type="button">Close</button></div></div>
   <p id="jline"></p>
-  <div id="jtabs" role="tablist"><button type="button" role="tab" data-t="people">People</button><button type="button" role="tab" data-t="missions">Missions</button><button type="button" role="tab" data-t="ach">Achievements</button><button type="button" role="tab" data-t="hints">Hints</button></div>
+  <div id="jtabs" role="tablist"><button type="button" role="tab" data-t="kit">Kit</button><button type="button" role="tab" data-t="people">People</button><button type="button" role="tab" data-t="missions">Missions</button><button type="button" role="tab" data-t="ach">Achievements</button><button type="button" role="tab" data-t="hints">Hints</button></div>
   <div id="jbody"></div>
 </aside>
 
@@ -1825,8 +1836,9 @@ for (const [x0, x1] of [[-62, -5], [5, 62]]) {      // between the back yards an
   wb.box(M.trim, .32, .25, 7.62, -62.9, .75, 0);
   hedge(eb, -64, -72.6, 64, -72.6, 3.2, 1.6, M.wall);
   hedge(eb, 63.2, -100, 63.2, -73, 3.2, 1.6, M.wall);
-  hedge(eb, 63, -100.4, 235, -100.4, 3.2, 1.6, M.wall);
-  hedge(eb, 234.4, -100, 234.4, 93, 3.2, 1.6, M.wall);
+  hedge(eb, 63, -100.4, 373, -100.4, 3.2, 1.6, M.wall);
+  hedge(eb, 372.4, -100, 372.4, 93, 3.2, 1.6, M.wall);
+  hedge(eb, 235, 92.6, 373, 92.6, 3.2, 1.6, M.wall);          // and close the south side of the new ground
   eb.build(scene, true);
 }
 for (const [x0, x1] of [[-64, -4], [4, 64]]) wb.box(M.fence, x1 - x0, 2.3, .1, (x0 + x1) / 2, 1.15, 39.4, (x1 - x0) / 1.3, 1);   // tall fence behind the alley, open at the cross street
@@ -1873,7 +1885,7 @@ for (let n = 0, tries = 0; n < 18 && tries < 400; tries++) {
   const far = new Batch();                                         // backdrop beyond the edges, one mesh
   for (let n = 0; n < 64; n++) {
     const side = n % 4;
-    const x = side === 0 ? -67 - srand() * 22 : side === 1 ? 238 + srand() * 22 : -62 + srand() * 300;
+    const x = side === 0 ? -67 - srand() * 22 : side === 1 ? 380 + srand() * 22 : -62 + srand() * 446;
     const z = side === 2 ? (x < 60 && n % 8 === 2 ? -77 - srand() * 20 : -104 - srand() * 20) : side === 3 ? 94 + srand() * 20 : -100 + srand() * 195;
     if (side === 0 && Math.abs(z) < 8) continue;
     tree(x, z, 1 + srand() * .7, false, far);
@@ -1978,6 +1990,343 @@ const tankBowl = { x: -23.6, z: -30.6, cd: 0 };
   tankBowl.mark.position.set(0, .9, 0);
   g.add(tankBowl.mark);
 }
+/* ---------- the city, two blocks east of the river ---------- */
+const CITY = { x0: 236, x1: 370, z0: -54, z1: 54 };
+const TOWERS = [];   // every city building: climbing routes and rooftops read this
+const ALLEYS = [];   // the gaps between them, where the cats are
+
+{
+  const cb = new Batch();
+
+  // Streets. Maple runs on out of town and becomes the way in.
+  road(204, 0, 370, 0, .037);                        // Maple Street, carrying on east
+  road(262, -54, 262, 54, .034);                     // Fifth Avenue
+  road(330, -54, 330, 54, .034);                     // Eighth Avenue
+  road(236, -38, 370, -38, .037);                    // Canal Street
+  road(236, 38, 370, 38, .037);                      // Dock Street
+
+  // Sidewalks. Wide ones, the way a city has.
+  for (const [a, b, c, d] of [
+    [236, -6, 258, -4], [266, -6, 326, -4], [334, -6, 370, -4],     // along Maple
+    [236, 4, 258, 6], [266, 4, 326, 6], [334, 4, 370, 6],
+    [258, -34, 262, -6], [258, 6, 262, 34], [262, -34, 266, -6], [262, 6, 266, 34],
+    [326, -34, 330, -6], [326, 6, 330, 34], [330, -34, 334, -6], [330, 6, 334, 34],
+    [236, -34, 258, -32], [266, -34, 326, -32], [334, -34, 370, -32],  // along Canal
+    [236, 32, 258, 34], [266, 32, 326, 34], [334, 32, 370, 34],        // along Dock
+  ]) walk(a, b, c, d);
+
+  // A tower. Street level is what a player actually looks at, so the ground
+  // floor is a glazed shopfront under a canopy rather than a dark plinth, and
+  // the upper floors get separate windows with piers between them: a single
+  // band across the whole face reads as a stripe, not a building.
+  const tower = (x0, z0, x1, z1, h, wall, trim, name) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    const GROUND = 3.4;
+    cb.c(wall, boxG, mtx(cx, h / 2, cz, w, h, d));
+
+    // One face's worth of windows, spaced along `span`, placed by put(offset).
+    const faceWindows = (span, put) => {
+      const n = Math.max(1, Math.round((span - 1.4) / 2.6));
+      const step = (span - 1.4) / n;
+      for (let i = 0; i < n; i++) put(-span / 2 + .7 + step * (i + .5), step);
+    };
+    for (let y = GROUND + 1.6; y < h - 1.5; y += 2.45) {
+      faceWindows(w, (o, step) => {
+        const ww = Math.min(1.5, step * .62);
+        cb.add(M.glass, boxG, mtx(cx + o, y, z1 + .04, ww, 1.35, .08));
+        cb.add(M.glass, boxG, mtx(cx + o, y, z0 - .04, ww, 1.35, .08));
+        cb.c(trim, boxG, mtx(cx + o, y - .82, z1 + .05, ww + .3, .12, .12));   // sill
+        cb.c(trim, boxG, mtx(cx + o, y - .82, z0 - .05, ww + .3, .12, .12));
+      });
+      faceWindows(d, (o, step) => {
+        const ww = Math.min(1.5, step * .62);
+        cb.add(M.glass, boxG, mtx(x1 + .04, y, cz + o, .08, 1.35, ww));
+        cb.add(M.glass, boxG, mtx(x0 - .04, y, cz + o, .08, 1.35, ww));
+      });
+    }
+    // Piers running the full height between the window columns, so the facade
+    // has some relief instead of reading as one flat slab.
+    faceWindows(w, (o, step) => {
+      const px = cx + o + step / 2;
+      if (px < x1 - .6) {
+        cb.c(trim, boxG, mtx(px, (GROUND + h) / 2, z1 + .06, .34, h - GROUND, .12));
+        cb.c(trim, boxG, mtx(px, (GROUND + h) / 2, z0 - .06, .34, h - GROUND, .12));
+      }
+    });
+
+    // Ground floor: glazed, with a canopy over the pavement.
+    cb.c(trim, boxG, mtx(cx, GROUND / 2, cz, w + .12, GROUND, d + .12));
+    cb.add(M.glass, boxG, mtx(cx, 1.85, z1 + .1, w - 1.6, 2.1, .1));
+    cb.add(M.glass, boxG, mtx(cx, 1.85, z0 - .1, w - 1.6, 2.1, .1));
+    cb.add(M.glass, boxG, mtx(x1 + .1, 1.85, cz, .1, 2.1, d - 1.6));
+    cb.add(M.glass, boxG, mtx(x0 - .1, 1.85, cz, .1, 2.1, d - 1.6));
+    cb.c(0x2b2d30, boxG, mtx(cx, .36, cz, w + .2, .72, d + .2));      // plinth, knee height only
+    cb.c(wall, boxG, mtx(cx, GROUND + .22, z1 + .55, w + .2, .18, 1.2));   // canopy, front
+    cb.c(wall, boxG, mtx(cx, GROUND + .22, z0 - .55, w + .2, .18, 1.2));   // and back
+
+    cb.c(trim, boxG, mtx(cx, h + .24, cz, w + .55, .48, d + .55));    // cornice and parapet
+    cb.c(wall, boxG, mtx(cx, h + .62, cz, w + .3, .3, d + .3));
+    solid(x0, x1, z0, z1, h + .78);
+    TOWERS.push({ x0, z0, x1, z1, h, cx, cz, name });
+  };
+
+  // Four blocks. What makes a street read as a city is an unbroken wall of
+  // building along the pavement, so each block gets a row of frontage facing
+  // each street, pressed shoulder to shoulder, with one gap cut through to the
+  // yard behind. Those yards and the cut are where the cats live.
+  const PAL = [[0x8d6a56, 0xb09a84], [0x9aa0a7, 0x6f757c], [0x7a6f86, 0xa89cb5], [0xb5725a, 0x8a5340],
+               [0xb08a5e, 0x8a6a44], [0x6f8a93, 0x4d6269], [0x9c8f72, 0x756a52], [0x7f7a74, 0x5c5853]];
+  const NAMES = ['Ashford Building', 'Pier 9 Lofts', 'The Marlow', 'Canal Works', 'Greenhill Hotel',
+                 'Dock Street Tower', 'The Exchange', 'Harbour House', 'Fulton Chambers', 'The Lantern',
+                 'Rowe & Sons', 'Quay Street Flats', 'Hadley Court', 'The Printworks', 'Orwell Mansions',
+                 'Bank Chambers', 'Salthouse', 'The Granary', 'Vernon Court', 'Tide Street Works'];
+  let pick = 0;
+
+  // widths across one frontage, and which of them is left out as the way through
+  const ROWS = [
+    { w: [18, 14, 16, 12], gap: 2 }, { w: [16, 12, 20, 14], gap: 1 },
+    { w: [14, 18, 13, 17], gap: 3 }, { w: [20, 15, 14, 13], gap: 1 },
+  ];
+  const CITYBLOCKS = [
+    { x0: 238, x1: 258, z0: -32, z1: -6 }, { x0: 266, x1: 326, z0: -32, z1: -6 }, { x0: 334, x1: 370, z0: -32, z1: -6 },
+    { x0: 238, x1: 258, z0: 6, z1: 32 }, { x0: 266, x1: 326, z0: 6, z1: 32 }, { x0: 334, x1: 370, z0: 6, z1: 32 },
+  ];
+
+  CITYBLOCKS.forEach((blk, bi) => {
+    // the block's own ground: city dirt, not the town's grass
+    F(blk.x1 - blk.x0 + 1.6, blk.z1 - blk.z0 + 1.6, M.conc,
+      (blk.x0 + blk.x1) / 2, (blk.z0 + blk.z1) / 2, .02,
+      (blk.x1 - blk.x0) / 4, (blk.z1 - blk.z0) / 4);
+    const bw = blk.x1 - blk.x0, depth = Math.min(11, (blk.z1 - blk.z0 - 4) / 2);
+    // north frontage faces the street above the block, south frontage the one below
+    [[blk.z0, blk.z0 + depth], [blk.z1 - depth, blk.z1]].forEach((span, side) => {
+      const spec = ROWS[(bi + side) % ROWS.length];
+      const total = spec.w.reduce((a, b) => a + b, 0);
+      let x = blk.x0;
+      spec.w.forEach((wRaw, i) => {
+        const w = wRaw / total * bw;
+        if (i === spec.gap && bw > 40) {                              // the cut through to the yard
+          ALLEYS.push({ x0: x, x1: x + w, z0: span[0], z1: span[1], cx: x + w / 2, cz: (span[0] + span[1]) / 2, kind: 'cut' });
+          x += w; return;
+        }
+        const [wall, trim] = PAL[pick % PAL.length];
+        const h = 10 + ((pick * 7) % 5) * 2.2 + (side ? 1.4 : 0);     // 10 to 19, varied along the row
+        tower(x + .35, span[0], x + w - .35, span[1], h, wall, trim, NAMES[pick % NAMES.length]);
+        pick++;
+        x += w;
+      });
+    });
+    // the yard between the two frontages, running the length of the block
+    ALLEYS.push({ x0: blk.x0, x1: blk.x1, z0: blk.z0 + depth, z1: blk.z1 - depth,
+                  cx: (blk.x0 + blk.x1) / 2, cz: (blk.z0 + blk.z1) / 2, kind: 'yard' });
+  });
+
+  // Street furniture: lamp posts down the avenues, and a dumpster in each yard
+  // and cut. The dumpsters are the first step of the climb up, later on.
+  for (const [lx, lz] of [[259, -24], [259, -10], [259, 10], [259, 24], [265, -18], [265, 18],
+                          [327, -24], [327, -10], [327, 10], [327, 24], [333, -18], [333, 18]]) {
+    wb.box(M.metal, .22, 5.2, .22, lx, 2.6, lz);
+    wb.box(M.metal, 1.1, .16, .16, lx + .45, 5.1, lz);
+    wb.add(M.glass, boxG, mtx(lx + .92, 4.96, lz, .5, .22, .34));
+  }
+  for (const a of ALLEYS) {
+    const dx = clamp(a.cx, a.x0 + 1.4, a.x1 - 1.4), dz = clamp(a.cz, a.z0 + 1.1, a.z1 - 1.1);
+    cb.c(0x3f6b55, boxG, mtx(dx, .72, dz, 2.4, 1.44, 1.7));
+    cb.c(0x335946, boxG, mtx(dx, 1.49, dz, 2.5, .12, 1.8));
+    solid(dx - 1.2, dx + 1.2, dz - .85, dz + .85, 1.55);
+    a.climb = [dx, 1.55, dz];                                         // where a cat gets up from
+  }
+
+  cb.build(scene);
+}
+
+/* ---------- the city pound ---------- */
+const PND = {
+  room: { a: 274, b: 296, c: -300, d: -288 },      // the holding room
+  hall: { a: 296, b: 338, c: -296, d: -288 },      // the corridor the guards work
+  duct: { a: 272, b: 338, c: -330, d: -300 },      // the duct run, floor at 2.0
+  out: 340,                                         // past this and you are clear
+  dropX: 334, dropZ: -303,                          // the duct's grate
+};
+const DUCT_Y = 2, PND_H = 3.5;
+const pndMatWall = 0x6e7076, pndMatTrim = 0x4a4d53, pndFloor = 0x8d8f93, pndDuctF = 0x5f6368;
+
+{
+  const b = wb, f = wf;
+  // a block of wall: x0/z0 to x1/z1, standing on `base`, `h` tall
+  const pw = (x0, z0, x1, z1, base, h, hex) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
+    b.c(hex, boxG, mtx(cx, base + h / 2, cz, w, h, d));
+    solid(x0, x1, z0, z1, base + h);
+  };
+  // solid() blocks from the floor up, so anything you walk under is drawn only
+  const pb = (x0, z0, x1, z1, base, h, hex) =>
+    b.c(hex, boxG, mtx((x0 + x1) / 2, base + h / 2, (z0 + z1) / 2, Math.abs(x1 - x0), h, Math.abs(z1 - z0)));
+  const T = .6;
+
+  // --- the holding room ---
+  const R = PND.room;
+  f.c(pndFloor, boxG, mtx((R.a + R.b) / 2, .02, (R.c + R.d) / 2, R.b - R.a, .04, R.d - R.c));
+  pw(R.a - T, R.c, R.a, R.d, 0, PND_H, pndMatWall);                       // west
+  pw(R.a, R.d, R.b, R.d + T, 0, PND_H, pndMatWall);                       // south
+  // north wall, with the vent hole at x 283..286 from y 2 to 3
+  pw(R.a, R.c - T, 283, R.c, 0, PND_H, pndMatWall);
+  pw(286, R.c - T, R.b, R.c, 0, PND_H, pndMatWall);
+  pw(283, R.c - T, 286, R.c, 0, DUCT_Y, pndMatWall);                      // under the vent
+  pb(283, R.c - T, 286, R.c, 3, .5, pndMatWall);                          // over it
+  // east wall, with the doorway at z -295..-292
+  pw(R.b, R.c, R.b + T, -295, 0, PND_H, pndMatWall);
+  pw(R.b, -292, R.b + T, R.d, 0, PND_H, pndMatWall);
+  pb(R.b, -295, R.b + T, -292, 2.4, 1.1, pndMatWall);                     // lintel
+  f.c(pndMatTrim, boxG, mtx((R.a + R.b) / 2, PND_H, (R.c + R.d) / 2, R.b - R.a + 2, .12, R.d - R.c + 2));  // ceiling
+  // a crate to spring from, and the vent grille frame
+  b.c(0x7a6a52, boxG, mtx(284.5, .6, -298.4, 2.2, 1.2, 1.6));
+  solid(283.4, 285.6, -299.2, -297.6, 1.2);
+  b.c(0x3a3d42, boxG, mtx(284.5, 2.5, -300.1, 3.4, 1.2, .18));
+  for (let i = 0; i < 5; i++) b.c(0x9aa0a8, boxG, mtx(284.5, 2.05 + i * .22, -300.2, 3.1, .07, .06));
+
+  // --- the corridor ---
+  const H = PND.hall;
+  f.c(pndFloor, boxG, mtx((H.a + H.b) / 2, .02, (H.c + H.d) / 2, H.b - H.a, .04, H.d - H.c));
+  pw(H.a, H.c - T, H.b, H.c, 0, PND_H, pndMatWall);                       // south side
+  // north side, with two alcoves cut into it
+  for (const [x0, x1] of [[H.a, 304], [308, 322], [326, H.b]]) pw(x0, H.d, x1, H.d + T, 0, PND_H, pndMatWall);
+  for (const [x0, x1] of [[304, 308], [322, 326]]) {                      // the alcoves themselves
+    f.c(pndFloor, boxG, mtx((x0 + x1) / 2, .02, -285.5, x1 - x0, .04, 5));
+    pw(x0 - T, -288, x0, -283, 0, PND_H, pndMatWall);
+    pw(x1, -288, x1 + T, -283, 0, PND_H, pndMatWall);
+    pw(x0 - T, -283 - T, x1 + T, -283, 0, PND_H, pndMatWall);
+    f.c(pndMatTrim, boxG, mtx((x0 + x1) / 2, PND_H, -285.5, x1 - x0 + 1.2, .12, 5.6));
+  }
+  // the far end, with the way out at z -294..-291
+  pw(H.b, H.c, H.b + T, -294, 0, PND_H, pndMatWall);
+  pw(H.b, -291, H.b + T, H.d, 0, PND_H, pndMatWall);
+  pb(H.b, -294, H.b + T, -291, 2.4, 1.1, pndMatWall);
+  f.c(pndMatTrim, boxG, mtx((H.a + H.b) / 2, PND_H, (H.c + H.d) / 2, H.b - H.a, .12, H.d - H.c + 2));
+  for (let x = 302; x < H.b; x += 8) {                                    // strip lights down the ceiling
+    b.c(0xfff4d8, boxG, mtx(x, PND_H - .16, -292, 2.4, .1, .5));
+    b.c(0xfff4d8, boxG, mtx(x, DUCT_Y - .2, -292 - 18, 2.4, .1, .5));
+  }
+
+  // --- the duct run, a floor at 2.0 with the maze standing on it ---
+  const D = PND.duct;
+  f.c(pndDuctF, boxG, mtx((D.a + D.b) / 2, DUCT_Y - .05, (D.c + D.d) / 2, D.b - D.a, .1, D.d - D.c));
+  plat(D.a, D.b, D.c, D.d, DUCT_Y);
+  pw(D.a - T, D.c, D.a, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);   // outer skin
+  pw(D.b, D.c, D.b + T, D.d, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+  pw(D.a - T, D.c - T, D.b + T, D.c, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+  for (const [x0, x1] of [[D.a, 283], [286, D.b]])                        // south skin, open at the vent
+    pw(x0, D.d, x1, D.d + T, DUCT_Y, PND_H - DUCT_Y + 1.4, pndMatTrim);
+  // the maze: three dividers that each leave one end open, and two false pockets
+  pw(288, -324, 288.6, -300, DUCT_Y, 2.2, pndMatWall);                    // open at the north end
+  pw(304, -330, 304.6, -306, DUCT_Y, 2.2, pndMatWall);                    // open at the south end
+  pw(320, -324, 320.6, -300, DUCT_Y, 2.2, pndMatWall);                    // open at the north end
+  pw(273, -315, 283, -314.4, DUCT_Y, 2.2, pndMatWall);                    // a turning that goes nowhere
+  pw(304.6, -311, 310, -310.4, DUCT_Y, 2.2, pndMatWall);                  // and another
+  // A shell over the whole building so you are never looking at open sky from
+  // inside it. Drawn only, never collided with, and kept out of the shadow pass
+  // so the interior does not go black. The follow camera stays well under it.
+  const SH = { a: 268, b: 346, c: -336, d: -280 }, SHY = 11;
+  f.c(0x23252a, boxG, mtx((SH.a + SH.b) / 2, SHY, (SH.c + SH.d) / 2, SH.b - SH.a, .4, SH.d - SH.c));
+  f.c(0x2b2e34, boxG, mtx(SH.a, SHY / 2, (SH.c + SH.d) / 2, .5, SHY, SH.d - SH.c));
+  f.c(0x2b2e34, boxG, mtx(SH.b, SHY / 2, (SH.c + SH.d) / 2, .5, SHY, SH.d - SH.c));
+  f.c(0x2b2e34, boxG, mtx((SH.a + SH.b) / 2, SHY / 2, SH.c, SH.b - SH.a, SHY, .5));
+  f.c(0x2b2e34, boxG, mtx((SH.a + SH.b) / 2, SHY / 2, SH.d, SH.b - SH.a, SHY, .5));
+
+  // the grate you drop out of
+  b.c(0x3a3d42, boxG, mtx(PND.dropX, DUCT_Y - .02, PND.dropZ, 3, .14, 2.6));
+  for (let i = 0; i < 6; i++) b.c(0x9aa0a8, boxG, mtx(PND.dropX - 1.2 + i * .48, DUCT_Y + .06, PND.dropZ, .1, .05, 2.4));
+}
+
+// The door the dogs have to go through, and the two guards on the other side.
+const pndDoor = { hp: 0, max: 3, open: false, mesh: null, col: null };
+{
+  const g = new T.Group();
+  const bm = new Batch();
+  bm.c(0x6b4f33, boxG, mtx(0, 1.2, 0, 3, 2.4, .16));
+  bm.c(0x8a8f96, boxG, mtx(1.1, 1.2, .12, .5, .2, .1));
+  bm.build(g);
+  g.position.set(296.3, 0, -293.5);
+  scene.add(g);
+  pndDoor.mesh = g;
+  pndDoor.col = solid(296, 296.6, -295, -292, 2.4);
+}
+const PND_GUARDS = [
+  { name: 'Pound guard', x: 304, z: -292, dir: 1, face: 0, wait: 0, look: 0, obj: null },
+  { name: 'Pound guard', x: 326, z: -292, dir: -1, face: Math.PI, wait: 0, look: 0, obj: null },
+];
+for (const g of PND_GUARDS) {
+  const o = new T.Group(), bm = new Batch();
+  bm.c(0x2f3a4a, boxG, mtx(0, .95, 0, .62, 1.3, .36));                    // body
+  bm.c(0x2f3a4a, boxG, mtx(0, .35, 0, .5, 1.1, .32));                     // legs
+  bm.c(0xd9ab87, sphLo, mtx(0, 1.78, 0, .23, .26, .23));                  // head
+  bm.c(0x1d2430, boxG, mtx(0, 1.95, .02, .5, .12, .5));                   // cap
+  bm.c(0xffe9a8, boxG, mtx(0, 1.3, .2, .3, .16, .06));                    // the badge catches the light
+  bm.build(o);
+  shadows(o);
+  o.position.set(g.x, 0, g.z);
+  scene.add(o);
+  g.obj = o;
+}
+
+function pndReset(msg) {
+  for (const g of PND_GUARDS) { g.wait = 0; g.look = 0; }
+  PND_GUARDS[0].x = 304; PND_GUARDS[0].dir = 1;
+  PND_GUARDS[1].x = 326; PND_GUARDS[1].dir = -1;
+  relocate(285, -294, msg);
+}
+const pndInAlcove = () => P.z > -288.2 && ((P.x > 303.5 && P.x < 308.5) || (P.x > 321.5 && P.x < 326.5));
+const pndInDuct = () => P.y > DUCT_Y - .6 && inRect(P.x, P.z, PND.duct);
+
+function updPound(dt) {
+  if (!S.pound) return;
+  // the door gives way, then swings
+  if (pndDoor.open && pndDoor.mesh.rotation.y > -1.3) pndDoor.mesh.rotation.y -= dt * 3;
+  // the guards walk their beat, pausing to look around at each end
+  for (const g of PND_GUARDS) {
+    if (g.wait > 0) {
+      g.wait -= dt; g.look += dt;
+      g.face = (g.dir > 0 ? 0 : Math.PI) + Math.sin(g.look * 1.6) * .8;
+    } else {
+      g.x += g.dir * 2.1 * dt;
+      g.face = g.dir > 0 ? 0 : Math.PI;
+      if (g.x > 334) { g.x = 334; g.dir = -1; g.wait = 1.8; g.look = 0; }
+      if (g.x < 300) { g.x = 300; g.dir = 1; g.wait = 1.8; g.look = 0; }
+    }
+    g.obj.position.set(g.x, 0, g.z);
+    g.obj.rotation.y = g.face + Math.PI / 2;
+  }
+  // out through the grate in the duct floor
+  if (P.y > DUCT_Y - .6 && Math.abs(P.x - PND.dropX) < 1.6 && Math.abs(P.z - PND.dropZ) < 1.6) {
+    S.pound = false; S.jail = false; S.ev.jailbreak = 1; S.ev.pndVent = 1;
+    SND.good();
+    relocate(300, 20, 'Down the grate and out into the alley. The Vent Kings would be proud.');
+    return;
+  }
+  if (S.fade > 0 || pndInDuct()) return;                                  // up in the ducts they cannot see you
+  // spotted?
+  if (!pndInAlcove() && P.z < -287.5) {
+    for (const g of PND_GUARDS) {
+      const dx = P.x - g.x, dz = P.z - g.z, d = Math.hypot(dx, dz);
+      if (d > 10 || d < .01) continue;
+      const fx = Math.cos(g.face), fz = Math.sin(g.face) * 0;             // they look along the corridor
+      const dot = (dx / d) * (g.dir > 0 ? 1 : -1);
+      if (dot < .64) continue;                                            // behind them, or well off to the side
+      if (Math.abs(dz) > 3.4) continue;
+      S.ev.pndSpot = (S.ev.pndSpot || 0) + 1;
+      SND.bad();
+      pndReset('"Hey!" He walks you back to the room. Wait for him to turn, and use the alcoves.');
+      return;
+    }
+  }
+  // or out of the door at the end of the corridor
+  if (P.x > PND.out - 2) {
+    S.pound = false; S.jail = false; S.ev.jailbreak = 1; S.ev.pndDoor = 1;
+    SND.good();
+    relocate(300, 20, 'Out the back door and gone before he turns round.');
+  }
+}
+
 wb.build(scene);
 wf.build(scene, true);
 shadows(scene);
@@ -3046,7 +3395,7 @@ function updCar(c, dt) {
   // you, in the road ahead: the driver brakes and leans on the horn
   const px = P.x - c.x, pz = P.z - c.z, f = px * c.dx + pz * c.dz, l = pz * c.dx - px * c.dz;
   const onRoad = S.started && P.y < .06;                               // sidewalks sit a step up, and a step up is safe
-  const lit = S.wing && S.n > .45;                                // wings glowing on the road: drivers see you from twice as far
+  const lit = S.wing && !S.wingOff && S.n > .45;                                // wings glowing on the road: drivers see you from twice as far
   if (onRoad && Math.abs(l) < (lit ? 2.4 : 1.7) && f > 0 && f < (lit ? 26 : 13)) {
     target = 0;
     if (c.honk <= 0 && c.v > 2) { c.honk = 2.5; const sp = spat(c); SND.honk(sp.vol, sp.pan); }
@@ -3303,14 +3652,28 @@ function startChase() {
   tip('cop', 'Animal control is after you. Get clear of him: dogs outrun him, cats climb, and buildings hide you.');
 }
 function caught() {
-  S.ev.caught = (S.ev.caught || 0) + 1; addRep(-4);
+  S.ev.caught = (S.ev.caught || 0) + 1;
+  const bite = Math.min(12, 4 + (S.ev.caught - 1) * 2);      // 4, then 6, 8, 10, capped at 12
+  addRep(-bite);
   for (const f of followers) if (f.st === 'follow') { f.st = 'wait'; if (f === blue) { f.x = f.hx; f.z = f.hz; } }
   S.heat = 0; S.jail = true; S.carry = null;
   S.hunger = Math.max(S.hunger, 45); S.health = Math.max(S.health, 60);
   for (const g of gates) if (g.pound) { g.open = false; g.col.off = false; g.pivot.rotation.y = 0; }
   Object.assign(cop, { state: 'patrol', x: 125.4, z: -8, wp: 0, grace: 30, grab: 0, stuck: 0 });
   SND.bad();
-  relocate(170, -52, 'Caught. Animal control drives you to the pound. Find a way out of the yard.');
+  if (P.x > 230) {                                      // picked up in the city: the city pound is indoors
+    S.pound = true;
+    pndDoor.hp = 0; pndDoor.open = false;
+    pndDoor.mesh.visible = true; pndDoor.mesh.rotation.y = 0; pndDoor.col.off = false;
+    PND_GUARDS[0].x = 304; PND_GUARDS[0].dir = 1; PND_GUARDS[0].wait = 0;
+    PND_GUARDS[1].x = 326; PND_GUARDS[1].dir = -1; PND_GUARDS[1].wait = 0;
+    relocate(285, -294, dogQ()
+      ? 'The city pound. A locked room, and a door that does not look that strong. Something is moving in the corridor.'
+      : 'The city pound. A locked room, and a vent grille high on the back wall.');
+    return;
+  }
+  relocate(170, -52, 'Caught. Animal control drives you to the pound, and word gets round: ' + bite +
+    ' standing lost. Find a way out of the yard.');
 }
 function updCop(dt) {
   const c = cop, dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz) || .001, R = copRange();
@@ -3427,6 +3790,55 @@ for (const [x, z] of [[97.4, 33], [98, 45]])
 for (const [x, z] of [[18, -52], [20, -60]])
   mkRival({ name: 'Goose', kind: 'goose', goose: buildGoose(), hx: x, hz: z, aggro: 8, maxHp: 2, dmg: 4, speed: 4.6, reach: 1.2, power: 1, range: 17, warnT: .8,
     warn: 'HONK!', hit: 'HONK!', hates: () => true, win: () => 'The goose flaps off across the pond.' });
+
+// The Vent Kings: the alley cats who hold the city blocks. They run you off
+// until you have stood up to Sable, and after that they watch your back.
+const CITYZONE = { a: 238, b: 370, c: -54, d: 54 };
+const vkIn = () => !!S.vk;
+const sable = mkRival({
+  name: 'Sable', kind: 'cat', pitch: 150,
+  a: buildAnimal({ species: 'cat', size: 'large', coat: 'scruffy', color: 0x2e2b2c }),
+  sc: 1.3, hx: 296, hz: -19, zone: CITYZONE, maxHp: 4, dmg: 7, speed: 5.4,
+  warn: 'HSSSS.', hit: '*yowl*',
+  hates: () => !vkIn(),
+  win: () => {
+    S.vk = true;
+    addRep(3);
+    for (const r of VKS) { r.beaten = 0; r.hp = r.maxHp; r.state = 'idle'; }
+    return 'Sable sits down and starts washing a paw, which is how a cat says fine. ' +
+      'You run with the Vent Kings now. They know every yard in the city, and they have no love for animal control.';
+  },
+});
+const VKS = [sable];
+for (const [nm, x, z, col] of [['Rizzo', 345, -19, 0x7a6a58], ['Pepper', 288, 19, 0x9a9490], ['Tin', 352, 19, 0xc0b6a4]])
+  VKS.push(mkRival({
+    name: nm, kind: 'cat', pitch: 320,
+    a: buildAnimal({ species: 'cat', size: 'small', coat: 'scruffy', color: col }),
+    hx: x, hz: z, zone: CITYZONE, maxHp: 2, dmg: 4, speed: 5.2,
+    warn: 'hsss.', hit: '*yowl*',
+    hates: () => !vkIn(),
+    win: () => 'It backs off, but it keeps watching you. Sable is the one who decides.',
+  }));
+
+// Once you are in, they keep an eye out. A Vent King near you while animal
+// control is closing in will get under his feet, and he loses the thread.
+let vkT = 0;
+function updVK(dt) {
+  if (!vkIn() || !S.started || S.jail) return;
+  vkT -= dt;
+  if (vkT > 0) return;
+  vkT = .5;
+  if (cop.grace > 0) return;
+  if (Math.hypot(cop.x - P.x, cop.z - P.z) > copRange() + 6) return;
+  for (const r of VKS) {
+    if (r.dead > 0 || r.down > 0) continue;
+    if (Math.hypot(r.x - P.x, r.z - P.z) > 16) continue;
+    cop.grace = 10; cop.state = 'patrol'; cop.lost = 99; cop.t = 0;
+    toast(r.name + ' shoots across his path. Animal control loses you.', 3.2);
+    SND.cue();
+    return;
+  }
+}
 
 // Miss Edna's cats. Sweet names. They hold her yard and the strip beside the junkyard, and they run off anything that comes round: dog or cat, every time.
 // The one place they keep their claws in is at Miss Edna's side, because she wants you to stay.
@@ -3572,8 +3984,17 @@ const MISSIONS = [
     test: () => TOUR.every(t => S.found[t[0]]), reward: () => { S.health = 100; S.hunger = 100; } },
   { id: 'home', title: () => 'Get adopted', hint: () => S.ready ? 'Earn one neighbor\'s full trust, then go to their porch.' : 'Earn one neighbor\'s full trust, and get Rescue Ready so they can keep you.', test: () => !!S.home },
 ];
+const CITYJAIL = {
+  title: () => 'Get out of the city pound',
+  hint: () => dogQ()
+    ? (pndDoor.open ? 'Work down the corridor. Duck into an alcove when a guard turns your way.'
+                    : 'Bite the door. It takes a few goes.')
+    : (P.y > 1.4 ? 'Find the way through the ducts. Two of the turnings go nowhere.'
+                 : 'Jump from the crate into the vent on the back wall.'),
+  mark: () => [P.x, P.z],
+};
 const JAIL = { title: () => 'Get out of the pound', hint: () => dogQ() ? 'Push the gate open.' : 'Run at the fence to hop up on it, then jump down the far side.', mark: () => [170, -44] };
-const currentMission = () => S.jail ? JAIL : PLAY.now || activeQuest() || MISSIONS.find(m => !S.done[m.id]);      // an errand you have taken on comes first
+const currentMission = () => S.pound ? CITYJAIL : S.jail ? JAIL : PLAY.now || activeQuest() || MISSIONS.find(m => !S.done[m.id]);      // an errand you have taken on comes first
 function checkMissions() {
   for (const m of MISSIONS) {
     if (S.done[m.id] || !m.test()) continue;
@@ -3596,24 +4017,52 @@ function drawObjective() {
 const MK = 132 / 298, mapBase = document.createElement('canvas');
 const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
 {
-  mapBase.width = 396; mapBase.height = 258; $('map').width = 396; $('map').height = 258;
+  mapBase.width = 582; mapBase.height = 258; $('map').width = 396; $('map').height = 258;
   const g = mapBase.getContext('2d'); g.scale(3, 3);
   const R = (c, x0, z0, x1, z1) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * MK, (z1 - z0) * MK); };
-  R('#456f3d', -64, -100, 234, 92);
+  R('#456f3d', -64, -100, 372, 92);
+  R('#3c3f44', 236, -54, 370, 54);                                   // the city reads as grey, not field
   R('#37603a', -62, -72, 62, -36);                                   // park
   R('#4c86a3', -64, 77, 234, 92);                                    // creek
   g.fillStyle = '#4c86a3'; g.beginPath(); g.arc(mx(24), mz(-56), 7 * MK, 0, 7); g.fill();
   R('#6d665c', 66, 10, 98, 56); R('#8c8676', 68, -38, 96, -10); R('#9aa0a7', 160, -70, 180, -46);
   g.strokeStyle = '#2e3033'; g.lineWidth = 3.4; g.lineCap = 'butt';
-  for (const [a, b, c, d] of [[-62, 0, 204, 0], [0, -36, 0, 68], [120, -84, 120, 68], [200, -84, 200, 68], [116, -80, 204, -80], [-4, 64, 204, 64]]) { g.beginPath(); g.moveTo(mx(a), mz(b)); g.lineTo(mx(c), mz(d)); g.stroke(); }
+  for (const [a, b, c, d] of [[-62, 0, 204, 0], [0, -36, 0, 68], [120, -84, 120, 68], [200, -84, 200, 68], [116, -80, 204, -80], [-4, 64, 204, 64],
+    [204, 0, 370, 0], [262, -54, 262, 54], [330, -54, 330, 54], [236, -38, 370, -38], [236, 38, 370, 38]]) { g.beginPath(); g.moveTo(mx(a), mz(b)); g.lineTo(mx(c), mz(d)); g.stroke(); }
   for (const s of SHOPS) R('#c9b28f', 120 + s[0] * 8 + (s[0] < 0 ? -12 : 0), s[1] - s[2] / 2 + .6, 120 + s[0] * 8 + (s[0] < 0 ? 0 : 12), s[1] + s[2] / 2 - .6);
   for (const h of houses) R(h.live ? '#e9dfc8' : '#8f8a80', h.x - 5, h.z - 4, h.x + 5, h.z + 4);
+  for (const t of TOWERS) R('#6d7278', t.x0, t.z0, t.x1, t.z1);      // city blocks, drawn over the grey
 }
+// How far the map has slid east, in map pixels. The window is 132 wide and the
+// drawn world is 194, so it only ever moves sideways.
+const mapPan = () => clamp(mx(P.x) - 66, 0, 194 - 132);
 function drawMap() {
+  if (S.pound) {
+    if (!mapOn) return;
+    const g = $('map').getContext('2d');
+    g.setTransform(3, 0, 0, 3, 0, 0);
+    g.clearRect(0, 0, 194, 86);
+    g.fillStyle = '#23262b'; g.fillRect(0, 0, 194, 86);
+    g.fillStyle = '#8d8f93';
+    g.fillRect(14, 48, 40, 24);                                   // the room
+    g.fillRect(54, 52, 118, 16);                                  // the corridor
+    g.fillStyle = '#5f6368'; g.fillRect(8, 8, 176, 34);           // the duct run
+    g.fillStyle = '#e8c45c';
+    const px = clamp(8 + (P.x - 272) * 2.6, 2, 190), pz = clamp(8 + (P.z + 330) * 1.9, 2, 82);
+    g.beginPath(); g.arc(px, pz, 3, 0, 7); g.fill();
+    g.fillStyle = '#d9534f';
+    for (const q of PND_GUARDS) {
+      g.beginPath(); g.arc(clamp(8 + (q.x - 272) * 2.6, 2, 190), clamp(8 + (q.z + 330) * 1.9, 2, 82), 2.4, 0, 7); g.fill();
+    }
+    return;
+  }
   if (!mapOn) return;
   const cv = $('map'), g = cv.getContext('2d');
   g.setTransform(3, 0, 0, 3, 0, 0);
-  g.drawImage(mapBase, 0, 0, 132, 86);
+  g.clearRect(0, 0, 132, 86);
+  g.save();
+  g.translate(-mapPan(), 0);
+  g.drawImage(mapBase, 0, 0, 194, 86);
   const m = currentMission(), mk = m && m.mark && m.mark();
   if (mk) {                                                          // where the current objective is
     g.strokeStyle = '#ffc45e'; g.lineWidth = 2;
@@ -3633,11 +4082,14 @@ function drawMap() {
   g.fillStyle = '#fff'; g.strokeStyle = '#101826'; g.lineWidth = 1.2;
   g.beginPath(); g.moveTo(0, 5.5); g.lineTo(3.6, -3.6); g.lineTo(0, -1.6); g.lineTo(-3.6, -3.6); g.closePath(); g.fill(); g.stroke();
   g.restore();
+  g.restore();
 }
 
 /* ---------- everything in the wider town, once per frame ---------- */
 let townT = 0;
 function updTown(dt) {
+  updVK(dt);
+  updPound(dt);
   for (const k of ['inv', 'flash', 'fade']) if (S[k] > 0) S[k] -= dt;
   S.calm += dt;
   if (S.calm > 6 && S.hunger > 25 && S.health < 100) S.health = Math.min(100, S.health + 1.5 * dt);      // food and a quiet minute heal you
@@ -3657,7 +4109,7 @@ function updTown(dt) {
   if (inRect(P.x, P.z, MARKET)) discover('market', 'Found: the farmers market.');
   if (inRect(P.x, P.z, JUNK)) discover('junk', 'Found: the junkyard. Something lives here.');
   if (P.z > 72) discover('creek', 'Found: the creek.');
-  if (S.jail && !inRect(P.x, P.z, POUND)) { S.jail = false; S.ev.jailbreak = 1; toast('Out. He will be busy with paperwork for a little while.', 5); SND.good(); }
+  if (S.jail && !S.pound && !inRect(P.x, P.z, POUND)) { S.jail = false; S.ev.jailbreak = 1; toast('Out. He will be busy with paperwork for a little while.', 5); SND.good(); }
   if (keysItem.held && S.carry !== 'keys') keysItem.held = false;    // dropped when you were knocked out or caught
   keysItem.mesh.visible = !keysItem.held && !keysItem.done;
   keysItem.mesh.rotation.y = TG * 1.5;
@@ -3677,7 +4129,7 @@ function resetTown() {
   resetFight();
   warReset(); S.gangFoe = 0; S.gangCalm = 0;
   resetQuests();
-  S.wing = false;
+  S.wing = false; S.wingOff = false; S.wearCol = {}; S.vk = false; S.pound = false;
   resetPlay();
   Object.assign(mack, { x: mack.hx, z: mack.hz, cd: 0, lean: 0, wt: 0 });
 }
@@ -5152,7 +5604,12 @@ const SHOP_ICON = {
   collar: '<path d="M32 8C17 8 6 17 6 28s11 20 26 20 26-9 26-20S47 8 32 8zm0 9c10 0 17 5 17 11s-7 11-17 11-17-5-17-11 7-11 17-11z"/><circle cx="32" cy="52" r="8"/>',
 };
 // Product photos are the shop's own, kept small and carried inside the page, because a page like this cannot load pictures from another site.
-const shopPic = (id, px) => { const m = SHOP_IMG[id]; return '<img src="data:image/jpeg;base64,' + m.src + '" alt="' + m.alt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" width="' + px + '" height="' + px + '">'; };
+const shopPic = (id, px) => {
+  const m = SHOP_IMG[id];
+  if (!m) return '<span class="nopic" style="width:' + px + 'px;height:' + px + 'px"></span>';
+  return shopPicOf(m, px);
+};
+const shopPicOf = (m, px) => {  return '<img src="data:image/jpeg;base64,' + m.src + '" alt="' + m.alt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" width="' + px + '" height="' + px + '">'; };
 // The card is filled when you walk in, because what goes first depends on whether you are a dog or a cat.
 function shopFill() {
   const mine = S.species === 'cat' ? 'cat' : 'dog', rank = it => it.pet === mine ? 0 : it.pet ? 2 : 1, link = it => storeLink(it.path, it.id);
@@ -5246,7 +5703,7 @@ const WING_HUES = [0, .77, .6, .91, .12];                             // the lig
 function updShop(dt) {
   updShopDetail();
   M.poster.emissiveIntensity = clamp((S.n - .3) * 1.1, 0, .55);
-  const k = S.wing && S.started ? clamp((S.n - .3) * 2.4, 0, 1) : 0;
+  const k = S.wing && !S.wingOff && S.started ? clamp((S.n - .3) * 2.4, 0, 1) : 0;
   wingM.visible = k > .02;
   if (!wingM.visible) return;
   const sc = P.scale * (S.species === 'dog' ? 1 : .62);
@@ -5622,8 +6079,8 @@ const WEAR_MAT = {
     };
     [[24, 64], [88, 50], [150, 70], [214, 56], [56, 122], [120, 132], [184, 118], [246, 130], [22, 186], [90, 196], [152, 182], [216, 198]].forEach(([x, y]) => flower(x, y, 15));
   }),
-  'varsity-jersey': () => wearTex('jersey', (g, s) => {             // navy, striped ribbing, lettering arched across the back
-    g.fillStyle = '#1d2740'; g.fillRect(0, 0, s, s);
+  'varsity-jersey': () => wearTex('jersey' + wearHex('varsity-jersey', 0), (g, s) => {   // the shop's navy or red, striped ribbing, lettering arched across the back
+    g.fillStyle = '#' + wearHex('varsity-jersey', 0x1d2740).toString(16).padStart(6, '0'); g.fillRect(0, 0, s, s);
     for (const [y, h] of [[0, 22], [s - 22, 22]]) { g.fillStyle = '#141b2e'; g.fillRect(0, y, s, h); g.fillStyle = '#f0c93a'; g.fillRect(0, y + 5, s, 4); g.fillRect(0, y + 13, s, 4); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const word = 'NEW YORK';
@@ -5636,12 +6093,27 @@ const WEAR_MAT = {
     g.font = '900 24px "Arial Black", Arial, sans-serif'; g.fillStyle = '#fbf9f1'; g.fillText('1988', 128, 150);
   }),
   strap: () => wearTex('strap', (g, s) => { g.fillStyle = '#1b1b1e'; g.fillRect(0, 0, s, s); g.fillStyle = '#cfd4dc'; g.fillRect(0, s * .4, s, s * .2); }),
-  panel: () => wearTex('panel', (g, s) => {                         // the orange of the harness, edged in black with reflective piping
+  panel: () => wearTex('panel' + wearHex('no-pull-harness', 0), (g, s) => {                         // the orange of the harness, edged in black with reflective piping
     g.fillStyle = '#1b1b1e'; g.fillRect(0, 0, s, s); g.fillStyle = '#f07c1e'; g.fillRect(16, 16, s - 32, s - 32);
     g.strokeStyle = '#cfd4dc'; g.lineWidth = 7; g.strokeRect(30, 30, s - 60, s - 60);
     g.globalAlpha = .12; g.fillStyle = '#000'; for (let y = 16; y < s - 16; y += 5) g.fillRect(16, y, s - 32, 1.5); g.globalAlpha = 1;
   }),
 };
+const WEAR_COLS = {
+  'no-pull-harness': [['Black', 0x23262b], ['Red', 0xa8291f], ['Orange', 0xd4571f]],
+  'velvet-bow-collar': [['Brown', 0x5a3a22], ['Coffee', 0x6f4b2e], ['Cyan', 0x3fa8b5], ['Green', 0x3f6b3a],
+                        ['Grey', 0x8a8d93], ['Orange', 0xd4762a], ['White', 0xefe6d2], ['Yellow', 0xe0b23c]],
+  'varsity-jersey': [['Navy', 0x1d2740], ['Red', 0x9e2b23]],
+  'cat-sunglasses': [['Gold/Black', 0x241a12], ['Gold/Yellow', 0xe0b23c], ['Gold/Red', 0xa32b22], ['Gold/Blue', 0x2c4f8a]],
+};
+// the chosen colour for an item, falling back to the first the shop lists
+const wearCol = id => {
+  const L = WEAR_COLS[id];
+  if (!L) return null;
+  const want = (S.wearCol || {})[id];
+  return L.find(c => c[0] === want) || L[0];
+};
+const wearHex = (id, fallback) => { const c = wearCol(id); return c ? c[1] : fallback; };
 const wearPlain = hex => WEAR.tex['c' + hex] || (WEAR.tex['c' + hex] = std({ color: hex, roughness: 1 }));
 const rimG = new T.TorusGeometry(1, .16, 5, 14);
 // a rolled collar round the base of the neck; t is how far up the neck it sits
@@ -5666,6 +6138,7 @@ const WEAR_BUILD = {
     wearSleeves(f, a, keep, 0x4a4c52, .42);
   },
   'no-pull-harness'(f, a, put, keep) {
+    void wearHex('no-pull-harness', 0);          // keeps the material cache keyed to the colour
     const strap = WEAR_MAT.strap(), panel = WEAR_MAT.panel();
     put(a.inner, wearTube(f, .045, .125, 0, 2 * PI, strap, .012, 2));               // the girth strap, behind the front legs
     put(a.inner, wearTube(f, .335, .4, 0, 2 * PI, strap, .012, 2));                 // the strap round the front of the chest
@@ -5680,7 +6153,9 @@ const WEAR_BUILD = {
   },
   'velvet-bow-collar'(f, a, put, keep) {
     // the shop's four velvets; you get the one that shows best against your coat
-    const light = ((P.a && P.a.breed.fur) || 0xffffff) > 0x888888, hex = light ? 0x4a2f1d : 0xefe6d2, gold = 0xd9b45a, cy = .725, cz = .385, cr = .106;     // dark velvet on a pale clean coat, cream on a rough brown one
+    const light = ((P.a && P.a.breed.fur) || 0xffffff) > 0x888888;
+    // the shop sells eight velvets; the one picked wins, otherwise whichever shows best against the coat
+    const hex = (S.wearCol || {})['velvet-bow-collar'] ? wearHex('velvet-bow-collar', 0) : (light ? 0x4a2f1d : 0xefe6d2), gold = 0xd9b45a, cy = .725, cz = .385, cr = .106;     // dark velvet on a pale clean coat, cream on a rough brown one
     const ring = new T.Mesh(new T.TorusGeometry(cr, .025, 6, 20), wearPlain(hex));
     ring.position.set(0, cy, cz); ring.rotation.x = f.lean - PI / 2;
     put(a.inner, ring);
@@ -5692,7 +6167,7 @@ const WEAR_BUILD = {
     keep(b.build(a.inner));
   },
   'cat-sunglasses'(f, a, put, keep) {
-    const b = new Batch(), gold = 0xd9a441, dark = 0x241a12;
+    const b = new Batch(), gold = 0xd9a441, dark = wearHex('cat-sunglasses', 0x241a12);
     for (const sx of [1, -1]) {
       b.c(dark, cylGeo(1, 1, 12), mtx(sx * .037, .017, .086, .027, .005, .027, PI / 2, 0, sx * .16));        // lenses
       b.c(gold, rimG, mtx(sx * .037, .017, .087, .028, .028, .028, 0, -sx * .16, 0));                         // gold rims
@@ -6269,6 +6744,18 @@ function attack() {                                     // the wind-up. The blow
   if (P.act && P.act.type !== 'voice') P.act = null;
 }
 function attackHit() {
+  if (S.pound && !pndDoor.open && Math.hypot(P.x - 296.3, P.z - (-293.5)) < 2.2) {
+    pndDoor.hp++;
+    if (pndDoor.hp >= pndDoor.max) {
+      pndDoor.open = true; pndDoor.col.off = true;
+      SND.good();
+      toast('The door gives. Two of them are working the corridor, and there are alcoves to duck into.', 6);
+    } else {
+      SND.thud ? SND.thud() : SND.bad();
+      toast('The frame shifts. Again.', 2);
+    }
+    return;
+  }
   playDid('attack');
   const dog = S.species === 'dog', reach = (dog ? 1.5 : 1.25) * (S.size === 'large' ? 1.15 : 1);
   const fx = Math.sin(P.head), fz = Math.cos(P.head);
@@ -6515,8 +7002,8 @@ function movePlayer(dt) {
     const k = Math.exp(-5 * dt);
     P.px *= k; P.pz *= k;
   }
-  P.x = clamp(P.x, -61.5, 232);
-  P.z = clamp(P.z, -98.5, 90.5);
+  if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
+  else { P.x = clamp(P.x, -61.5, 372); P.z = clamp(P.z, -98.5, 90.5); }
 
   P.vy -= 22 * dt;
   P.y += P.vy * dt;
@@ -7473,7 +7960,34 @@ function renderPanel() {
   const box = $('jbody'), dog = S.species === 'dog', top = $('panel').scrollTop;
   box.textContent = '';
   $('jline').textContent = `${S.clockName}. Standing: ${repName()}, ${Math.round(S.rep || 0)} of 100${S.ready ? '. Rescue Ready' : ''}.`;
-  if (jtab === 'people') {
+  if (jtab === 'kit') {
+    const n = fun().paws.length, parts = [];
+    parts.push('<p class="jl">Golden paws found: ' + n + ' of ' + pawTotal() + '. Gear is earned by finding them, and you can change it anywhere.</p>');
+    parts.push('<ul id="kitlist">');
+    if (S.wing) {
+      parts.push('<li>' + shopPic('angel-wing-light', 62) + '<div><b>Mack\'s Angel Wing Night Walk Light</b>' +
+        '<i>$29.99 &middot; after dark it throws wings on the ground, and drivers see you sooner</i>' +
+        '<button type="button" data-wing="1" class="' + (S.wingOff ? '' : 'on') + '">' + (S.wingOff ? 'Switch on' : 'Switch off') + '</button></div></li>');
+    }
+    for (const w of wearList()) {
+      const got = n >= w.at, on = worn().includes(w.id), cols = WEAR_COLS[w.id];
+      let row = '<li>' + shopPic(w.id, 62) + '<div><b>' + w.name + '</b><i>' + w.price + '</i>';
+      row += got ? '<button type="button" data-wear="' + w.id + '" class="' + (on ? 'on' : '') + '">' + (on ? 'Take it off' : 'Wear it') + '</button>'
+                 : '<em class="lock">Yours at ' + w.at + ' golden paws</em>';
+      if (got && cols) {
+        const cur = wearCol(w.id)[0];
+        row += '<div class="cols">' + cols.map(c =>
+          '<button type="button" class="sw" data-col="' + w.id + '" data-c="' + c[0] + '" title="' + c[0] + '"' +
+          ' aria-pressed="' + (c[0] === cur ? 'true' : 'false') + '" style="background:#' + c[1].toString(16).padStart(6, '0') + '"></button>').join('') + '</div>';
+      }
+      parts.push(row + '</div></li>');
+    }
+    if (vkIn()) parts.push('<li><div><b>The Vent Kings</b><i>You run with the city\'s alley cats: Sable, Rizzo, Pepper and Tin. ' +
+      'One of them near you in the city will pull animal control off your trail.</i></div></li>');
+    if (S.carry) parts.push('<li><div><b>Carrying: ' + S.carry + '</b><i>Put it down where it needs to go.</i></div></li>');
+    parts.push('</ul>');
+    box.innerHTML = parts.join('');
+  } else if (jtab === 'people') {
     const nb = document.createElement('h3'); nb.textContent = 'Neighbors'; box.append(nb);
     const ul = document.createElement('ul'); ul.id = 'plist'; box.append(ul);
     for (const p of people) {
@@ -7527,7 +8041,17 @@ function renderPanel() {
   $('panel').scrollTop = top;
 }
 $('jtabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; jtab = b.dataset.t; $('panel').scrollTop = 0; renderPanel(); $('panel').scrollTop = 0; });
-$('jbody').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) { S.qActive = b.dataset.q; renderPanel(); drawObjective(); } });
+$('jbody').addEventListener('click', e => {
+  const wb2 = e.target.closest('[data-wear]'), cb2 = e.target.closest('[data-col]'), gb = e.target.closest('[data-wing]');
+  if (gb) { S.wingOff = !S.wingOff; SND.cue(); renderPanel(); return; }
+  if (wb2) { const id = wb2.dataset.wear; if (worn().includes(id)) wearOff(id); else wearOn(id); SND.cue(); renderPanel(); return; }
+  if (cb2) {
+    S.wearCol = S.wearCol || {};
+    S.wearCol[cb2.dataset.col] = cb2.dataset.c;
+    WEAR.tex = {};                                   // drop the cached materials so the new colour is drawn
+    dressPlayer(); SND.cue(); renderPanel(); return;
+  }
+  const b = e.target.closest('[data-q]'); if (b) { S.qActive = b.dataset.q; renderPanel(); drawObjective(); } });
 
 /* ---------- the slim top line: objective, arrow and distance; the map comes out when you ask for it ---------- */
 let mapOn = false, objOpenT = 0, objLast = '';
@@ -7700,7 +8224,7 @@ function myState() {
 }
 function onState(p, s, slow) {
   if (!Array.isArray(s) || (slow && direct(p, 'st'))) return;
-  const now = performance.now(), dt = Math.max(.03, (now - p.seen) / 1000), x = num(s[0], -62, 233), y = num(s[1], 0, 30), z = num(s[2], -99, 91);
+  const now = performance.now(), dt = Math.max(.03, (now - p.seen) / 1000), x = num(s[0], -62, 373), y = num(s[1], 0, 30), z = num(s[2], -99, 91);
   p.fl = num(s[5], 0, 63) | 0; p.sp = num(s[4], 0, 14); p.th = num(s[3], -1e4, 1e4);
   if (!p.got || Math.hypot(x - p.x, z - p.z) > 18) { p.x = x; p.y = y; p.z = z; p.head = p.th; p.vx = p.vz = 0; }
   else { p.vx = clamp((x - p.tx) / dt, -14, 14); p.vz = clamp((z - p.tz) / dt, -14, 14); }
@@ -8072,7 +8596,7 @@ function snapshot() {
   if (!S.started) return {};
   return {
     cfg: { species: S.species, breed: S.breed, size: S.size, coat: S.coat, collar: S.collar, fur: S.fur, eye: S.eye },
-    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, fun: S.fun, tk: S.tk, met: S.met },
+    st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, wingOff: S.wingOff, wearCol: S.wearCol, vk: S.vk, pound: S.pound, fun: S.fun, tk: S.tk, met: S.met },
     pl: [P.x, P.y, P.z, P.head],
     tr: people.map(p => [Math.round(p.trust), p.known ? 1 : 0, p.grudge ? 1 : 0]),
     tank: tank.friend ? 1 : 0,
@@ -8120,7 +8644,7 @@ addEventListener('pagehide', saveLocal);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 
 // For testing and tinkering from the console.
-window.porch = { NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
