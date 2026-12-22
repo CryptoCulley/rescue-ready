@@ -1416,9 +1416,7 @@ const POUND = { a: 162, b: 178, c: -58, d: -46 };
   const gt = { pivot: pv, col, open: false, x: 170, z: -45.6, ang: 1.45, heavy: false, pound: true };
   col.gate = gt;
   gates.push(gt);
-  wb.c(0xf1ece2, boxG, mtx(186, 1.25, -52, 2, 1.9, 4.6)); wb.c(0x2f5d50, boxG, mtx(186, 1.05, -52, 2.04, .3, 4.64));   // the van
-  wb.box(M.carGlass, 1.8, .7, .1, 186, 1.6, -54.32);
-  for (const sx of [-1, 1]) for (const sz of [-1.5, 1.5]) wb.add(M.tire, cylGeo(1, 1, 12), mtx(186 + sx * .95, .36, -52 + sz, .36, .24, .36, 0, 0, PI / 2));
+  { const pv2 = buildVan(); pv2.g.position.set(186, 0, -52); pv2.g.rotation.y = PI; scene.add(pv2.g); }   // the pound's own van, parked
   solid(185, 187, -54.3, -49.7, 2.2);
 }
 
@@ -2171,34 +2169,50 @@ const FAC = (() => {
       for (let k = 0; k < 70; k++) { g.fillStyle = `rgba(${R() < .5 ? '60,50,40' : '255,255,250'},.06)`; g.fillRect(x * bw + ox + R() * bw, y * bh + R() * bh, 1 + R() * 3, 1 + R() * 3); }
     }
   });
-  // window glass: sixteen panes on one sheet, each a little room behind reflected sky
-  const CW = 512, cell = CW / 4;
+  // window glass: sixty-four different rooms on one sheet, each seen through reflected sky
+  const CW = 1024, cell = CW / 8;
+  const WALLS = ['#e8dcc4', '#c9d6c2', '#b9c8d6', '#d9b49a', '#cbbfd9', '#e2d2b0', '#d6cfc4', '#a9b8a0'];
+  const room = (g, x, y, i, lit) => {
+    const c = cell, kind = i % 16, wall = WALLS[(i * 5 + (i >> 3)) % 8], dim = lit ? 1 : .62;
+    const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(((n >> 16) & 255) * k) | 0},${(((n >> 8) & 255) * k) | 0},${((n & 255) * k) | 0})`; };
+    g.fillStyle = shade(wall, dim); g.fillRect(x, y, c, c);
+    g.fillStyle = shade('#6b5442', dim); g.fillRect(x, y + c * .8, c, c * .2);            // floor
+    const f = (col, a, b, w, h) => { g.fillStyle = shade(col, dim); g.fillRect(x + a * c, y + b * c, w * c, h * c); };
+    const blob = (col, a, b, rx, ry) => { g.fillStyle = shade(col, dim); g.beginPath(); g.ellipse(x + a * c, y + b * c, rx * c, ry * c, 0, 0, 7); g.fill(); };
+    if (kind === 0) { f('#7a4a3a', .1, .58, .62, .22); f('#8e5a48', .1, .5, .62, .1); f('#c9a86a', .78, .3, .03, .5); blob('#f2e2b0', .79, .28, .09, .06); }      // sofa and a lamp
+    else if (kind === 1) { f('#6b4f33', .14, .12, .5, .68); for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) f(['#9a3a32', '#2f5d50', '#c9a23a', '#3f5f8c', '#e8e2d0'][(r + k + i) % 5], .17 + k * .075, .16 + r * .16, .05, .12); }   // books
+    else if (kind === 2) { f('#f1ece2', 0, .42, 1, .38); f('#9a8f80', 0, .4, 1, .04); f('#d9d4ca', .08, .08, .36, .22); f('#d9d4ca', .54, .08, .36, .22); blob('#c96b4a', .3, .37, .07, .04); }  // kitchen
+    else if (kind === 3) { f('#5a4630', .15, .55, .7, .05); f('#2a2f36', .38, .3, .26, .2); f(lit ? '#9fd0ff' : '#5f8fb0', .4, .32, .22, .15); f('#2a2f36', .2, .6, .06, .2); }   // a desk and a screen
+    else if (kind === 4) { for (let k = 0; k < 3; k++) { f('#9a5a3c', .12 + k * .28, .62, .16, .18); blob('#3f6b3a', .2 + k * .28, .52, .13, .14); } }   // plants
+    else if (kind === 5) { f('#3a3d42', .15, .15, .22, .18); f('#8a6a45', .5, .12, .3, .22); f('#b98a6a', .53, .15, .24, .16); f('#4a5a6a', .3, .55, .35, .25); }   // pictures, an armchair
+    else if (kind === 6) { blob('#2a2420', .55, .38, .08, .09); f('#3a3430', .47, .46, .16, .34); }   // someone standing back from the glass
+    else if (kind === 7) { f('#e8e2d6', 0, .7, 1, .1); blob('#2a2724', .3, .62, .12, .08); blob('#2a2724', .37, .53, .06, .06); f('#2a2724', .34, .46, .02, .06); f('#2a2724', .39, .46, .02, .06); }   // a cat on the sill
+    else if (kind === 8) { f('#e8e2d6', 0, .74, 1, .06); blob('#8a6a46', .6, .6, .1, .1); blob('#8a6a46', .68, .66, .07, .05); blob('#5a4430', .52, .55, .04, .07); }   // a dog looking out
+    else if (kind === 9) { f('#1a1c20', .25, .3, .5, .3); f(lit ? '#7fb8ff' : '#3a5a7a', .27, .32, .46, .26); f('#5a4630', .2, .62, .6, .06); }     // the television
+    else if (kind === 10) { f('#7a5a42', .1, .38, .8, .14); f('#f1ece2', .1, .52, .8, .14); f('#8aa0b8', .45, .52, .45, .14); }        // a bed
+    else if (kind === 11) { for (let k = 0; k < 5; k++) f('#a8865a', .1 + (k % 3) * .26, .45 + (k > 2 ? -.2 : 0), .24, .2); }           // boxes: someone moving in, or out
+    else if (kind === 12) { g.fillStyle = lit ? '#1a1410' : '#101418'; g.fillRect(x, y, c, c); }                                         // dark, nobody home
+    else if (kind === 13) { for (let k = 0; k < c; k += 8) { g.fillStyle = shade('#e7e2d6', dim); g.fillRect(x, y + k, c, 6); } }        // blinds, closed
+    else if (kind === 14) { f(['#8e4b45', '#4d6b7a', '#c9b48a', '#6b7a4d'][i % 4], 0, 0, .3, 1); f(['#8e4b45', '#4d6b7a', '#c9b48a', '#6b7a4d'][i % 4], .7, 0, .3, 1); f('#f2e2b0', .45, .3, .1, .1); }   // curtains, a light inside
+    else { const d = c * (.3 + (i % 5) * .1); for (let k = 0; k < d; k += 8) { g.fillStyle = shade('#e7e2d6', dim); g.fillRect(x, y + k, c, 6); } blob('#3f6b3a', .7, .7, .1, .1); }  // blinds half down
+  };
   const paneDraw = (g, lit) => {
-    for (let i = 0; i < 16; i++) {
-      const x = (i % 4) * cell, y = (i >> 2) * cell, kind = i % 8, warm = lit && (i % 3 !== 1);
+    for (let i = 0; i < 64; i++) {
+      const x = (i % 8) * cell, y = (i >> 3) * cell, on = lit && (i * 7) % 5 < 2 && i % 16 !== 12;
       g.save(); g.beginPath(); g.rect(x + 6, y + 6, cell - 12, cell - 12); g.clip();
-      if (!lit) {
-        const sky = g.createLinearGradient(0, y, 0, y + cell);                       // the sky, reflected, darker toward the bottom
-        sky.addColorStop(0, '#cfe0ee'); sky.addColorStop(.42, '#7f9db8'); sky.addColorStop(.43, '#3a4a58'); sky.addColorStop(1, '#1d252d');
+      if (lit) { g.fillStyle = '#000'; g.fillRect(x, y, cell, cell); if (on) { room(g, x, y, i, true); g.fillStyle = 'rgba(255,170,70,.35)'; g.fillRect(x, y, cell, cell); } }
+      else {
+        room(g, x, y, i, false);
+        const sky = g.createLinearGradient(0, y, 0, y + cell);                       // the sky on the glass, strongest at the top
+        sky.addColorStop(0, 'rgba(214,230,242,.78)'); sky.addColorStop(.45, 'rgba(150,180,205,.32)'); sky.addColorStop(1, 'rgba(60,75,90,.18)');
         g.fillStyle = sky; g.fillRect(x, y, cell, cell);
-        g.fillStyle = 'rgba(255,255,255,.22)';                                        // a sheen across the glass
-        g.beginPath(); g.moveTo(x + cell * (.15 + (i % 3) * .2), y); g.lineTo(x + cell * (.32 + (i % 3) * .2), y);
-        g.lineTo(x + cell * ((i % 3) * .2 - .05), y + cell); g.lineTo(x + cell * ((i % 3) * .2 - .22), y + cell); g.fill();
-        g.fillStyle = 'rgba(40,52,62,.55)'; g.fillRect(x, y + cell * .78, cell, cell * .22);   // the dark of the room, low down
-      } else { g.fillStyle = '#000'; g.fillRect(x, y, cell, cell); if (warm) { const gl = g.createRadialGradient(x + cell * .5, y + cell * .3, 4, x + cell * .5, y + cell * .45, cell * .75);
-        gl.addColorStop(0, '#ffe2a8'); gl.addColorStop(1, '#a8641e'); g.fillStyle = gl; g.fillRect(x, y, cell, cell); } }
-      if (kind === 1 || kind === 5) {                                               // blinds, part way down
-        const d = cell * (.25 + (i % 4) * .12);
-        for (let k = 6; k < d; k += 7) { g.fillStyle = lit ? (warm ? 'rgba(80,40,10,.55)' : '#000') : '#e7e2d6'; g.fillRect(x, y + k, cell, 5); }
-      } else if (kind === 2 || kind === 6) {                                        // curtains, drawn to the sides
-        const cc = ['#8e4b45', '#4d6b7a', '#c9b48a', '#6b7a4d'][i % 4];
-        g.fillStyle = lit ? (warm ? 'rgba(120,50,20,.7)' : '#000') : cc; g.fillRect(x, y, cell * .2, cell); g.fillRect(x + cell * .8, y, cell * .2, cell);
-      } else if (kind === 3 && !lit) {                                              // a plant on the sill
-        g.fillStyle = '#2e4a2a'; g.beginPath(); g.ellipse(x + cell * .7, y + cell * .82, cell * .13, cell * .1, 0, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.2)';
+        const o = (i % 3) * .2;
+        g.beginPath(); g.moveTo(x + cell * (.15 + o), y); g.lineTo(x + cell * (.3 + o), y); g.lineTo(x + cell * (o - .05), y + cell); g.lineTo(x + cell * (o - .2), y + cell); g.fill();
       }
       g.restore();
-      // the frame: a thin dark bead round the pane and a cross bar, painted in
-      g.fillStyle = lit ? '#000' : '#e8e4da'; g.fillRect(x, y, cell, 6); g.fillRect(x, y + cell - 6, cell, 6); g.fillRect(x, y, 6, cell); g.fillRect(x + cell - 6, y, 6, cell);
+      g.fillStyle = lit ? '#000' : '#e8e4da';                                          // the frame and glazing bars
+      g.fillRect(x, y, cell, 6); g.fillRect(x, y + cell - 6, cell, 6); g.fillRect(x, y, 6, cell); g.fillRect(x + cell - 6, y, 6, cell);
       g.fillRect(x + cell / 2 - 2.5, y, 5, cell); g.fillRect(x, y + cell * .36, cell, 4);
     }
   };
@@ -2234,7 +2248,7 @@ const FAC = (() => {
 M.glass.map = FAC.pane; M.glass.color = C(0xc8d6e2); M.glass.needsUpdate = true;
 M.glassDead.map = FAC.pane; M.glassDead.color = C(0x8f9aa3); M.glassDead.needsUpdate = true;
 const FLOWG = new T.OctahedronGeometry(1, 0);              // a flower head: eight faces is plenty at this size
-const glassCell = (a, b) => { const c = Math.abs(Math.round(a * 3.1 + b * 7.7)) % 16; return [(c % 4) * .25, (c >> 2) * .25]; };
+const glassCell = (a, b) => { const c = Math.abs(Math.round(a * 3.1 + b * 7.7 + a * b * .013)) % 64; return [(c % 8) * .125, (c >> 3) * .125]; };
 /* ---------- the city, two blocks east of the river ---------- */
 const CITY = { x0: 236, x1: 370, z0: -54, z1: 54 };
 const TOWERS = [];   // every city building: climbing routes and rooftops read this
@@ -2320,8 +2334,8 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     for (let y = GROUND + 1.6; y < h - 1.5; y += 2.45) {
       faceWindows(w, (o, step) => {
         const ww = Math.min(1.5, step * .62);
-        { const [u, v] = glassCell(cx + o, y + z1 + .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z1 + .04, ww, 1.35, .08), .25, .25, undefined, u, v); }
-        { const [u, v] = glassCell(cx + o, y + z0 - .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z0 - .04, ww, 1.35, .08), .25, .25, undefined, u, v); }
+        { const [u, v] = glassCell(cx + o, y + z1 + .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z1 + .04, ww, 1.35, .08), .125, .125, undefined, u, v); }
+        { const [u, v] = glassCell(cx + o, y + z0 - .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z0 - .04, ww, 1.35, .08), .125, .125, undefined, u, v); }
         cb.c(trim, boxG, mtx(cx + o, y - .82, z1 + .05, ww + .3, .12, .12));   // sill
         cb.c(trim, boxG, mtx(cx + o, y - .82, z0 - .05, ww + .3, .12, .12));
         if (y < GROUND + 1.6 + 2.45 * 3.5) {                                          // stone heads, on the floors you look at
@@ -2331,12 +2345,12 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
       });
       faceWindows(d, (o, step) => {
         const ww = Math.min(1.5, step * .62);
-        { const [u, v] = glassCell(cz + o, y + x1 + .04); cb.add(FAC.glass, boxG, mtx(x1 + .04, y, cz + o, .08, 1.35, ww), .25, .25, undefined, u, v); }
+        { const [u, v] = glassCell(cz + o, y + x1 + .04); cb.add(FAC.glass, boxG, mtx(x1 + .04, y, cz + o, .08, 1.35, ww), .125, .125, undefined, u, v); }
         if (y < GROUND + 1.6 + 2.45 * 3.5) for (const xf of [x1 + .06, x0 - .06]) {
           cb.c(trim, boxG, mtx(xf, y - .82, cz + o, .14, .12, ww + .3));                 // sill
           cb.c(trim, boxG, mtx(xf, y + .84, cz + o, .16, .22, ww + .36));                // stone head
         }
-        { const [u, v] = glassCell(cz + o, y + x0 - .04); cb.add(FAC.glass, boxG, mtx(x0 - .04, y, cz + o, .08, 1.35, ww), .25, .25, undefined, u, v); }
+        { const [u, v] = glassCell(cz + o, y + x0 - .04); cb.add(FAC.glass, boxG, mtx(x0 - .04, y, cz + o, .08, 1.35, ww), .125, .125, undefined, u, v); }
         if (false) for (const xf of [x1 + .06, x0 - .06]) {
           cb.c(trim, boxG, mtx(xf, y - .82, cz + o, .14, .12, ww + .3));                 // sill
           cb.c(trim, boxG, mtx(xf, y + .84, cz + o, .16, .22, ww + .36));                // stone head
@@ -4975,6 +4989,183 @@ function updCop(dt) {
 }
 
 
+/* ---------- animal control vans ---------- */
+// One van body: a box cargo body with a cab in front, a sloped windscreen,
+// hood, grille and lights, wheel arches and hubcaps, compartment doors with
+// vents along the sides, a caged rear door, the green stripe, the lettering and
+// a light bar. Forward is +z.
+function buildVan() {
+  if (!buildVan.mat) {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; const g = cv.getContext('2d');
+    g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 1024, 200);
+    g.fillStyle = '#2f5d50'; g.beginPath(); g.arc(96, 100, 74, 0, 7); g.fill();
+    g.fillStyle = '#f3efe6';                                                    // a paw in the badge
+    g.beginPath(); g.ellipse(96, 118, 30, 24, 0, 0, 7); g.fill();
+    for (const [x, y] of [[62, 78], [84, 62], [108, 62], [130, 78]]) { g.beginPath(); g.ellipse(x, y, 11, 14, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#2f5d50'; g.textBaseline = 'middle';
+    g.font = 'bold 92px "Trebuchet MS", Arial, sans-serif'; g.fillText('ANIMAL CONTROL', 196, 82);
+    g.fillStyle = '#5c6066'; g.font = 'bold 38px "Trebuchet MS", Arial, sans-serif'; g.fillText('CITY SERVICES  ·  CALL 311', 200, 160);
+    const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
+    buildVan.mat = std({ map: t, roughness: .5 });
+  }
+  const b = new Batch(), g = new T.Group(), W = 0xf3efe6, GR = 0x2f5d50, DK = 0x222428;
+  b.c(W, boxG, mtx(0, 1.33, -.83, 2, 1.76, 3.66));                       // cargo body
+  b.c(W, boxG, mtx(0, .98, 1.43, 2, 1.06, .86));                          // cab, lower
+  b.c(W, boxG, mtx(0, 1.84, 1.28, 2, .68, .56));                          // cab roof
+  b.c(W, boxG, mtx(0, 1.66, 1.74, 1.98, .98, .14, -.45, 0, 0));           // the pillar band round the windscreen
+  b.add(M.carGlass, boxG, mtx(0, 1.68, 1.8, 1.8, .86, .06, -.45, 0, 0));  // windscreen
+  b.c(W, boxG, mtx(0, .8, 2.25, 1.98, .72, .82));                         // hood
+  b.c(W, boxG, mtx(0, 1.17, 2.12, 1.98, .06, .56, -.08, 0, 0));           // its top, sloping down to the nose
+  b.c(DK, boxG, mtx(0, .82, 2.67, 1.3, .36, .05));                        // grille
+  for (let k = 0; k < 4; k++) b.c(0x8a8f96, boxG, mtx(0, .7 + k * .08, 2.7, 1.26, .02, .03));
+  for (const sx of [-1, 1]) {
+    b.c(0xfff6d8, boxG, mtx(sx * .78, .92, 2.67, .32, .2, .05));          // headlight
+    b.c(0xe8a23a, boxG, mtx(sx * .93, .78, 2.66, .1, .1, .05));           // indicator
+    b.c(0xc22a22, boxG, mtx(sx * .86, 1.05, -2.67, .16, .42, .05));       // tail light
+    b.add(M.carGlass, boxG, mtx(sx * 1.005, 1.75, 1.42, .04, .5, .58));    // cab side window
+    b.c(DK, boxG, mtx(sx * 1.15, 1.6, 1.72, .08, .26, .18));              // mirror
+    b.c(DK, boxG, mtx(sx * 1.08, 1.56, 1.84, .16, .04, .04));
+    b.c(DK, boxG, mtx(sx * 1.006, 1.3, 1.0, .02, 1.6, .03));              // the seam behind the cab door
+    b.c(0x8a8f96, boxG, mtx(sx * 1.01, 1.3, 1.2, .03, .05, .16));          // door handle
+    b.c(GR, boxG, mtx(sx * 1.006, .78, -.2, .02, .2, 5.2));               // the green stripe, low
+    b.c(GR, boxG, mtx(sx * 1.006, 2.12, -.83, .02, .08, 3.66));           // and a fine one high up
+    for (let k = 0; k < 5; k++) b.c(0x5c6066, boxG, mtx(sx * 1.01, 2.0 - k * .045, -2.15, .02, .025, .62));   // a vent, up above the lettering
+    b.c(0xb8b4aa, boxG, mtx(sx * 1.008, .98, -2.0, .03, .03, 1.1));                    // a compartment lid along the sill
+    b.c(0x8a8f96, boxG, mtx(sx * 1.012, .9, -2.0, .03, .06, .14));
+    for (const wz of [-1.7, 1.75]) {                                      // wheel arches, wheels, hubcaps
+      b.c(DK, boxG, mtx(sx * .99, .5, wz, .06, .42, 1.06));
+      b.add(M.tire, cylGeo(1, 1, 14), mtx(sx * .9, .38, wz, .38, .26, .38, 0, 0, PI / 2));
+      b.c(0xb8bcc2, cylGeo(1, 1, 12), mtx(sx * 1.035, .38, wz, .22, .02, .22, 0, 0, PI / 2));
+      b.c(0x5c6066, cylGeo(1, 1, 8), mtx(sx * 1.045, .38, wz, .07, .02, .07, 0, 0, PI / 2));
+    }
+  }
+  b.c(DK, boxG, mtx(0, .5, 2.7, 2.08, .2, .14));                          // front bumper
+  b.c(DK, boxG, mtx(0, .5, -2.7, 2.08, .2, .14));                         // rear bumper
+  b.c(DK, boxG, mtx(0, .5, -2.8, .9, .06, .24));                          // the step
+  b.c(DK, boxG, mtx(0, .44, -.4, 1.9, .14, 4.5));                         // the underside, between the wheels
+  b.c(DK, boxG, mtx(0, 1.32, -2.67, .03, 1.62, .03));                     // rear doors: the seam, the cage windows
+  for (const sx of [-1, 1]) {
+    b.add(M.carGlass, boxG, mtx(sx * .48, 1.72, -2.67, .66, .5, .03));
+    for (let k = -2; k <= 2; k++) b.c(0x8a8f96, boxG, mtx(sx * .48 + k * .13, 1.72, -2.685, .025, .5, .02));
+    b.c(0x8a8f96, boxG, mtx(sx * .12, 1.25, -2.69, .05, .14, .04));
+  }
+  b.c(DK, boxG, mtx(0, 2.25, 1.3, 1.5, .08, .32));                        // light bar base
+  b.c(0x8a8f96, cylGeo(1, 1, 6), mtx(-.6, 2.5, -2.2, .015, .6, .015));    // an aerial
+  b.build(g);
+  for (const sx of [-1, 1]) {                                             // the lettering, both sides
+    const pl = new T.Mesh(new T.PlaneGeometry(3.3, .64), buildVan.mat);
+    pl.position.set(sx * 1.013, 1.48, -.85); pl.rotation.y = sx * PI / 2;
+    g.add(pl);
+  }
+  const red = std({ color: 0x6a1414, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .3 });
+  const amb = std({ color: 0x6a4a14, emissive: 0xffa21a, emissiveIntensity: 0, roughness: .3 });
+  const lr = new T.Mesh(boxG, red); lr.scale.set(.66, .14, .26); lr.position.set(-.37, 2.35, 1.3); g.add(lr);
+  const la = new T.Mesh(boxG, amb); la.scale.set(.66, .14, .26); la.position.set(.37, 2.35, 1.3); g.add(la);
+  shadows(g);
+  return { g, red, amb };
+}
+
+// Each van drives a loop on the right-hand side of the road. Corners are listed
+// at the centre of each junction; the lane is worked out from the way it is heading.
+const VAN_ROUTES = [
+  { loop: [[262, 0], [330, 0], [330, -38], [262, -38]], city: true, name: 'Officer Diaz' },
+  { loop: [[330, 0], [262, 0], [262, 38], [330, 38]], city: true, name: 'Officer Brooks' },
+  { loop: [[0, 0], [120, 0], [120, 64], [0, 64]], city: false, name: 'Officer Pike' },
+];
+const VANS = VAN_ROUTES.map((r, i) => {
+  const v = buildVan(); scene.add(v.g);
+  const m = buildPerson({ shirt: 0xb8a87a, pants: 0x5c5440, skin: [0xc98d63, 0x8a5a3c, 0xe0b8a0][i], hair: 0x2a1c14, style: 'cap', capC: 0x5c5440, uniform: true, net: true, h: 1.02 });
+  scene.add(m.g); shadows(m.g); m.g.visible = false;
+  const off = { name: r.name, g: m.g, legs: m.legs, arms: m.arms, x: 0, z: 0, head: 0, mv: 0, stuck: 0, tag: mkTag(r.name), hh: 1.02 };
+  off.voice = text => { const sp = spat(off); if (sp.vol > .02) SND.talk(140 + i * 20, /!/.test(text), sp.vol, sp.pan); };
+  const [x0, z0] = r.loop[0], [x1, z1] = r.loop[1];
+  return Object.assign(v, { r, seg: 0, t: i * .3, x: x0, z: z0, h: Math.atan2(x1 - x0, z1 - z0), sp: 0, st: 'drive', wait: 0, grace: 8 + i * 4, off, flash: 0 });
+});
+// is there a building between these two points?
+function vanSees(x0, z0, x1, z1) {
+  if (!vanSees.big) vanSees.big = cols.filter(c => c.big);
+  for (let k = 1; k < 14; k++) {
+    const x = x0 + (x1 - x0) * k / 14, z = z0 + (z1 - z0) * k / 14;
+    for (const c of vanSees.big) if (x > c.a && x < c.b && z > c.c && z < c.d) return false;
+  }
+  return true;
+}
+function vanCanTake() { return !S.jail && !S.pound && !S.vet && P.y < 1.3 && !(S.ready && S.heat < 25); }
+function updVans(dt) {
+  let chasing = null;
+  for (const v of VANS) {
+    const L = v.r.loop, n = L.length, o = v.off;
+    if (v.grace > 0) v.grace -= dt;
+    // where the van is going: this leg of the loop, offset into its lane
+    const [ax, az] = L[v.seg], [bx, bz] = L[(v.seg + 1) % n], len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    const lx = -uz * 2, lz = ux * 2;                                    // two metres to the right of the centre line
+    const dP = Math.hypot(P.x - v.x, P.z - v.z);
+    if (S.jail || S.pound || S.vet) { if (v.st !== 'drive') { v.st = 'drive'; o.g.visible = false; v.grace = 25; } }
+    if (v.st === 'drive') {
+      // ease off for the corner and for anything in the road just ahead
+      const toEnd = (1 - v.t) * len, ahead = (P.x - v.x) * ux + (P.z - v.z) * uz, side = Math.abs((P.x - v.x) * uz - (P.z - v.z) * ux);
+      const blockedAhead = ahead > 0 && ahead < 6 && side < 1.6 && P.y < 1;
+      const want = blockedAhead ? 0 : toEnd < 9 ? 3.2 : 7.5;
+      v.sp += (want - v.sp) * Math.min(1, dt * (want < v.sp ? 3 : 1.2));
+      v.t += v.sp * dt / len;
+      if (v.t >= 1) { v.t = 0; v.seg = (v.seg + 1) % n; }
+      const [cx, cz] = L[v.seg], [dx, dz] = L[(v.seg + 1) % n], ln = Math.hypot(dx - cx, dz - cz), vx = (dx - cx) / ln, vz = (dz - cz) / ln;
+      v.x = cx + (dx - cx) * v.t - vz * 2; v.z = cz + (dz - cz) * v.t + vx * 2;
+      v.h = turnToward(v.h, Math.atan2(vx, vz), dt * 2.6);
+      // looking out of the window: a stray in the open, near enough, with nothing in the way
+      if (v.grace <= 0 && vanCanTake() && dP < 24 && vanSees(v.x, v.z, P.x, P.z) && !VANS.some(w => w !== v && w.st !== 'drive' && w.st !== 'wait')) {
+        v.st = 'stop'; v.wait = .9;
+        toast(o.name.replace('Officer ', 'An animal control van has spotted you. Officer ') + ' is getting out.', 3.5);
+        SND.whistle();
+      }
+    } else if (v.st === 'stop') {                                       // pull in, then send him out
+      v.sp = Math.max(0, v.sp - dt * 12);
+      v.wait -= dt;
+      if (v.wait <= 0) {
+        const sx = Math.cos(v.h), sz = -Math.sin(v.h);                  // the van's right-hand side, the kerb side
+        Object.assign(o, { x: v.x + sx * 1.6, z: v.z + sz * 1.6, head: v.h, lx: P.x, lz: P.z, lost: 0, grab: 0, wind: 0, t: 0, stuck: 0 });
+        o.g.visible = true; v.st = 'chase';
+        say(o, ['Got a stray here!', 'There it is. Easy now...', 'Stay right there!'][v.seg % 3], 2.4);
+        tip('vans', 'Animal control vans patrol the streets. If one sees you, it sends an officer. Get out of sight, climb, or outrun him.');
+      }
+    } else if (v.st === 'chase') {
+      const d = Math.hypot(P.x - o.x, P.z - o.z);
+      o.t += dt; o.wind += dt; if (o.wind > 16) o.wind = 0;
+      if (vanCanTake() && d < 28 && vanSees(o.x, o.z, P.x, P.z)) { o.lost = 0; o.lx = P.x; o.lz = P.z; } else o.lost += dt;
+      stepTo(o, o.lx, o.lz, o.wind > 11 ? 4.2 : 6.0, dt);
+      if (d < 1.3 && P.y < 1.3) { o.grab += dt; if (o.grab > .45) { caught(); for (const w of VANS) { w.st = 'drive'; w.off.g.visible = false; w.grace = 30; } return; } } else o.grab = 0;
+      if (o.lost > 4 || (o.stuck > 2.5 && d > 3) || o.t > 45) {
+        v.st = 'back';
+        say(o, P.y > 1.3 && d < 9 ? 'Fine. Stay up there.' : 'Lost it. Back to the van.', 2.4);
+        if (o.t > 2) { S.ev.escaped = (S.ev.escaped || 0) + 1; toast('You got away. He is heading back to the van.'); SND.good(); }
+      }
+      chasing = o;
+    } else if (v.st === 'back') {                                       // walk back, climb in, drive on
+      const sx = Math.cos(v.h), sz = -Math.sin(v.h);
+      if (stepTo(o, v.x + sx * 1.6, v.z + sz * 1.6, 2.6, dt) || o.stuck > 4) { o.g.visible = false; v.st = 'wait'; v.wait = 1.2; v.grace = 14; }
+    } else if (v.st === 'wait') { v.wait -= dt; if (v.wait <= 0) v.st = 'drive'; }
+    v.g.position.set(v.x, 0, v.z); v.g.rotation.y = v.h;
+    v.g.visible = Math.abs(P.x - v.x) < 170 && Math.abs(P.z - v.z) < 170;
+    // the light bar flashes while he is out
+    const on = v.st !== 'drive';
+    v.flash += dt * 7;
+    v.red.emissiveIntensity = on ? (Math.sin(v.flash) > 0 ? 2.4 : .1) : 0;
+    v.amb.emissiveIntensity = on ? (Math.sin(v.flash) > 0 ? .1 : 2.4) : 0;
+    if (o.g.visible) {
+      o.fy = (o.fy || 0) + (floorAt(o.x, o.z, .3) - (o.fy || 0)) * Math.min(1, 12 * dt);
+      o.g.position.set(o.x, o.fy, o.z);
+      o.g.rotation.y = turnToward(o.g.rotation.y, o.head, 10 * dt);
+      o.t2 = (o.t2 || 0) + dt * o.mv * 4;
+      const sw = o.mv ? Math.sin(o.t2) * (o.mv > 3 ? .8 : .5) : 0;
+      o.legs[0].rotation.x = sw; o.legs[1].rotation.x = -sw;
+      o.arms[0].rotation.x = v.st === 'chase' ? -1.1 : -.35; o.arms[1].rotation.x = sw * .7;
+      o.mv = 0;
+    }
+    updTag(o, o.x, 2.06, o.z, o.g.visible && Math.hypot(P.x - o.x, P.z - o.z) < 22, dt);
+  }
+  if (chasing) { S.alert = 2; S.alertT = chasing.name + ' is chasing you'; }
+}
+
 /* ---------- altercations: animals that hold territory and will fight you for it ---------- */
 const rivals = [];
 const myPower = () => S.species === 'dog' ? (S.size === 'large' ? 3 : 1.5) : (S.size === 'large' ? 1.5 : 1);
@@ -5081,14 +5272,16 @@ const VKS = [sable];
 // a while nosing about, then on to the next one. Idle rivals wander around
 // their home point, so walking the pack is a matter of walking that point.
 const VK_ROUTE = (() => {
-  const cuts = ALLEYS.filter(a => a.kind === 'cut').slice().sort((p, q) => p.cx - q.cx);
-  if (cuts.length < 2) return [[252, -5.2], [252, -8], [300, 5.2], [300, 8], [350, -5.2], [350, -8]];
-  const pick = cuts.length > 6 ? [0, 1, 2, 3, 4, 5].map(i => cuts[Math.round(i * (cuts.length - 1) / 5)]) : cuts;
-  const pts = [];
-  for (const a of pick) {
-    const street = a.cz < 0 ? (a.cz > -20 ? -5.2 : -33.2) : (a.cz < 20 ? 5.2 : 33.2);
-    pts.push([a.cx, street], [a.cx, a.cz]);                 // in off the street, then the alley itself
-  }
+  // Round the block by the pavements, never across it: along Maple, up
+  // Eighth, back along Canal, down Fifth, ducking into each alley cut on the
+  // way and back out the way they went in.
+  const cuts = ALLEYS.filter(a => a.kind === 'cut');
+  const cB = cuts.find(a => a.cz > -20 && a.cz < 0), cA = cuts.find(a => a.cz < -20);
+  const pts = [[270.2, -8.25]];
+  if (cB) pts.push([cB.cx, -8.25], [cB.cx, cB.cz], [cB.cx, -8.25]);
+  pts.push([321.8, -8.25], [321.8, -29.8]);
+  if (cA) pts.push([cA.cx, -29.8], [cA.cx, cA.cz], [cA.cx, -29.8]);
+  pts.push([270.2, -29.8]);
   return pts;
 })();
 const VK_OFF = [[0, 0], [-2.3, 1.7], [2.1, -1.5], [-1.5, -2.3]];
@@ -5434,7 +5627,7 @@ function updTown(dt) {
   if (cop.state !== 'chase') S.heat = Math.max(0, S.heat - .8 * dt);
   updTraffic(dt);
   for (const f of folk) updFolk(f, dt);
-  updCop(dt);
+  updCop(dt); updVans(dt); CITYLIFE.update(dt); TARGET.update(dt);
   for (const r of rivals) updRival(r, dt);
   updWar(dt); updEdna(dt);
   updQuests(dt); questCarry();
@@ -6853,6 +7046,409 @@ function updQuests(dt) {
 // ---- who is out there ----
 const hank = people.find(p => p.name === 'Hank'), omar = people.find(p => p.name === 'Omar'), june = folk.find(f => f.name === 'June');
 const JUNE = [127.3, -50.6];
+
+/* ---------- city life: errands, people with their dogs, rats and pigeons ---------- */
+const CITYLIFE = (() => {
+  const seedKeep = seed;
+  // people on the canal benches; Mrs. Alvarez is the one with a worry
+  const alvarez = mkFolk({ kind: 'sit', name: 'Mrs. Alvarez', x: 293.9, z: -48.35, face: 0, mood: 'kind', look: { style: 'bun', shirt: 0x8e4b45, hair: 0xb8b4ae } });
+  mkFolk({ kind: 'sit', x: 275.9, z: -48.35, face: 0, mood: 'kind' });
+  mkFolk({ kind: 'sit', x: 311.9, z: -48.35, face: 0, mood: 'plain' });
+  mkFolk({ kind: 'sit', x: 352.9, z: -48.35, face: 0, mood: 'kind' });
+  // Marcus, busking on the Canal Street pavement, his guitar case open in front of him
+  const marcus = mkFolk({ kind: 'vendor', name: 'Marcus', x: 355.5, z: -44.6, face: 0, likes: () => true, food: 8,
+    yes: 'Here. Half my sandwich. Do not tell anyone.', no: '', look: { style: 'short', shirt: 0x2f4858, skin: 0x8a5a3c } });
+  {
+    const b = new Batch();
+    b.c(0x2a2420, boxG, mtx(355.5, .07, -43.5, 1.1, .14, .4));            // the case
+    b.c(0x7a2e2a, boxG, mtx(355.5, .1, -43.5, 1.0, .06, .32));             // its lining
+    for (let k = 0; k < 6; k++) b.c(0xd8b84a, cylGeo(1, 1, 8), mtx(355.1 + k * .14, .14, -43.45 + (k % 2) * .08, .03, .01, .03));   // coins
+    b.c(0x9a5a2c, sphLo, mtx(355.75, .98, -44.35, .2, .26, .07, 0, 0, .6));   // the guitar, held across him
+    b.c(0x4a3020, boxG, mtx(355.35, 1.2, -44.33, .04, .5, .04, 0, 0, .9));
+    b.build(CITY_GROUP || scene);
+  }
+  // Sal is already at his cart; Rosa runs the bakery on Dock Street
+  const sal = folk.find(f => f.name === 'Sal');
+  const rosa = mkFolk({ kind: 'vendor', name: 'Rosa', x: 312, z: 30.0, face: 0, likes: () => true, food: 14,
+    yes: 'A day-old roll. Still good. Go on.', no: '', look: { style: 'bun', apron: true, shirt: 0xe8e2d0 } });
+  // more people out with their dogs: the towpath, Canal Street, both avenues
+  for (const [x0, z0, x1, z1, mood, size, col, sc] of [
+    [240, -60.2, 366, -60.2, 'kind', 'medium', 0xc9a26a, 0], [244, -44.4, 368, -44.4, 'plain', 'small', 0x3a332c, 1],
+    [321.8, -26, 321.8, -11, 'kind', 'large', 0xd8d2c4, 0], [338.2, 12, 338.2, 27, 'kind', 'small', 0xb8926a, 1],
+    [272, -60.8, 360, -60.8, 'plain', 'large', 0x5a4a40, 0]])
+    leashedDog(mkFolk({ kind: 'walk', x0, z0, x1, z1, mood, u: ((x0 * 7) % 10) / 10, x: x0, z: z0 }), size, col, sc);
+  // Pickles, behind the warehouses, until someone goes looking
+  const pickles = mkFollower({ name: 'Pickles', him: 'him', cry: true, a: buildAnimal({ species: 'dog', size: 'small', coat: 'scruffy', color: 0x9a7a5a, collar: true }),
+    sc: .7, x: 352, z: -92, speed: 6.2, pitch: 470, vis: false });
+  // a cat asleep on a warehouse step
+  const dozer = buildAnimal({ species: 'cat', size: 'medium', coat: 'clean', color: 0xe09a4a });
+  dozer.g.position.set(305.2, 0, -63.9); dozer.g.rotation.y = 2.6; scene.add(dozer.g); shadows(dozer.g);
+
+  // ---- rats, in the yard behind Sal's ----
+  const RY = { a: 274, b: 318, c: -22.6, d: -15.4 };
+  const rats = [];
+  for (let i = 0; i < 4; i++) {
+    const b = new Batch(), g = new T.Group();
+    b.c(0x6e665e, sphS, mtx(0, .09, 0, .09, .08, .17));
+    b.c(0x6e665e, sphS, mtx(0, .1, .16, .06, .06, .08));
+    b.c(0xd99a9a, sphLo, mtx(.04, .15, .15, .025, .03, .01)); b.c(0xd99a9a, sphLo, mtx(-.04, .15, .15, .025, .03, .01));
+    b.c(0x2a2420, sphLo, mtx(0, .1, .24, .015, .015, .015));
+    b.c(0xc9a0a0, cylGeo(1, .4, 6), mtx(0, .06, -.3, .012, .26, .012, 1.35, 0, 0));
+    b.build(g); scene.add(g);
+    rats.push({ g, x: RY.a + 6 + i * 10, z: -19, tx: 0, tz: 0, h: 0, cd: 0, gone: 0 });
+  }
+  // ---- pigeons: little flocks that peck about and go up in a clatter when you run at them ----
+  const flocks = [];
+  const mkFlock = (cx, cz, r, n) => {
+    const F2 = { cx, cz, r, birds: [], st: 'ground', t: 0, scat: 0 };
+    for (let i = 0; i < n; i++) {
+      const g = new T.Group(), b = new Batch(), grey = [0x8a8f96, 0x6e737a, 0x9aa0a7, 0x5c6066][i % 4];
+      b.c(grey, sphS, mtx(0, .13, 0, .09, .08, .14));
+      b.c(0x4a5560, sphS, mtx(0, .22, .11, .055, .055, .06));
+      b.c(0x5f8a7a, sphLo, mtx(0, .18, .08, .06, .04, .05));
+      b.c(0xd8a04a, coneG, mtx(0, .22, .17, .015, .04, .015, PI / 2, 0, 0));
+      b.c(0x4a4d53, boxG, mtx(0, .12, -.17, .08, .02, .12));
+      b.c(0xc96b6b, boxG, mtx(.03, .03, 0, .01, .06, .01)); b.c(0xc96b6b, boxG, mtx(-.03, .03, 0, .01, .06, .01));
+      b.build(g);
+      const wings = [];
+      for (const s of [-1, 1]) { const wg = new T.Group(); wg.position.set(s * .07, .16, 0); const wb2 = new Batch(); wb2.c(grey, boxG, mtx(s * .1, 0, 0, .2, .015, .12)); wb2.build(wg); g.add(wg); wings.push(wg); }
+      scene.add(g);
+      const a = i / n * 6.283;
+      F2.birds.push({ g, wings, x: cx + Math.cos(a) * r * .6, z: cz + Math.sin(a) * r * .6, y: 0, vx: 0, vy: 0, vz: 0, h: a, peck: i * .7, ph: i });
+    }
+    flocks.push(F2); return F2;
+  };
+  const rosaFlock = mkFlock(306, 29.8, 2.2, 7);
+  mkFlock(301, -46.9, 2, 6);
+  mkFlock(284, 23.5, 2.4, 6);
+  seed = seedKeep;
+
+  // ---- the errands ----
+  S.busk = S.busk || 0; S.rats = S.rats || 0; S.pig = S.pig || 0;
+  QUESTS.push({
+    id: 'pickles', title: 'Find Pickles', rep: 15, giver: () => alvarez,
+    ask: () => 'Pickles! My little dog. He slipped his collar by the warehouses and he will not come to me. Please, find him.',
+    hint: () => pickles.st === 'follow' ? 'Pickles is following you. Bring him back to Mrs. Alvarez on the canal bench.' : pickles.met ? 'Pickles has stopped. Go back for him.' : 'Pickles is somewhere behind the old warehouses across the canal. Cross on a bridge.',
+    mark: () => pickles.st === 'follow' ? [alvarez.x, alvarez.z] : [pickles.x, pickles.z],
+    begin: () => { Object.assign(pickles, { x: pickles.hx, z: pickles.hz, st: 'wait', vis: true, met: false, mark: true, cry: true }); },
+    tick: () => {
+      if (pickles.st === 'wait' && dist(pickles) < 2.4 && P.y < 1.2) {
+        pickles.st = 'follow'; say(pickles, 'Yip!', 1.4);
+        if (!pickles.met) { pickles.met = true; toast('Pickles sniffs you, sneezes, and decides you will do. He follows you now.', 4.5); }
+      }
+    },
+    test: () => pickles.st === 'follow' && Math.hypot(pickles.x - alvarez.x, pickles.z - alvarez.z) < 5, thanks: 'Mrs. Alvarez cries a little.',
+    end: () => { Object.assign(pickles, { st: 'home', mark: false, cry: false, hx: alvarez.x + 1, hz: alvarez.z + .9 }); say(alvarez, 'Pickles! Oh, you bad, good boy. Thank you, thank you.', 4); eat(20); },
+  });
+  QUESTS.push({
+    id: 'busk', title: 'Pull a crowd for Marcus', rep: 12, giver: () => marcus,
+    ask: () => 'Nobody stops for a guitar any more. But a ' + (S.species === 'dog' ? 'dog' : 'cat') + ' doing tricks? Stay by me and show them what you can do.',
+    hint: () => 'Stand by Marcus on Canal Street and do tricks (the Trick button). ' + S.busk + ' of 3 so far.',
+    mark: () => [marcus.x, marcus.z],
+    begin: () => { S.busk = 0; },
+    test: () => S.busk >= 3, thanks: 'The case is full of coins and he shares his lunch.',
+    end: () => { say(marcus, 'Look at that case! Partner, you have earned half of everything.', 4); eat(18); },
+  });
+  QUESTS.push({
+    id: 'rats', title: 'Rats in Sal\'s yard', rep: 12, giver: () => sal, reach: 4.5,
+    ask: () => 'Rats! In the yard out back, at my bins. Three of them, bold as you like. You get them, you eat free.',
+    hint: () => 'Catch the rats in the yard behind Sal\'s cart, off Maple Street. Run at them. ' + S.rats + ' of 3.',
+    mark: () => { const r = rats.find(r => !r.gone); return r ? [r.x, r.z] : [sal.x, sal.z]; },
+    begin: () => { S.rats = 0; for (const r of rats) r.gone = 0; },
+    test: () => S.rats >= 3, thanks: 'Sal swears you are the best worker he ever had.',
+    end: () => { say(sal, 'That is the best pest control in the city. Here, the good sausage.', 4); eat(25); },
+  });
+  QUESTS.push({
+    id: 'pigeons', title: 'Pigeons on Rosa\'s steps', rep: 10, giver: () => rosa,
+    ask: () => 'These pigeons! All over my steps, all day, and the customers will not come past. Chase them off for me? They keep coming back.',
+    hint: () => 'Run at the pigeons outside Rosa\'s bakery on Dock Street. They come back, so do it again. ' + S.pig + ' of 3.',
+    mark: () => [rosaFlock.cx, rosaFlock.cz],
+    begin: () => { S.pig = 0; },
+    test: () => S.pig >= 3, thanks: 'Rosa says you can come by any morning.',
+    end: () => { say(rosa, 'Peace and quiet! And for you: the end of the loaf.', 4); eat(16); },
+  });
+
+  // a trick near Marcus: during the errand it counts; afterwards he tosses you something now and then
+  let buskCd = 0;
+  window.__cityTrick = () => {
+    if (Math.hypot(P.x - marcus.x, P.z - marcus.z) > 6) return;
+    if (qSt('busk') === 1) {
+      S.busk++;
+      say(marcus, ['Hey! Look at this one, folks!', 'Ha! Did you see that?', 'Bravo! Bravo!'][(S.busk - 1) % 3], 2.6);
+      toast('A few people stop to watch. (' + Math.min(S.busk, 3) + ' of 3)', 2.6); SND.ting ? SND.ting(1) : SND.good();
+    } else if (qSt('busk') === 2 && buskCd <= 0) { buskCd = 45; say(marcus, 'My partner! Here.', 2.2); eat(5); }
+  };
+
+  function update(dt) {
+    if (buskCd > 0) buskCd -= dt;
+    const inCity = P.x > 200;
+    // the dozing cat breathes
+    if (inCity) animAnimal(dozer, dt, 0, true, TG, 0, false, 0);
+    // rats: potter about the yard, bolt from you, and get caught if you are quick
+    for (const r of rats) {
+      r.g.visible = inCity && !r.gone && Math.abs(P.x - r.x) < 80;
+      if (r.gone) { r.gone -= dt; if (r.gone <= 0) { r.gone = 0; r.x = rand(RY.a, RY.b); r.z = rand(RY.c, RY.d); } continue; }
+      if (!r.g.visible) continue;
+      const dx = r.x - P.x, dz = r.z - P.z, d = Math.hypot(dx, dz) || .01;
+      let sp = 0;
+      if (d < 4.5 && P.y < 1) { r.tx = r.x + dx / d * 3; r.tz = r.z + dz / d * 3; sp = 4.2; }
+      else { r.cd -= dt; if (r.cd <= 0) { r.cd = rand(1.5, 4); r.tx = rand(RY.a, RY.b); r.tz = rand(RY.c, RY.d); } sp = Math.hypot(r.tx - r.x, r.tz - r.z) > .3 ? 1.3 : 0; }
+      r.tx = clamp(r.tx, RY.a, RY.b); r.tz = clamp(r.tz, RY.c, RY.d);
+      const ex = r.tx - r.x, ez = r.tz - r.z, el = Math.hypot(ex, ez);
+      if (sp && el > .05) { const st = Math.min(el, sp * dt); r.x += ex / el * st; r.z += ez / el * st; r.h = Math.atan2(ex, ez); }
+      r.g.position.set(r.x, .03 + (sp > 2 ? Math.abs(Math.sin(TG * 22 + r.x)) * .04 : 0), r.z); r.g.rotation.y = r.h;
+      if (d < .85 && P.y < .8) {                                            // got it
+        r.gone = 90; SND.crunch(3); eat(6);
+        if (qSt('rats') === 1) { S.rats++; toast('Got one! (' + Math.min(S.rats, 3) + ' of 3)', 2.4); }
+        else toast('A rat. Not bad, as snacks go.', 2.2);
+      }
+    }
+    // pigeons
+    for (const F2 of flocks) {
+      const near = inCity && Math.abs(P.x - F2.cx) < 70 && Math.abs(P.z - F2.cz) < 70;
+      const dP = Math.hypot(P.x - F2.cx, P.z - F2.cz);
+      if (F2.st === 'ground' && near && P.y < 1.2 && (dP < 1.8 || (dP < F2.r + 2.2 && P.speed > 2.6))) {
+        F2.st = 'fly'; F2.t = 0; SND.flap ? SND.flap() : SND.thump();
+        for (const b of F2.birds) { const ax = b.x - P.x, az = b.z - P.z, al = Math.hypot(ax, az) || 1; b.vx = ax / al * rand(3, 5); b.vz = az / al * rand(3, 5); b.vy = rand(3.5, 5); }
+        if (F2 === rosaFlock && qSt('pigeons') === 1) { S.pig++; toast('Off they go! They will be back... (' + Math.min(S.pig, 3) + ' of 3)', 2.6); }
+      }
+      if (F2.st === 'fly') { F2.t += dt; if (F2.t > 9) { F2.st = 'land'; F2.t = 0; } }
+      else if (F2.st === 'land') { F2.t += dt; if (F2.t > 3) F2.st = 'ground'; }
+      F2.birds.forEach((b, i) => {
+        b.g.visible = near;
+        if (!near) return;
+        let flap = 0;
+        if (F2.st === 'fly') {
+          b.vy -= dt * (F2.t < 1.2 ? 0 : 1.2); b.vy = Math.max(b.vy, -.2);
+          b.x += b.vx * dt; b.z += b.vz * dt; b.y = Math.min(9, b.y + b.vy * dt);
+          b.h = Math.atan2(b.vx, b.vz); flap = 1;
+        } else if (F2.st === 'land') {                                    // circle back in and settle round the spot
+          const a = i / F2.birds.length * 6.283, tx = F2.cx + Math.cos(a) * F2.r * .6, tz = F2.cz + Math.sin(a) * F2.r * .6;
+          const k = Math.min(1, dt * 1.4); b.x += (tx - b.x) * k; b.z += (tz - b.z) * k; b.y += (0 - b.y) * k;
+          b.h = turnToward(b.h, Math.atan2(tx - b.x, tz - b.z), dt * 4); flap = b.y > .2 ? 1 : 0;
+        } else {                                                          // pecking and shuffling
+          b.peck += dt;
+          if (Math.sin(b.peck * 1.3 + b.ph) > .97) b.h += rand(-1, 1);
+          const w = Math.sin(b.peck * .9 + b.ph) > .6 ? .35 : 0;
+          b.x += Math.sin(b.h) * w * dt; b.z += Math.cos(b.h) * w * dt;
+          const ox = b.x - F2.cx, oz = b.z - F2.cz, ol = Math.hypot(ox, oz);
+          if (ol > F2.r) { b.x = F2.cx + ox / ol * F2.r; b.z = F2.cz + oz / ol * F2.r; b.h += 2; }
+          b.y = 0;
+        }
+        const pk = F2.st === 'ground' ? Math.max(0, Math.sin(b.peck * 6 + b.ph * 3)) * .5 : 0;
+        b.g.position.set(b.x, floorAt(b.x, b.z, .2) + b.y, b.z);
+        b.g.rotation.set(pk, b.h, 0);
+        const wa = flap ? Math.sin(TG * 26 + i) * .9 : 0;
+        b.wings[0].rotation.z = wa; b.wings[1].rotation.z = -wa;
+      });
+    }
+  }
+  return { update, alvarez, marcus, rosa, sal, pickles, rats, flocks, dozer };
+})();
+
+/* ---------- targeting, and talking to the other animals ---------- */
+const TARGET = (() => {
+  const WALKER_NAMES = ['Bella', 'Rocco', 'Ziggy', 'Maple', 'Otis', 'Lulu', 'Bruno', 'Penny', 'Gus', 'Nala', 'Moose', 'Daisy', 'Ollie', 'Waffles', 'Cooper'];
+  const wpos = new T.Vector3();
+  // every animal you might talk to, as { key, name, kind, x, z, mood, ref, say }
+  function candidates() {
+    const L = [];
+    const add = (key, name, kind, x, z, mood, ref) => L.push({ key, name, kind, x, z, mood, ref });
+    for (const r of rivals) {
+      if (r.vis === false || r.dead || !r.obj || !r.obj.visible) continue;
+      const kind = r.kind === 'coon' ? 'raccoon' : r.kind;
+      add('r:' + r.name, r.name, kind, r.x, r.z, r.state === 'down' ? 'down' : r.hates && r.hates() ? 'hostile' : 'friendly', r);
+    }
+    for (const c of alley) if (!c.dead && c.a.g.visible !== false) add('a:' + c.tag.el.textContent, c.tag.el.querySelector('b') ? c.tag.el.querySelector('b').textContent : 'Alley cat', 'cat', c.x, c.z, S.alleyOK ? 'friendly' : 'wary', c);
+    if (!tank.dead) add('tank', 'Tank', 'dog', tank.x, tank.z, tank.friend ? 'friendly' : 'hostile', tank);
+    for (const f of followers) if (f.vis) add('f:' + f.name, f.name, f.a.dog ? 'dog' : 'cat', f.x, f.z, 'friendly', f);
+    dogWalkers.forEach((w, i) => { if (!w.f.g.visible) return; w.d.g.getWorldPosition(wpos); add('w:' + i, WALKER_NAMES[i % WALKER_NAMES.length], 'dog', wpos.x, wpos.z, 'friendly', w); });
+    if (P.x > 200) {
+      add('dozer', 'Ginger', 'cat', 305.2, -63.9, 'wary', CITYLIFE.dozer);
+      for (const F2 of CITYLIFE.flocks) if (F2.st === 'ground') add('pig:' + F2.cx, 'Pigeons', 'pigeon', F2.cx, F2.cz, 'wary', F2);
+    }
+    return L;
+  }
+  let cur = null, list = [], scanT = 0, cd = 0;
+  S.pals = S.pals || {};
+  const pal = k => S.pals[k] || 0;
+  const MOOD = { friendly: ['#7ed07e', 'Friendly'], wary: ['#f2c14e', 'Wary'], hostile: ['#e0563a', 'Hostile'], down: ['#9aa0a8', 'Winded'] };
+
+  // ---- the ring under the target ----
+  const ringM = new T.MeshBasicMaterial({ color: 0x7ed07e, transparent: true, opacity: .85, depthWrite: false });
+  const ring = new T.Mesh(new T.RingGeometry(.55, .68, 40), ringM);
+  ring.rotation.x = -Math.PI / 2; ring.renderOrder = 3; ring.visible = false; scene.add(ring);
+  // ---- the card ----
+  const css = document.createElement('style');
+  css.textContent = `#tgCard{position:fixed;left:50%;top:calc(78px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;
+    background:rgba(24,27,31,.86);color:#f4f1ea;border-radius:16px;padding:8px 10px 9px;min-width:230px;max-width:min(92vw,360px);font:600 13px/1.25 Figtree,system-ui,sans-serif;
+    box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(6px);display:none;pointer-events:auto}
+    #tgCard .row{display:flex;align-items:center;gap:8px}
+    #tgCard .nm{font:800 15px 'Bricolage Grotesque',Figtree,sans-serif;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #tgCard .md{font-size:11px;padding:2px 7px;border-radius:999px;color:#1b1d20}
+    #tgCard .ht{letter-spacing:1px;font-size:12px;color:#e98bb5}
+    #tgCard .say{margin:6px 0 7px;font-weight:500;color:#e6e1d6;min-height:16px}
+    #tgCard button{flex:1;border:0;border-radius:11px;padding:8px 0;font:700 13px Figtree,sans-serif;background:#f4f1ea;color:#1b1d20}
+    #tgCard button:disabled{opacity:.45}
+    #tgCard .nx{flex:0 0 34px;background:#3a3f46;color:#f4f1ea}`;
+  document.head.appendChild(css);
+  const card = document.createElement('div'); card.id = 'tgCard';
+  card.innerHTML = `<div class="row"><span class="nm"></span><span class="ht"></span><span class="md"></span></div><div class="say"></div>
+    <div class="row"><button class="g" type="button">Greet</button><button class="p" type="button">Play</button><button class="a" type="button">Ask</button><button class="nx" type="button" title="Next animal">⟳</button></div>`;
+  document.body.appendChild(card);
+  const $c = s => card.querySelector(s);
+  const tap = (sel, fn) => $c(sel).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+  tap('.g', () => act('greet')); tap('.p', () => act('play')); tap('.a', () => act('ask')); tap('.nx', () => next());
+  addEventListener('keydown', e => {
+    if (!S.started || !cur) return;
+    if (e.code === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1); }
+    else if (e.code === 'Digit1') act('greet'); else if (e.code === 'Digit2') act('play'); else if (e.code === 'Digit3') act('ask');
+  });
+  function next(step) {
+    if (!list.length) return;
+    const i = cur ? list.findIndex(c => c.key === cur.key) : -1;
+    cur = list[((i + (step || 1)) % list.length + list.length) % list.length]; cur.manual = true; show('');
+    SND.tick ? SND.tick() : 0;
+  }
+  // Tap an animal (or click it) to pick it. A quick tap, not a drag: drags still turn the camera.
+  const vp = new T.Vector3();
+  let down = null;
+  const cvEl = (renderer && renderer.domElement) || document.querySelector('canvas');
+  const onUI = e => e.target && e.target.closest && e.target.closest('button, input, select, a, #tgCard, #pad, [role=dialog]');
+  // listened for on the window, before the thumb-stick zone or the camera drag take the touch
+  addEventListener('pointerdown', e => { down = onUI(e) ? null : { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; }, true);
+  addEventListener('pointerup', e => {
+    if (!down || down.id !== e.pointerId || !S.started || S.pound || S.vet || !cvEl) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), quick = performance.now() - down.t < 350;
+    down = null;
+    if (!quick || moved > 12) return;
+    const rect = cvEl.getBoundingClientRect();
+    let best = null, bd = 70;                                            // how near the tap has to land, in pixels
+    for (const c of candidates()) {
+      if (Math.hypot(c.x - P.x, c.z - P.z) > 24) continue;
+      vp.set(c.x, c.kind === 'pigeon' ? .2 : .6, c.z).project(camera);
+      if (vp.z > 1) continue;
+      const sx = rect.left + (vp.x + 1) / 2 * rect.width, sy = rect.top + (1 - vp.y) / 2 * rect.height;
+      const d = Math.hypot(sx - e.clientX, sy - e.clientY);
+      if (d < bd) { bd = d; best = c; }
+    }
+    if (best) { cur = best; cur.manual = true; show(''); scanT = 0; }
+  }, true);
+
+  // ---- what they say ----
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const VOICE = { dog: ['*woof*', '*arf*', '*boof*'], cat: ['*mrrp*', '*mew*', '*prrt*'], goose: ['HONK.', 'HONK!'], raccoon: ['*chitter*', '*chrr*'], pigeon: ['*coo*', '*crroo*'] };
+  const dir = (x, z) => { const a = Math.atan2(x - P.x, z - P.z), d = Math.round(Math.hypot(x - P.x, z - P.z));
+    const c = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+    return d < 8 ? 'right around here' : d + ' m ' + c; };
+  function tips(c) {
+    const out = [];
+    const open = QUESTS.filter(q => qSt(q.id) === 0 && (!q.avail || q.avail()));
+    if (open.length) { const q = open.reduce((a, b) => Math.hypot(b.giver().x - P.x, b.giver().z - P.z) < Math.hypot(a.giver().x - P.x, a.giver().z - P.z) ? b : a);
+      const g = q.giver(); out.push((g.name || 'Someone') + ' needs a hand, ' + dir(g.x, g.z) + '. Look for the one with the mark over their head.'); }
+    const act1 = QUESTS.find(q => qSt(q.id) === 1);
+    if (act1) out.push('About "' + act1.title + '": ' + act1.hint());
+    const v = VANS.filter(v => v.g.visible).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    if (v) out.push('The white van with the cage in the back is ' + dir(v.x, v.z) + '. If it sees you out in the open, a man with a net gets out.');
+    else out.push('Officer Hale walks Main Street, then round the houses. Keep a building between you and him.');
+    const ven = folk.filter(f => f.kind === 'vendor' && f.likes && f.likes()).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+    if (ven) out.push((ven.name || 'One of the cart people') + ' will feed you if you sit nicely and wait. ' + dir(ven.x, ven.z) + '.');
+    if (c.kind === 'pigeon') out.push('Crumbs at the bakery. Crumbs at the benches. Crumbs, crumbs, crumbs.');
+    if (c.kind === 'cat') out.push('The rooftops are ours. Hop up the air conditioners, then run the wires. No net reaches up there.');
+    if (c.kind === 'dog') out.push('Rats live in the yards behind the shops. Fast, but a good chase, and they fill a hole.');
+    return out;
+  }
+  function show(text) {
+    if (!cur) return;
+    const [col, label] = MOOD[cur.mood] || MOOD.wary, p = pal(cur.key);
+    $c('.nm').textContent = cur.name; $c('.md').textContent = label; $c('.md').style.background = col;
+    $c('.ht').textContent = '♥'.repeat(Math.min(5, p)) + '♡'.repeat(Math.max(0, 5 - p));
+    if (text !== undefined) $c('.say').textContent = text;
+    $c('.p').disabled = cur.kind === 'pigeon' || cur.mood === 'down';
+  }
+  function speak(c, text) {
+    const r = c.ref;
+    if (r && r.tag) say(r, text, 3.2); else if (c.key.startsWith('w:')) say(r.f, text.startsWith('*') ? 'Aw, they like each other.' : text, 2.6);
+    show(text);
+  }
+  function hearts(x, z, n) { for (let k = 0; k < n; k++) bit(x + (Math.random() - .5) * .5, 1 + Math.random() * .5, z + (Math.random() - .5) * .5, (Math.random() - .5) * .6, 1.4 + Math.random(), (Math.random() - .5) * .6, .09, 0xe98bb5, 1.2, 0); }
+  function act(what) {
+    if (!cur || cd > 0 || !S.started) return;
+    const c = cur, k = c.key, p = pal(k), me = S.species === 'dog' ? 'dog' : 'cat', v = pick(VOICE[c.kind] || VOICE.dog);
+    const same = c.kind === me;
+    P.head = Math.atan2(c.x - P.x, c.z - P.z);
+    cd = .9;
+    if (c.mood === 'down') { say(player, me === 'dog' ? '*sniff*' : '*sniff*', 1.4); speak(c, '*pants* ...give me a minute.'); return; }
+    if (what === 'greet') {
+      say(player, me === 'dog' ? pick(['*woof* Hey there.', '*sniff sniff* Hi.', '*tail wag*']) : pick(['*mrrp* Hello.', '*slow blink*', '*nose bump*']), 1.8);
+      if (c.mood === 'hostile') {
+        if (p >= 3) { speak(c, v + ' ...Fine. You again. You are all right, I suppose.'); }
+        else speak(c, pick([v + ' Keep walking.', v + ' One more step and you will regret it.', 'GRRR. This is my patch.']));
+        if (p < 3 && (S.greetHostile = (S.greetHostile || 0) + 1) % 2 === 0) S.pals[k] = p + 1;       // patience wins them over, slowly
+        return;
+      }
+      S.pals[k] = Math.min(5, p + 1);
+      const lines = c.kind === 'pigeon' ? ['*coo* Got crumbs?', '*coo coo* Friend? Friend.'] :
+        same ? (me === 'dog' ? [v + ' A new face! Sniff, sniff.', v + ' Ooh, you smell like the market!', v + ' Good to see you again!'] : [v + ' *bumps noses*', v + ' You smell like rooftops. Good.', v + ' *slow blink back*'])
+             : (me === 'dog' ? [v + ' A dog. A polite dog, at least.', v + ' *sniffs you, very carefully*', v + ' Hm. You are not so bad.'] : [v + ' A cat! Can we be friends? Are cats friends?', v + ' *sniffs, tail going*', v + ' You are small and you smell interesting.']);
+      speak(c, lines[Math.min(lines.length - 1, p > 2 ? 2 : p > 0 ? 1 : 0)] || pick(lines));
+      hearts(c.x, c.z, 4); SND.ting ? SND.ting(1) : 0;
+      if (p + 1 === 3) toast(c.name + ' trusts you now. Ask them what they know.', 3.2);
+      return;
+    }
+    if (what === 'play') {
+      say(player, me === 'dog' ? '*play bow*' : '*pounce wiggle*', 1.4);
+      if (c.mood === 'hostile' || p < 2) { speak(c, c.mood === 'hostile' ? v + ' Play? With YOU?' : v + ' ...I do not know you that well yet.'); return; }
+      S.pals[k] = Math.min(5, p + 1);
+      S.fun = Math.min(100, (S.fun || 0) + 12); S.health = Math.min(100, S.health + 4);
+      speak(c, pick([v + ' Catch me if you can!', v + ' Zoomies! ZOOMIES!', v + ' *pounces at your tail*', v + ' Again! Again!']));
+      hearts(c.x, c.z, 6); hearts(P.x, P.z, 4);
+      if (S.trickCd <= 0 && P.grounded && !(P.busy > 0)) { trick(); }                     // you show off a little
+      S.ev.played = (S.ev.played || 0) + 1;
+      return;
+    }
+    // ask
+    if (c.mood === 'hostile' && p < 3) { speak(c, pick([v + ' Ask me again and I answer with teeth.', v + ' I tell strays nothing.'])); return; }
+    if (p < 1) { speak(c, v + ' Who are you? Say hello first.'); return; }
+    const T2 = tips(c), line = T2[(c.askN = (c.askN || 0) + 1) % T2.length];
+    speak(c, v + ' ' + line);
+  }
+
+  function update(dt) {
+    if (cd > 0) cd -= dt;
+    if (!S.started || S.pound || S.vet || GAME) { cur = null; card.style.display = 'none'; ring.visible = false; return; }
+    scanT -= dt;
+    if (scanT <= 0) {
+      scanT = .25;
+      list = candidates().filter(c => Math.hypot(c.x - P.x, c.z - P.z) < (cur && cur.manual && c.key === cur.key ? 24 : 12)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
+      const keep = cur && list.find(c => c.key === cur.key);
+      if (keep) { keep.manual = cur.manual; keep.askN = cur.askN; cur = keep; }
+      if (!keep && cur && cur.manual) cur = null;                        // the one you picked has gone out of reach
+      if (!keep || !cur || !cur.manual) {
+        // the nearest in front of you, or simply the nearest when it is very close
+        const fx = Math.sin(P.head), fz = Math.cos(P.head);
+        const best = list.find(c => { const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1; return d < 4 || (d < 10 && (dx * fx + dz * fz) / d > .25); });
+        if (best && (!cur || best.key !== cur.key)) { cur = best; show(''); }
+        else if (!best && cur && Math.hypot(cur.x - P.x, cur.z - P.z) > 12) cur = null;
+        else if (!best && !keep) cur = null;
+      }
+    }
+    if (!cur) { card.style.display = 'none'; ring.visible = false; return; }
+    // follow the target's live position
+    const r = cur.ref;
+    if (cur.key.startsWith('w:')) { r.d.g.getWorldPosition(wpos); cur.x = wpos.x; cur.z = wpos.z; }
+    else if (r && r.x !== undefined && !cur.key.startsWith('pig')) { cur.x = r.x; cur.z = r.z; }
+    card.style.display = 'block';
+    show();
+    ring.visible = true;
+    ring.position.set(cur.x, floorAt(cur.x, cur.z, .3) + .06, cur.z);
+    ring.scale.setScalar(cur.kind === 'pigeon' ? 2.6 : (r && r.sc) || 1);
+    ringM.color.set((MOOD[cur.mood] || MOOD.wary)[0]);
+    ringM.opacity = .6 + Math.sin(TG * 5) * .25;
+  }
+  return { update, get cur() { return cur; }, act, next, candidates };
+})();
+
 // Button: Miss Edna's kitten, who has got herself into the junkyard
 const kitten = { name: 'Button', x: 88.4, z: 48.6, hx: 88.4, hz: 48.6, held: false, safe: false, cd: 0, a: buildAnimal({ species: 'cat', size: 'small', coat: 'clean', color: 0xd9c8a8 }) };
 scene.add(kitten.a.g); shadows(kitten.a.g);
@@ -6975,7 +7571,7 @@ function questUse(c) {
   return false;
 }
 function resetQuests() {
-  Object.assign(S, { rep: 0, q: {}, qActive: null, ready: false });
+  Object.assign(S, { rep: 0, q: {}, qActive: null, ready: false, pals: {}, busk: 0, rats: 0, pig: 0 });
   Object.assign(kitten, { x: kitten.hx, z: kitten.hz, held: false, safe: false });
   Object.assign(biscuit, { x: 24, z: 73.4, hx: 24, hz: 73.4, st: 'wait', vis: false, met: false, mark: false });
   Object.assign(blue, { x: 165.4, z: -55, hx: 165.4, hz: -55, st: 'wait', met: false, mark: false });
@@ -8189,6 +8785,7 @@ const TRICKS = [
 ];
 function trick() {
   if (!S.started || S.paused || P.busy > 0 || !P.grounded || S.trickCd > 0) return;
+  if (window.__cityTrick) window.__cityTrick();
   const pool = TRICKS.filter(t => t.id !== S.lastTrick);
   const tr = pool[Math.floor(srand() * pool.length)];
   S.lastTrick = tr.id;
@@ -8641,9 +9238,18 @@ function updPerson(p, dt) {
 function moveTo(e, x, z, sp, dt) {
   const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
   if (d < .15) return 0;
-  const st = Math.min(d, sp * dt);
-  e.x += dx / d * st; e.z += dz / d * st;
+  const st = Math.min(d, sp * dt), nx = e.x + dx / d * st, nz = e.z + dz / d * st;
   e.head = Math.atan2(dx, dz);
+  if (e.x > 225 || nx > 225) {
+    if (!moveTo.big) moveTo.big = cols.filter(c => c.big);
+    const inB = (px, pz) => { for (const c of moveTo.big) if (!c.off && px > c.a - .3 && px < c.b + .3 && pz > c.c - .3 && pz < c.d + .3) return true; return false; };
+    if (inB(e.x, e.z) || !inB(nx, nz)) { e.x = nx; e.z = nz; }          // already inside one (never should be): let it walk out
+    else if (!inB(nx, e.z)) e.x = nx;
+    else if (!inB(e.x, nz)) e.z = nz;
+    else return 0;                                                     // a corner: stop, and pick somewhere else to go
+    return sp;
+  }
+  e.x = nx; e.z = nz;
   return sp;
 }
 function befriendTank(msg) {
@@ -10127,7 +10733,7 @@ function snapshot() {
   return {
     cfg: { species: S.species, breed: S.breed, size: S.size, coat: S.coat, collar: S.collar, fur: S.fur, eye: S.eye },
     st: { hunger: S.hunger, clock: S.clock, found: S.found, home: S.home, alleyOK: S.alleyOK, alleyBan: S.alleyBan, play: S.play, hits: S.hits, health: S.health, heat: S.heat, ev: S.ev, done: S.done, pack: S.pack, rep: S.rep, q: S.q, qActive: S.qActive, ready: S.ready, wing: S.wing, wingOff: S.wingOff, wearCol: S.wearCol, vk: S.vk, pound: S.pound, vet: S.vet,
-      turf: S.turf, mark: S.mark, rmark: S.rmark, fun: S.fun, tk: S.tk, met: S.met },
+      turf: S.turf, mark: S.mark, rmark: S.rmark, fun: S.fun, tk: S.tk, met: S.met, pals: S.pals, busk: S.busk, rats: S.rats, pig: S.pig },
     pl: [P.x, P.y, P.z, P.head],
     tr: people.map(p => [Math.round(p.trust), p.known ? 1 : 0, p.grudge ? 1 : 0]),
     tank: tank.friend ? 1 : 0,
@@ -10182,7 +10788,7 @@ addEventListener('pagehide', saveLocal);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 
 // For testing and tinkering from the console.
-window.porch = { scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { TARGET, CITYLIFE, VANS, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
