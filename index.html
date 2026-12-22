@@ -1223,6 +1223,35 @@ function buildHouse(i) {
   houses.push(h);
 }
 for (let i = 0; i < LOTS.length; i++) buildHouse(i);
+const GREEN_T = [[-10.1, -63.7], [-16.7, 61.7], [219.4, 56.2], [-53.7, 59.8], [223.8, 7.8], [212.8, -8.9], [62.0, -60.9], [-38.3, -83.6], [-29.4, -41.7], [5.2, -80.0], [83.4, -60.9], [184.0, -68.4], [-26.2, -77.9], [-65.9, -78.8], [-59.6, -62.8], [217.7, -63.8], [157.0, -54.8], [116.1, -94.9], [211.0, 35.1], [-56.3, -21.3], [80.7, -79.2], [149.8, -44.7], [59.8, -28.7], [-16.2, -29.2], [61.9, -16.8], [210.2, -73.1], [213.0, -43.9], [224.2, -51.2], [161.9, -39.7], [160.7, -27.1], [223.1, -23.4], [25.8, -32.1], [178.7, -39.3], [218.6, -94.3], [-62.2, -91.7], [8.0, -18.9], [183.9, -12.7], [-22.0, 28.2], [-29.8, 64.4], [207.1, -94.2], [46.9, 28.7], [100.1, -93.2], [46.9, -91.6], [-51.6, -80.6], [226.4, -8.3], [-40.4, 25.1], [223.3, -77.9], [94.6, -80.7], [57.8, -43.7], [105.9, -81.3], [-63.0, 44.2], [53.7, 50.0], [35.6, -49.8], [212.1, -84.1], [-46.7, -59.0], [88.8, -93.9], [213.7, 15.8], [-13.0, -81.3], [-23.8, -63.3], [53.3, -68.2], [-64.1, -44.7], [16.8, -92.7], [224.1, 66.2], [29.2, -89.2], [68.2, -88.9], [224.7, 39.4], [182.9, 39.8], [169.8, -31.8], [151.3, -22.1], [-5.3, -92.2], [51.7, -80.2], [55.1, 17.0], [9.3, 52.7], [163.3, 29.4], [139.1, -91.6], [-61.1, -30.7], [210.1, 63.1], [-4.7, -50.9], [-64.9, -15.2], [-32.8, -93.1], [161.4, 40.2], [-53.3, 47.7], [-55.8, 29.3], [28.1, -77.1], [46.0, -47.7], [70.1, -49.7], [178.0, -92.8], [8.2, 25.7], [155.7, -67.9], [-49.7, 13.1], [149.8, 22.0], [7.3, -57.9], [12.6, -48.7], [167.2, -91.3], [20.0, 28.7]];
+const GREEN_B = [[-8.7, 69.3], [30.7, -42.9], [26.7, 18.0], [222.1, -40.6], [-60.3, 29.8], [19.8, -32.7], [223.2, 54.3], [228.3, -33.2], [10.9, 42.6], [226.3, -45.9], [100.9, -76.9], [86.2, -63.9], [-45.9, 47.9], [43.8, -40.7], [82.1, -49.9], [221.9, -86.9], [210.3, 14.3], [155.2, -90.3], [157.9, -19.2], [44.7, -58.1], [-9.9, 15.0], [107.8, -76.7], [-25.7, -46.9], [-66.0, -8.8], [49.0, 55.3], [181.1, 23.3], [31.1, -14.7], [174.9, 29.3], [116.3, -91.1], [205.8, -54.0], [98.3, -88.3], [160.1, 36.8], [46.7, -22.3], [219.2, -75.8], [14.9, -21.7], [136.9, -88.9], [-43.3, 31.3], [45.9, 19.7], [213.3, -26.7], [45.7, 9.7], [190.3, -64.1], [214.8, 59.3], [10.0, -42.4], [7.1, 28.8], [214.0, -56.0], [149.9, 42.9], [-59.7, 56.2], [-55.9, 63.8], [176.3, -97.3], [187.0, -70.8], [149.6, -16.7], [131.3, 71.8], [223.1, -12.9], [85.1, -95.9], [210.3, 6.2], [197.7, -87.6], [107.0, -93.1], [52.2, 44.8], [-36.3, 70.8], [-19.6, 62.2], [-7.1, 54.4], [201.9, -91.1], [22.9, -25.0], [74.1, 72.3], [-66.1, 23.6], [216.3, 38.4], [162.9, -72.7], [9.7, -59.8], [-51.3, -51.9], [164.7, -35.2], [-57.9, -56.9], [-17.8, -39.9], [-24.4, -68.0], [53.2, -47.7], [86.4, -88.8], [-41.8, -63.6], [211.0, -15.4], [-9.3, -26.1], [-51.1, -21.0], [59.7, -19.8], [182.0, -8.7], [186.3, -32.2], [214.3, 25.1], [222.0, -6.3], [210.3, -96.2], [-38.3, -25.2], [156.3, -37.2], [179.2, -32.9], [93.4, -96.1], [76.7, -42.0], [-28.2, -21.1], [-56.6, 49.4], [-8.1, 26.9], [222.9, -64.6], [168.2, 42.1], [63.2, 73.2], [-17.3, -65.9], [-33.9, -30.0], [212.1, -78.8], [122.2, -85.7], [22.7, 22.8], [226.0, 14.2], [167.0, 7.8], [216.2, -19.9], [65.3, -36.8], [-63.8, -19.9], [33.9, -25.3], [164.2, 25.9], [67.1, -95.2], [148.3, 13.1], [173.1, -26.9], [13.3, -28.6], [-55.2, -46.6], [55.3, -16.1], [19.8, 71.3], [-14.6, 24.1], [11.7, -52.1], [-26.8, -30.2], [172.7, 22.0], [51.1, 72.1], [-43.4, -50.6], [190.7, 36.1], [-39.2, -42.2], [-47.8, 67.4], [63.1, -25.1], [141.0, -95.2], [13.4, 27.3], [50.8, 14.9], [6.3, -53.3], [170.3, -12.0], [192.8, -97.1], [189.0, 44.3], [223.1, 71.9], [166.9, -25.2], [207.7, -39.2], [-50.1, 53.1], [-5.9, 46.8], [-58.3, -68.6], [217.8, -32.1], [33.7, 26.0], [216.7, 19.1], [171.3, 47.4], [171.9, -40.3], [-61.6, 47.7], [43.9, 30.6], [49.7, 30.4], [39.2, -43.7], [-46.0, 60.6], [-4.8, -40.3], [62.1, 29.8]];
+const GREEN_F = [[33.0, -40.1], [-6.0, -11.2], [209.2, -82.3], [207.4, 17.2], [-29.0, -64.1], [126.7, 72.7], [76.2, -87.1], [166.9, -96.7], [52.7, 27.0], [-23.7, -56.8], [113.6, -79.3], [221.7, -94.4], [220.8, 40.9], [9.1, -69.4], [157.3, -9.8], [-56.0, 67.2], [8.1, -11.7], [76.6, -60.7], [184.8, -36.1], [209.8, 70.0], [175.4, -31.3], [152.9, -12.1], [-14.2, -65.3], [-20.7, -40.0], [207.4, -25.7], [163.9, 71.1], [73.1, -47.9], [199.2, -91.2], [61.8, 16.2], [209.7, -91.8], [207.7, 57.1], [-5.9, -43.8], [-42.7, 41.6], [-52.8, -15.3], [43.7, 22.6], [59.2, -9.9], [63.2, -46.2], [-21.3, -54.6], [-6.7, -64.3], [175.8, -38.8], [194.2, -91.9], [78.8, -95.3], [176.1, -13.0], [227.8, -81.1], [201.9, -94.1], [47.9, 16.0], [144.8, -89.4], [71.1, -84.9], [184.9, 38.0], [-29.8, 21.2], [174.7, -72.6], [10.7, -17.2], [206.4, 24.0], [172.4, -33.3], [182.9, -51.4], [159.8, -44.0], [58.6, -49.3], [191.8, -16.3], [211.6, 12.2], [57.8, -53.0], [160.3, -21.0], [45.8, 72.4], [74.7, -95.2], [220.1, -29.7], [-55.9, 52.7], [-13.9, 65.6], [14.9, -30.9], [227.9, 21.8], [44.9, -31.7], [-59.9, -8.9], [27.2, 40.7], [215.7, -50.0], [149.3, -48.0], [47.3, 41.4], [56.3, 14.0], [222.4, -73.4], [-9.8, -66.9], [-58.8, -43.8], [90.3, -75.8], [-48.2, -22.1], [188.8, 24.6], [155.7, -46.0], [-64.8, -22.8], [31.4, -19.8], [177.4, -7.7], [153.8, -33.2], [156.8, 28.2], [222.7, 13.6], [176.9, 42.2], [186.7, -46.4], [147.8, -59.8], [180.8, -54.6], [176.7, -24.9], [171.3, 52.7], [92.1, -47.7], [156.3, -14.1], [-11.1, -50.8], [162.0, -87.4], [161.1, -34.9], [-50.0, -33.2], [215.8, -97.3], [218.9, 64.1], [60.8, 25.7], [-57.0, 25.2], [224.9, -37.8], [-33.1, 31.3], [44.4, -50.4], [13.0, -63.8], [37.4, -64.2], [-20.7, 68.1], [83.8, -87.8], [208.4, 65.3], [170.2, 8.3], [30.4, 71.1], [13.8, 30.3], [-66.1, 71.2], [-4.1, -61.3], [212.4, -89.0], [148.2, 24.8], [227.1, -12.1], [210.7, 52.9], [130.3, -91.8], [7.1, -66.1], [189.6, -30.3], [206.3, -14.0], [-51.0, 29.4], [185.9, -11.3], [36.0, -45.2], [163.8, 42.1], [-40.1, 59.2], [214.7, -93.4], [227.3, 61.1], [185.6, -26.0], [200.8, 72.7], [-60.3, 42.1], [218.7, 10.0], [57.1, 29.2], [206.2, -62.2], [-57.3, 70.6], [160.1, -16.8], [29.8, -32.8], [-29.0, 27.3], [16.2, -62.1], [178.3, -16.3], [156.8, 70.3], [205.7, -40.8], [192.2, 54.4], [40.9, -33.1], [-9.9, 64.4], [206.8, 41.6], [133.1, -93.8], [101.2, 71.8], [218.8, -57.9], [211.1, -26.2], [6.0, -40.9], [94.7, -90.2], [119.6, -94.1], [220.7, -55.2], [-59.7, -51.9], [219.4, 51.0], [-44.3, 25.3], [222.7, 59.4], [214.4, -80.6], [19.0, -48.0], [224.0, -8.3], [94.9, -77.1], [-61.2, 64.9], [32.1, -27.6], [65.8, -25.2], [129.2, -86.0], [191.0, 40.2], [2.2, -65.0], [-9.1, -39.0], [188.8, 32.2], [226.8, -56.8], [210.2, -77.2], [56.3, -9.3], [196.9, -94.0], [190.1, 17.1], [-5.8, 62.0], [168.0, -12.7], [152.7, -63.7], [218.1, -68.9], [210.4, 47.1], [149.1, -20.4], [-44.2, -57.3], [82.7, 73.2], [164.1, -7.8], [165.9, -38.7], [151.1, -39.3], [87.1, -82.7], [-33.1, -22.3], [73.7, -70.6], [147.9, -24.2], [-35.1, -70.1], [48.7, -14.1], [-51.2, 62.3], [4.9, -58.7], [29.1, 48.9], [-57.8, -61.2], [-7.7, 73.1], [17.8, 26.1], [68.9, -39.9], [-4.2, -47.1], [171.1, 40.9], [-21.1, -22.2], [221.2, 35.3], [21.0, 24.8], [217.0, -72.2], [109.0, -79.2], [-34.3, 68.9], [9.4, -53.0], [170.8, 30.0], [223.1, -32.2], [61.3, -66.1], [157.1, 39.9], [209.9, -44.2], [-24.7, -15.2], [43.9, 41.8], [181.9, -41.2], [192.1, 31.7], [-36.9, 61.7], [191.2, -71.8], [34.0, 29.1], [59.8, 71.3], [60.1, -25.2], [36.8, 26.7], [154.9, -59.9], [157.2, 36.3], [185.7, -43.2], [-13.0, -39.6], [-50.9, 48.9], [51.8, -20.0], [170.1, 26.3], [90.7, -84.6], [179.9, -46.9], [226.0, 30.3], [87.4, -74.7], [-8.9, 41.1], [-65.8, 60.1], [20.0, -22.8], [20.7, -69.8], [59.9, -57.1], [76.7, -45.2], [31.7, -22.7], [75.3, -76.7], [173.1, -43.3], [-29.7, -53.9], [209.7, -35.1], [176.9, -86.8], [-23.0, -24.7], [0.9, 71.8], [46.7, -67.2], [187.8, -62.8], [227.3, -67.8], [170.8, -28.9], [43.2, -55.7], [168.2, -44.2], [-11.2, -43.6], [13.7, -58.9], [-2.7, -58.1], [174.8, -20.9], [7.0, -22.0], [214.9, 31.1], [-62.6, 30.4], [190.2, -38.0], [220.4, -48.3], [-19.9, -62.4], [22.8, 70.8], [27.8, 52.7], [18.9, -67.1], [196.3, 73.3], [-43.2, -68.9], [53.7, -45.0], [168.8, 33.9], [31.0, 24.8], [-53.7, -30.3], [212.1, -47.7], [-28.7, -46.3], [163.3, -25.2], [53.4, -26.7], [-48.7, -50.8], [214.7, 47.2], [3.1, -55.9], [210.9, 25.8], [-30.9, -69.7], [5.9, -15.1], [206.6, 9.9], [9.7, -47.1], [182.2, -27.8], [104.3, -95.9], [174.1, 70.0], [-49.0, -53.7], [-27.8, 44.0], [205.9, -56.7], [179.2, 24.8], [225.1, -70.8], [149.0, -56.0], [-60.0, -21.9], [-13.6, -25.2]];
+const GREEN_MESH = [];                 // switched off when far away: fog hides them, but the GPU would still draw them
+{
+  // Built in 100 m squares so the renderer can skip the ones out of view.
+  const FLWG = new T.OctahedronGeometry(1, 0);
+  const seedKeep = seed, chunks = new Map(), chunk = (x, z) => { const k = Math.floor(x / 100) + ',' + Math.floor(z / 100);
+    if (!chunks.has(k)) chunks.set(k, new Batch()); return chunks.get(k); };
+  let r = 4242; const R = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (const [x, z] of GREEN_T.slice(0, 80)) tree(x, z, .8 + R() * .55, true, chunk(x, z));
+  for (const [x, z] of GREEN_B) {                                       // a bush: two or three tufts together
+    const b = chunk(x, z), n = 1 + (R() < .55 ? 1 : 0), m = R() < .3 ? M.hedge : M.leaf[(R() * 3) | 0], s = .55 + R() * .45;
+    for (let k = 0; k < n; k++) b.add(m, blobsLo[(R() * 3) | 0], mtx(x + (R() - .5) * s * 1.4, s * (.5 + R() * .25), z + (R() - .5) * s * 1.4,
+      s * (.8 + R() * .4), s * (.65 + R() * .3), s * (.8 + R() * .4), 0, R() * 6, 0), 1.5, 1.5);
+  }
+  const BLOOM = [[0xd8434f, 0xf4f1ea], [0xf2c14e, 0xe98a2b], [0xe98bb5, 0xf4f1ea], [0x9b6bd0, 0xc9b8ef], [0xf4f1ea, 0xf2c14e], [0xe0563a, 0xf2c14e]];
+  for (const [x, z] of GREEN_F.slice(0, 230)) {                                       // a clump of flowers: leaves low, heads standing above them
+    const b = chunk(x, z), [c1, c2] = BLOOM[(R() * BLOOM.length) | 0], n = 5 + (R() * 4 | 0), sp = .45 + R() * .35;
+    b.add(M.leaf[(R() * 3) | 0], FLWG, mtx(x, .1, z, sp, .16, sp, 0, R() * 6, 0), 1.5, 1.5);
+    for (let k = 0; k < n; k++) {
+      const a = R() * 6.283, d = R() * sp, hx = x + Math.cos(a) * d, hz = z + Math.sin(a) * d, hy = .2 + R() * .14;
+      b.c(R() < .75 ? c1 : c2, FLWG, mtx(hx, hy, hz, .075, .06, .075, 0, R() * 3, 0));
+    }
+  }
+  for (const [k, b] of chunks) { const [i, j] = k.split(',').map(Number);
+    for (const m of b.build(scene)) GREEN_MESH.push({ m, x: i * 100 + 50, z: j * 100 + 50 }); }
+  seed = seedKeep;
+}
 // the house the player grew up in: the family moved out and left the pet behind
 LOTS.push([-58.5, 19, -1]); sidings.push(0xc9bfae); roofsC.push(0x57504a); accents.push(0x5a4a3c);
 fenced.push(0); occupied.push(0); carC.push(0);
@@ -2114,6 +2143,98 @@ const tankBowl = { x: -23.6, z: -30.6, cd: 0 };
   tankBowl.mark.position.set(0, .9, 0);
   g.add(tankBowl.mark);
 }
+/* ---------- facade materials ---------- */
+const FAC = (() => {
+  let r = 1234567; const R = () => (r = r * 16807 % 2147483647) / 2147483647;
+  const mk = (size, draw) => { const cv = document.createElement('canvas'); cv.width = cv.height = size; draw(cv.getContext('2d'), size);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+  // brick, in greys so each building tints it its own colour. One tile is 2 m by 1 m:
+  // ten courses, running bond, a few bricks darker or burnt, a light mortar joint.
+  const brick = mk(256, (g, s) => {
+    g.fillStyle = '#c9c4bb'; g.fillRect(0, 0, s, s);
+    const rows = 10, per = 8, bh = s / rows, bw = s / per;
+    for (let y = 0; y < rows; y++) for (let x = -1; x <= per; x++) {
+      const v = 178 + R() * 52 - (R() < .08 ? 50 : 0), ox = (y % 2) * bw / 2;
+      g.fillStyle = `rgb(${v | 0},${(v * .97) | 0},${(v * .94) | 0})`;
+      g.fillRect(x * bw + ox + 1.5, y * bh + 1.5, bw - 3, bh - 3);
+      g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x * bw + ox + 1.5, y * bh + bh - 4, bw - 3, 2.5);       // a shadow under each brick
+      for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(${R() < .5 ? '0,0,0' : '255,255,255'},.07)`; g.fillRect(x * bw + ox + R() * bw, y * bh + R() * bh, 2 + R() * 4, 1 + R() * 2); }
+    }
+  });
+  // dressed stone: courses half a metre high, blocks a metre long, fine joints
+  const stone = mk(256, (g, s) => {
+    g.fillStyle = '#b9b5ad'; g.fillRect(0, 0, s, s);
+    const rows = 2, per = 2, bh = s / rows, bw = s / per;
+    for (let y = 0; y < rows; y++) for (let x = -1; x <= per; x++) {
+      const v = 205 + R() * 30, ox = (y % 2) * bw / 2;
+      g.fillStyle = `rgb(${v | 0},${(v * .985) | 0},${(v * .96) | 0})`; g.fillRect(x * bw + ox + 1.2, y * bh + 1.2, bw - 2.4, bh - 2.4);
+      for (let k = 0; k < 70; k++) { g.fillStyle = `rgba(${R() < .5 ? '60,50,40' : '255,255,250'},.06)`; g.fillRect(x * bw + ox + R() * bw, y * bh + R() * bh, 1 + R() * 3, 1 + R() * 3); }
+    }
+  });
+  // window glass: sixteen panes on one sheet, each a little room behind reflected sky
+  const CW = 512, cell = CW / 4;
+  const paneDraw = (g, lit) => {
+    for (let i = 0; i < 16; i++) {
+      const x = (i % 4) * cell, y = (i >> 2) * cell, kind = i % 8, warm = lit && (i % 3 !== 1);
+      g.save(); g.beginPath(); g.rect(x + 6, y + 6, cell - 12, cell - 12); g.clip();
+      if (!lit) {
+        const sky = g.createLinearGradient(0, y, 0, y + cell);                       // the sky, reflected, darker toward the bottom
+        sky.addColorStop(0, '#cfe0ee'); sky.addColorStop(.42, '#7f9db8'); sky.addColorStop(.43, '#3a4a58'); sky.addColorStop(1, '#1d252d');
+        g.fillStyle = sky; g.fillRect(x, y, cell, cell);
+        g.fillStyle = 'rgba(255,255,255,.22)';                                        // a sheen across the glass
+        g.beginPath(); g.moveTo(x + cell * (.15 + (i % 3) * .2), y); g.lineTo(x + cell * (.32 + (i % 3) * .2), y);
+        g.lineTo(x + cell * ((i % 3) * .2 - .05), y + cell); g.lineTo(x + cell * ((i % 3) * .2 - .22), y + cell); g.fill();
+        g.fillStyle = 'rgba(40,52,62,.55)'; g.fillRect(x, y + cell * .78, cell, cell * .22);   // the dark of the room, low down
+      } else { g.fillStyle = '#000'; g.fillRect(x, y, cell, cell); if (warm) { const gl = g.createRadialGradient(x + cell * .5, y + cell * .3, 4, x + cell * .5, y + cell * .45, cell * .75);
+        gl.addColorStop(0, '#ffe2a8'); gl.addColorStop(1, '#a8641e'); g.fillStyle = gl; g.fillRect(x, y, cell, cell); } }
+      if (kind === 1 || kind === 5) {                                               // blinds, part way down
+        const d = cell * (.25 + (i % 4) * .12);
+        for (let k = 6; k < d; k += 7) { g.fillStyle = lit ? (warm ? 'rgba(80,40,10,.55)' : '#000') : '#e7e2d6'; g.fillRect(x, y + k, cell, 5); }
+      } else if (kind === 2 || kind === 6) {                                        // curtains, drawn to the sides
+        const cc = ['#8e4b45', '#4d6b7a', '#c9b48a', '#6b7a4d'][i % 4];
+        g.fillStyle = lit ? (warm ? 'rgba(120,50,20,.7)' : '#000') : cc; g.fillRect(x, y, cell * .2, cell); g.fillRect(x + cell * .8, y, cell * .2, cell);
+      } else if (kind === 3 && !lit) {                                              // a plant on the sill
+        g.fillStyle = '#2e4a2a'; g.beginPath(); g.ellipse(x + cell * .7, y + cell * .82, cell * .13, cell * .1, 0, 0, 7); g.fill();
+      }
+      g.restore();
+      // the frame: a thin dark bead round the pane and a cross bar, painted in
+      g.fillStyle = lit ? '#000' : '#e8e4da'; g.fillRect(x, y, cell, 6); g.fillRect(x, y + cell - 6, cell, 6); g.fillRect(x, y, 6, cell); g.fillRect(x + cell - 6, y, 6, cell);
+      g.fillRect(x + cell / 2 - 2.5, y, 5, cell); g.fillRect(x, y + cell * .36, cell, 4);
+    }
+  };
+  const glassMap = mk(CW, (g) => paneDraw(g, false)), glassLit = mk(CW, (g) => paneDraw(g, true));
+  glassMap.wrapS = glassMap.wrapT = glassLit.wrapS = glassLit.wrapT = T.ClampToEdgeWrapping;
+  // a shop window: the shop behind it, shelves and a counter, with the street reflected over the top
+  const shop = mk(256, (g, s) => {
+    g.fillStyle = '#2a2f33'; g.fillRect(0, 0, s, s);
+    const back = g.createLinearGradient(0, 0, 0, s); back.addColorStop(0, '#6b6a62'); back.addColorStop(1, '#3a3631'); g.fillStyle = back; g.fillRect(0, s * .15, s, s * .85);
+    for (let k = 0; k < 3; k++) { g.fillStyle = '#5a4630'; g.fillRect(8, s * (.32 + k * .2), s - 16, 5);
+      for (let j = 0; j < 14; j++) { g.fillStyle = ['#c96b4a', '#e2c26a', '#6fa0b8', '#e8e2d0', '#7aa06a'][(j + k) % 5]; g.fillRect(12 + j * 17 + R() * 4, s * (.32 + k * .2) - 14 - R() * 6, 10, 14 + R() * 6); } }
+    g.fillStyle = '#4a3a2a'; g.fillRect(s * .55, s * .8, s * .4, s * .2);
+    const ref = g.createLinearGradient(0, 0, s, s); ref.addColorStop(0, 'rgba(210,228,240,.55)'); ref.addColorStop(.35, 'rgba(210,228,240,.08)');
+    ref.addColorStop(.55, 'rgba(255,255,255,.2)'); ref.addColorStop(.6, 'rgba(255,255,255,0)'); ref.addColorStop(1, 'rgba(210,228,240,.15)');
+    g.fillStyle = ref; g.fillRect(0, 0, s, s);
+  });
+  // one pane for the town's houses and shops: sky at the top, a soft streak, the room below
+  const pane = mk(128, (g, s) => {
+    const sky = g.createLinearGradient(0, 0, 0, s); sky.addColorStop(0, '#d9e7f1'); sky.addColorStop(.45, '#8aa6bf'); sky.addColorStop(.5, '#4d5f6e'); sky.addColorStop(1, '#2a333b');
+    g.fillStyle = sky; g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(s * .2, 0); g.lineTo(s * .38, 0); g.lineTo(s * .02, s); g.lineTo(-s * .16, s); g.fill();
+  });
+  const pv = (o) => { const m = std(o); m.color = C(0xffffff); return m; };
+  return {
+    brick: pv({ map: brick, vertexColors: true, roughness: .92 }),
+    stone: pv({ map: stone, vertexColors: true, roughness: .88 }),
+    glass: std({ map: glassMap, color: 0xffffff, roughness: .05, metalness: .25, env: 1.3, emissive: 0xffffff, emissiveMap: glassLit, emissiveIntensity: 0 }),
+    shop: std({ map: shop, color: 0xffffff, roughness: .06, metalness: .2, env: 1.1, emissive: 0xffd9a0, emissiveMap: shop, emissiveIntensity: 0 }),
+    pane,
+  };
+})();
+// the town's own glass gets the reflected sky too
+M.glass.map = FAC.pane; M.glass.color = C(0xc8d6e2); M.glass.needsUpdate = true;
+M.glassDead.map = FAC.pane; M.glassDead.color = C(0x8f9aa3); M.glassDead.needsUpdate = true;
+const FLOWG = new T.OctahedronGeometry(1, 0);              // a flower head: eight faces is plenty at this size
+const glassCell = (a, b) => { const c = Math.abs(Math.round(a * 3.1 + b * 7.7)) % 16; return [(c % 4) * .25, (c >> 2) * .25]; };
 /* ---------- the city, two blocks east of the river ---------- */
 const CITY = { x0: 236, x1: 370, z0: -54, z1: 54 };
 const TOWERS = [];   // every city building: climbing routes and rooftops read this
@@ -2183,7 +2304,12 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
   const tower = (x0, z0, x1, z1, h, wall, trim, name) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     const GROUND = 3.4;
-    cb.c(wall, boxG, mtx(cx, h / 2, cz, w, h, d));
+    {
+      const sd = (Math.abs(Math.round(cx) * 7 + Math.round(cz) * 13)) % 12, mat = sd % 3 === 1 ? FAC.stone : FAC.brick;
+      const tint = C(wall).multiplyScalar(mat === FAC.brick ? 1.62 : 1.42);
+      cb.add(mat, boxG, mtx(cx, h / 2, cz, w, h, d), w / 2, h, tint);
+      cb.add(mat, boxG, mtx(cx, h / 2, cz, w + .03, h, d - .2), d / 2, h, tint, .37);   // the side walls, so their courses keep their size
+    }
 
     // One face's worth of windows, spaced along `span`, placed by put(offset).
     const faceWindows = (span, put) => {
@@ -2194,15 +2320,27 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     for (let y = GROUND + 1.6; y < h - 1.5; y += 2.45) {
       faceWindows(w, (o, step) => {
         const ww = Math.min(1.5, step * .62);
-        cb.add(M.glass, boxG, mtx(cx + o, y, z1 + .04, ww, 1.35, .08));
-        cb.add(M.glass, boxG, mtx(cx + o, y, z0 - .04, ww, 1.35, .08));
+        { const [u, v] = glassCell(cx + o, y + z1 + .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z1 + .04, ww, 1.35, .08), .25, .25, undefined, u, v); }
+        { const [u, v] = glassCell(cx + o, y + z0 - .04); cb.add(FAC.glass, boxG, mtx(cx + o, y, z0 - .04, ww, 1.35, .08), .25, .25, undefined, u, v); }
         cb.c(trim, boxG, mtx(cx + o, y - .82, z1 + .05, ww + .3, .12, .12));   // sill
         cb.c(trim, boxG, mtx(cx + o, y - .82, z0 - .05, ww + .3, .12, .12));
+        if (y < GROUND + 1.6 + 2.45 * 3.5) {                                          // stone heads, on the floors you look at
+          cb.c(trim, boxG, mtx(cx + o, y + .84, z1 + .07, ww + .36, .22, .16));
+          cb.c(trim, boxG, mtx(cx + o, y + .84, z0 - .07, ww + .36, .22, .16));
+        }
       });
       faceWindows(d, (o, step) => {
         const ww = Math.min(1.5, step * .62);
-        cb.add(M.glass, boxG, mtx(x1 + .04, y, cz + o, .08, 1.35, ww));
-        cb.add(M.glass, boxG, mtx(x0 - .04, y, cz + o, .08, 1.35, ww));
+        { const [u, v] = glassCell(cz + o, y + x1 + .04); cb.add(FAC.glass, boxG, mtx(x1 + .04, y, cz + o, .08, 1.35, ww), .25, .25, undefined, u, v); }
+        if (y < GROUND + 1.6 + 2.45 * 3.5) for (const xf of [x1 + .06, x0 - .06]) {
+          cb.c(trim, boxG, mtx(xf, y - .82, cz + o, .14, .12, ww + .3));                 // sill
+          cb.c(trim, boxG, mtx(xf, y + .84, cz + o, .16, .22, ww + .36));                // stone head
+        }
+        { const [u, v] = glassCell(cz + o, y + x0 - .04); cb.add(FAC.glass, boxG, mtx(x0 - .04, y, cz + o, .08, 1.35, ww), .25, .25, undefined, u, v); }
+        if (false) for (const xf of [x1 + .06, x0 - .06]) {
+          cb.c(trim, boxG, mtx(xf, y - .82, cz + o, .14, .12, ww + .3));                 // sill
+          cb.c(trim, boxG, mtx(xf, y + .84, cz + o, .16, .22, ww + .36));                // stone head
+        }
       });
     }
     // Piers running the full height between the window columns, so the facade
@@ -2217,10 +2355,10 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
 
     // Ground floor: glazed, with a canopy over the pavement.
     cb.c(trim, boxG, mtx(cx, GROUND / 2, cz, w + .12, GROUND, d + .12));
-    cb.add(M.glass, boxG, mtx(cx, 1.85, z1 + .1, w - 1.6, 2.1, .1));
-    cb.add(M.glass, boxG, mtx(cx, 1.85, z0 - .1, w - 1.6, 2.1, .1));
-    cb.add(M.glass, boxG, mtx(x1 + .1, 1.85, cz, .1, 2.1, d - 1.6));
-    cb.add(M.glass, boxG, mtx(x0 - .1, 1.85, cz, .1, 2.1, d - 1.6));
+    cb.add(FAC.shop, boxG, mtx(cx, 1.85, z1 + .1, w - 1.6, 2.1, .1), (w - 1.6) / 3, 1);
+    cb.add(FAC.shop, boxG, mtx(cx, 1.85, z0 - .1, w - 1.6, 2.1, .1), (w - 1.6) / 3, 1);
+    cb.add(FAC.shop, boxG, mtx(x1 + .1, 1.85, cz, .1, 2.1, d - 1.6), (d - 1.6) / 3, 1);
+    cb.add(FAC.shop, boxG, mtx(x0 - .1, 1.85, cz, .1, 2.1, d - 1.6), (d - 1.6) / 3, 1);
     cb.c(0x2b2d30, boxG, mtx(cx, .36, cz, w + .2, .72, d + .2));      // plinth, knee height only
     cb.c(wall, boxG, mtx(cx, GROUND + .22, z1 + .55, w + .2, .18, 1.2));   // canopy, front
     cb.c(wall, boxG, mtx(cx, GROUND + .22, z0 - .55, w + .2, .18, 1.2));   // and back
@@ -2278,6 +2416,13 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
         }
         if ((seed + Math.round(o)) % 5 === 0)                                          // an air conditioner here and there
           cb.c(0xb9b6b0, boxG, mtx(cx + o, y - .66, z1 + .22, ww * .7, .42, .4));
+        if (fl === 0 && (seed + Math.round(o * 3)) % 3 === 0) for (const zf of [z1, z0]) {    // a window box of flowers
+          const sg = zf > cz ? 1 : -1;
+          cb.c(0x6b4f33, boxG, mtx(cx + o, y - .66, zf + sg * .26, ww + .1, .26, .3));
+          for (let k = 0; k < 5; k++) cb.c([0xd8434f, 0xf2c14e, 0xe98bb5, 0xf4f1ea, 0x9b6bd0][(k + Math.round(o)) % 5], FLOWG,
+            mtx(cx + o - ww / 2 + .15 + k * (ww - .3) / 4, y - .46, zf + sg * .28, .13, .11, .13));
+          cb.c(0x4f7a3a, boxG, mtx(cx + o, y - .5, zf + sg * .3, ww, .08, .22));
+        }
         if ((seed + Math.round(o) + fl) % 4 === 1)                                     // and a blind half drawn
           cb.c(0xd8d2c4, boxG, mtx(cx + o, y + .34, z1 + .07, ww - .1, .62, .03));
       });
@@ -2392,6 +2537,84 @@ let CITY_GROUP = null;  // everything the city district draws, so it can be swit
     ALLEYS.push({ x0: blk.x0, x1: blk.x1, z0: blk.z0 + depth, z1: blk.z1 - depth,
                   cx: (blk.x0 + blk.x1) / 2, cz: (blk.z0 + blk.z1) / 2, kind: 'yard' });
   });
+
+  // ---------- the canal ----------
+  { const seedKeep = seed;                                          // tree() draws from srand(): put it back afterwards
+    const QN = -49.4, QS = -57.8;                                    // the two quay edges; water between
+    const SEGS = [[236.6, 257.6], [266.4, 325.6], [334.4, 369.6]];  // water, between the bridges
+    road(262, -68, 262, -54, .034); road(330, -68, 330, -54, .034); // the avenues carry on over the water
+    for (const [a, b] of [[236, 257.6], [266.4, 325.6], [334.4, 370]]) walk(a, -46, b, -42);     // pavement along Canal Street's north side
+    for (const [a, b] of SEGS) {
+      F(b - a, QN - QS, M.water, (a + b) / 2, (QN + QS) / 2, .05, (b - a) / 8, 1);
+      F(b - a, 3.4, M.conc, (a + b) / 2, -47.7, .045, (b - a) / 3, 1);                 // the promenade
+      F(b - a, 4.2, M.conc, (a + b) / 2, -60, .045, (b - a) / 3, 1);                   // the towpath
+      for (const [zq, sg] of [[QN, 1], [QS, -1]]) {
+        cb.c(0x9c968c, boxG, mtx((a + b) / 2, .2, zq + sg * .3, b - a, .4, .6));        // stone coping
+        cb.c(0x5d5a55, boxG, mtx((a + b) / 2, .02, zq - sg * .35, b - a, .06, .7));     // the wet wall, seen down at the water
+        cb.c(0x1f2124, boxG, mtx((a + b) / 2, 1.18, zq + sg * .32, b - a, .07, .07));   // an iron railing
+        cb.c(0x1f2124, boxG, mtx((a + b) / 2, .75, zq + sg * .32, b - a, .04, .04));
+        for (let x = a + 1; x < b; x += 2) cb.c(0x1f2124, boxG, mtx(x, .78, zq + sg * .32, .06, .8, .06));
+        solid(a, b, zq + (sg > 0 ? 0 : -.6), zq + (sg > 0 ? .6 : 0), 1.2);
+      }
+    }
+    for (const x of [236.6, 369.6]) {                                // the canal's ends: a stone wall across
+      cb.c(0x9c968c, boxG, mtx(x, .55, (QN + QS) / 2, .7, 1.1, QN - QS + .6));
+      solid(x - .35, x + .35, QS - .3, QN + .3, 1.2);
+    }
+    for (const bx of [262, 330]) {                                   // the bridges: a deck, stone parapets, an arch under each side
+      F(8.8, QN - QS + 1.4, M.asph, bx, (QN + QS) / 2, .06, 2, 2);
+      for (const sx of [-1, 1]) {
+        cb.c(0xa39c90, boxG, mtx(bx + sx * 4.7, .6, (QN + QS) / 2, .6, 1.2, QN - QS + 3));
+        cb.c(0x8a847a, boxG, mtx(bx + sx * 4.7, 1.25, (QN + QS) / 2, .8, .12, QN - QS + 3.2));
+        solid(bx + sx * 4.7 - .3, bx + sx * 4.7 + .3, QS - 1.5, QN + 1.5, 1.3);
+        cb.c(0x8a847a, boxG, mtx(bx + sx * 4.42, .03, (QN + QS) / 2, .1, .06, QN - QS));
+      }
+      for (const zf of [QN, QS]) cb.c(0x8a847a, boxG, mtx(bx, -.05, zf, 9.4, .5, .4));
+    }
+    // narrowboats tied up along the quays: a long hull, a cabin with portholes, a tiller and a few pots
+    const BOATS = [[246, QN - 1.6, 0x2f5d50, 0x9a3a32], [289, QS + 1.6, 0x7a2e2a, 0x2f4858], [312, QN - 1.6, 0x2f4858, 0xe0b04a], [352, QS + 1.6, 0x3b3b5c, 0x9a3a32]];
+    for (const [bx, bz, hull, trim] of BOATS) {
+      const L = 13;
+      cb.c(0x1f2124, boxG, mtx(bx, .2, bz, L, .5, 2));
+      cb.c(hull, boxG, mtx(bx, .55, bz, L, .3, 2.04));
+      cb.c(hull, coneG, mtx(bx + L / 2 + .7, .45, bz, 1.04, 1.4, .7, 0, 0, -PI / 2));     // the bow
+      cb.c(0xe8e2d2, boxG, mtx(bx - .8, 1.15, bz, L * .66, .9, 1.7));                   // the cabin
+      cb.c(trim, boxG, mtx(bx - .8, 1.64, bz, L * .66 + .1, .1, 1.8));
+      for (let k = 0; k < 6; k++) for (const sz of [-1, 1]) cb.c(0x26313a, cylGeo(1, 1, 10), mtx(bx - 4.5 + k * 1.5, 1.2, bz + sz * .86, .18, .04, .18, PI / 2, 0, 0));
+      cb.c(0x6b4f33, boxG, mtx(bx - L / 2 + .3, 1.05, bz, .08, .9, .08));                // the tiller
+      for (let k = 0; k < 3; k++) { cb.c(0x9a5a3c, cylGeo(1, .8, 8), mtx(bx + 1 + k * 1.1, 1.8, bz + .3, .16, .25, .16));
+        cb.c([0xd8434f, 0xf2c14e, 0x4f7a3a][k], FLOWG, mtx(bx + 1 + k * 1.1, 2, bz + .3, .2, .16, .2)); }
+      cb.c(0x6b4f33, cylGeo(1, 1, 8), mtx(bx - 1, 2.0, bz - .3, .07, .7, .07));          // a chimney
+    }
+    // along the promenade: trees in iron grilles, benches facing the water, lamps
+    for (const [a, b] of SEGS) for (let x = a + 5; x < b - 3; x += 9) {
+      tree(x, -47.4, .62 + ((x * 7) % 5) * .04, true, cb);
+      cb.c(0x2b2d30, boxG, mtx(x, .05, -47.4, 1.4, .04, 1.4));
+      const bxx = x + 4.5;
+      if (bxx < b - 2) {
+        cb.c(0x6b4f33, boxG, mtx(bxx, .48, -48.4, 1.7, .08, .45)); cb.c(0x6b4f33, boxG, mtx(bxx, .78, -48.65, 1.7, .4, .06));
+        for (const sx of [-.75, .75]) cb.c(0x1f2124, boxG, mtx(bxx + sx, .3, -48.4, .07, .6, .5));
+        solid(bxx - .9, bxx + .9, -48.7, -48.15, .5);
+      }
+    }
+    for (const [a, b] of SEGS) for (let x = a + 9.5; x < b - 2; x += 18) {
+      cb.c(0x1f2124, cylGeo(1, 1, 8), mtx(x, 2, -46.6, .09, 4, .09));
+      cb.c(0x1f2124, boxG, mtx(x, 4.05, -46.6, .5, .1, .5));
+      cb.add(M.glass, boxG, mtx(x, 3.8, -46.6, .34, .42, .34));
+    }
+    // the far bank: a row of old warehouses, turned into lofts, looking over the water
+    const WH = [[237.5, 256.5, 9.5, 0x8a4f3c, 0x6b6258, "Bonded Warehouse"], [267.5, 289, 12.4, 0x9c5a43, 0xb8ae9c, "Malt House"],
+                [291, 324.5, 10.6, 0x7a4636, 0x9c968c, "Wharf Lofts"], [335.5, 351.5, 11.8, 0xa5644a, 0x6b6258, "Towpath Studios"],
+                [353.5, 369.5, 8.8, 0x87493a, 0xb8ae9c, "Lock Keeper's Yard"]];
+    for (const [a, b, h, wall, trim, nm] of WH) tower(a, -82, b, -65, h, wall, trim, nm);
+    for (const [a, b] of [[236, 257.6], [266.4, 325.6], [334.4, 370]]) walk(a, -65, b, -62.1);
+    F(134, 15, M.grav, 303, -91, .034, 30, 4);                       // the yard behind, where the lorries loaded
+    for (const [x, z] of [[244, -94], [258, -90], [282, -95], [300, -89], [318, -94], [344, -90], [362, -95]]) tree(x, z, .9 + ((x * 3) % 4) * .08, true, cb);
+    for (const x of [252, 296, 340]) {                               // a stack of crates and a pallet or two out back
+      cb.c(0x8a6a45, boxG, mtx(x, .5, -85, 1.6, 1, 1.2)); cb.c(0x9a7a52, boxG, mtx(x + .3, 1.35, -85, 1.1, .7, 1)); solid(x - .8, x + .8, -85.6, -84.4, 1.7);
+    }
+    seed = seedKeep;
+  }
 
   // ---------- wires between the roofs ----------
   for (const t of TOWERS) {
@@ -2623,6 +2846,19 @@ const pndMatWall = 0x6e7076, pndMatTrim = 0x4a4d53, pndFloor = 0x8d8f93, pndDuct
         }
       }
 
+    {
+      const seedKeep = seed, tb = new Batch();
+      for (const sz of [-8.3, 8.3, -29.8, 29.8]) for (let i = 0; i < 9; i++) {
+        const x = 238 + i * 14.5 + 7.25;
+        if (x > 366 || (x > 249 && x < 275) || (x > 317 && x < 343)) continue;
+        if (sz === 8.3 && x > 280 && x < 292) continue;                 // the bus shelter
+        tree(x, sz, .52 + (i % 3) * .05, true, tb);
+        tb.c(0x2b2d30, boxG, mtx(x, .17, sz, 1.2, .04, 1.2));             // the iron grille round the trunk
+        for (const [ox, oz] of [[.62, 0], [-.62, 0], [0, .62], [0, -.62]]) tb.c(0x8a8f96, boxG, mtx(x + ox, .1, sz + oz, oz ? 1.3 : .08, .2, oz ? .08 : 1.3));
+      }
+      tb.build(CITY_GROUP || scene);
+      seed = seedKeep;
+    }
     // a bus shelter on Maple
     {
       const bx = 286, bz = 8.6;
@@ -4399,17 +4635,48 @@ function mkFolk(o) {
 // its owner's group, so it follows them along the pavement by itself, and its
 // legs are stepped by the same animator the strays use.
 const dogWalkers = [];
+const LEAD_MATS = [0x9a2f2a, 0x2f4f7a, 0x1f2124, 0x2f6b4a, 0xb06a2a].map(c => { const m = std({ color: c, roughness: .6 }); m.side = T.DoubleSide; return m; });
+const _la = new T.Vector3(), _lb = new T.Vector3(), _lp = new T.Vector3(), _lt = new T.Vector3(), _s1 = new T.Vector3(), _s2 = new T.Vector3(), _up = new T.Vector3(0, 1, 0);
+function updLead(w) {
+  w.lead.visible = w.f.g.visible && (!CITY_GROUP || CITY_GROUP.visible || w.f.x < 200);
+  if (!w.lead.visible) return;
+  w.f.arms[0].localToWorld(_la.copy(w.hand));
+  w.d.head.localToWorld(_lb.set(0, -.05, -.06));                      // the collar, just behind and under the head
+  const dist = _la.distanceTo(_lb), sag = clamp(.1 + .26 * (1 - dist / 1.3), .05, .3) + Math.sin(TG * 3.1 + w.ph) * .015;   // a loose lead, a little bounce
+  const sway = Math.sin(TG * 2.6 + w.ph) * .03, W = .012;
+  for (let i = 0; i <= w.N; i++) {
+    const t = i / w.N, k = 4 * t * (1 - t);
+    _lp.lerpVectors(_la, _lb, t); _lp.y -= sag * k; _lp.x += sway * k; _lp.z += sway * .6 * k;
+    // the direction along the lead here, and two widths across it so it has some body from every side
+    const t2 = Math.min(1, t + .02), k2 = 4 * t2 * (1 - t2);
+    _lt.lerpVectors(_la, _lb, t2); _lt.y -= sag * k2; _lt.x += sway * k2; _lt.z += sway * .6 * k2; _lt.sub(_lp);
+    if (_lt.lengthSq() < 1e-8) _lt.set(1, 0, 0);
+    _s1.crossVectors(_lt, _up).normalize().multiplyScalar(W); _s2.crossVectors(_lt, _s1).normalize().multiplyScalar(W);
+    const o = i * 12, p = w.pos;
+    p[o] = _lp.x + _s1.x; p[o + 1] = _lp.y + _s1.y; p[o + 2] = _lp.z + _s1.z;
+    p[o + 3] = _lp.x - _s1.x; p[o + 4] = _lp.y - _s1.y; p[o + 5] = _lp.z - _s1.z;
+    p[o + 6] = _lp.x + _s2.x; p[o + 7] = _lp.y + _s2.y; p[o + 8] = _lp.z + _s2.z;
+    p[o + 9] = _lp.x - _s2.x; p[o + 10] = _lp.y - _s2.y; p[o + 11] = _lp.z - _s2.z;
+  }
+  w.lead.geometry.attributes.position.needsUpdate = true;
+  w.lead.geometry.computeVertexNormals();
+}
 function leashedDog(f, size, col, scruffy) {
   const d = buildAnimal({ species: 'dog', size, coat: scruffy ? 'scruffy' : 'clean', color: col });
-  d.g.position.set(.85, 0, -.5);
-  d.g.rotation.y = .14;
+  d.g.position.set(1.05, 0, .15);                                  // out to the side and a little ahead, with a metre of lead between
+  d.g.rotation.y = .1;
   f.g.add(d.g);
   shadows(d.g);
-  const lb = new Batch(), lg = new T.Group();
-  lb.c(0x6b4f33, boxG, mtx(.5, .74, -.22, .05, .05, 1.15, -.58, 0, .45));     // the lead, hand to collar
-  lb.build(lg);
-  f.g.add(lg);
-  dogWalkers.push({ f, d, px: f.x, pz: f.z, sp: 0 });
+  const N = 16, pos = new Float32Array((N + 1) * 4 * 3), idx = [];
+  for (let i = 0; i < N; i++) for (const o of [0, 2]) { const a = i * 4 + o, b = a + 4; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const lead = new T.Mesh(geo, LEAD_MATS[dogWalkers.length % LEAD_MATS.length]);
+  lead.frustumCulled = false; scene.add(lead);
+  // the hand: the bottom of the arm that is on the dog's side
+  const arm = f.arms[0], bb = new T.Box3();
+  arm.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox); } });
+  const hand = new T.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + .05, (bb.min.z + bb.max.z) / 2);
+  dogWalkers.push({ f, d, px: f.x, pz: f.z, sp: 0, lead, pos, N, hand, ph: dogWalkers.length * 1.7 });
   return d;
 }
 [[246, -8.2, 316, -8.2, 'kind', 'small', 0xb8926a, 0],
@@ -4441,6 +4708,7 @@ function updDogWalkers(dt) {
     w.px = w.f.x; w.pz = w.f.z;
     w.sp += (Math.min(sp, 8) - w.sp) * Math.min(1, dt * 7);
     animAnimal(w.d, dt, w.sp, 0, TG, w.sp < .3 ? 1 : .35, 0, 0);
+    updLead(w);
   }
 }
 
@@ -4475,6 +4743,19 @@ const dogOnly = () => S.species === 'dog', catOnly = () => S.species === 'cat', 
   [[pcx - 14, pcz - 6.2, 0], [pcx - 11.5, pcz - 6.2, 0], [pcx + 9, pcz - 6.2, 0], [pcx + 11.5, pcz - 6.2, 0],
    [pcx - 2, pcz - 6.2, 0], [pcx + 2, pcz - 6.2, 0]]
     .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 2 ? 'kind' : 'plain' }));
+  {                                                                     // the benches they sit on, two to a bench
+    const bb = new Batch();
+    for (const cxb of [pcx - 12.75, pcx + 10.25, pcx]) {
+      bb.c(0x6b4f33, boxG, mtx(cxb, .45, pcz - 6.2, 4, .09, .62));                 // seat
+      bb.c(0x6b4f33, boxG, mtx(cxb, .8, pcz - 6.55, 4, .5, .08, -.12, 0, 0));     // back
+      for (const ox of [-1.7, 0, 1.7]) {
+        bb.c(0x2f3237, boxG, mtx(cxb + ox, .22, pcz - 6.2, .08, .44, .55));
+        bb.c(0x2f3237, boxG, mtx(cxb + ox, .62, pcz - 6.58, .07, .4, .07));
+      }
+      solid(cxb - 2, cxb + 2, pcz - 6.6, pcz - 5.9, .5);
+    }
+    bb.build(CITY_GROUP || scene);
+  }
 }
 [{ name: 'Sal', x: 276, z: -9.9, face: 0, likes: anyone, food: 30, yes: 'One went on the floor. Go on, take it.', no: '', look: { style: 'cap', apron: true, shirt: 0xc23b2a } },
  { name: 'Pretzel man', x: 297, z: 9.9, face: Math.PI, likes: anyone, food: 26, yes: 'Here. Salt is bad for you anyway.', no: '', look: { style: 'balding', apron: true, shirt: 0x2f6f8c } },
@@ -4482,8 +4763,19 @@ const dogOnly = () => S.species === 'dog', catOnly = () => S.species === 'cat', 
 ].forEach(o => mkFolk(Object.assign({ kind: 'vendor' }, o)));
 [[127.3, -28, 0], [127.3, -26.4, PI], [127.3, -23.6, 0], [127.3, 11.7, 0], [127.3, 13.3, PI], [104.6, 10.6, 0], [110, 19.5, PI]]
   .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 3 ? 'kind' : 'plain' }));
-[[284.4, 9.15, 0], [287.6, 9.15, 0], [272, 8.2, Math.PI], [310, -8.2, 0]]
+[[284.4, 9.15, 0], [287.6, 9.15, 0], [273, 8.2, Math.PI], [299.6, -8.2, 0]]
   .forEach(([x, z, face], k) => mkFolk({ kind: 'sit', x, z, face, mood: k % 2 ? 'plain' : 'kind' }));
+{
+  const bb = new Batch();
+  for (const [x, z, face] of [[273.3, 8.2, Math.PI], [299.9, -8.2, 0]]) {
+    const back = face ? 1 : -1;                                           // the back is behind whoever sits there
+    bb.c(0x6b4f33, boxG, mtx(x, .45, z, 2.1, .09, .6));
+    bb.c(0x6b4f33, boxG, mtx(x, .8, z + back * .34, 2.1, .48, .08, back * -.12, 0, 0));
+    for (const ox of [-.9, .9]) { bb.c(0x2f3237, boxG, mtx(x + ox, .22, z, .08, .44, .55)); bb.c(0x2f3237, boxG, mtx(x + ox, .62, z + back * .36, .07, .4, .07)); }
+    solid(x - 1.05, x + 1.05, z - .35, z + .35, .5);
+  }
+  bb.build(CITY_GROUP || scene);
+}
 
 function scareFolk(f, heat) {
   if (f.kind !== 'walk' || f.run > 0) return;
@@ -5115,6 +5407,7 @@ function drawMap() {
 /* ---------- everything in the wider town, once per frame ---------- */
 let townT = 0;
 function updTown(dt) {
+  for (const c of GREEN_MESH) c.m.visible = Math.abs(P.x - c.x) < 225 && Math.abs(P.z - c.z) < 225;
   if (OLDHOME && !S.pound && !S.vet) {
     const dh = Math.hypot(P.x - OLDHOME.door.x, P.z - OLDHOME.door.z);
     if (HOME_HOLD > 0) HOME_HOLD -= dt;
@@ -8483,7 +8776,7 @@ function updSky(clock, demo) {
   sunCol.copy(sDay).lerp(sNight, n).lerp(sDusk, w * .8);
   sun.color.copy(sunCol).convertSRGBToLinear();
   sun.intensity = lerp(1.25, .3, n);
-  M.glass.emissiveIntensity = n * .9;
+  M.glass.emissiveIntensity = n * .9; FAC.glass.emissiveIntensity = n * 1.15; FAC.shop.emissiveIntensity = n * .55;
   M.lamp.emissiveIntensity = .1 + n * 2.4;
   lampGlowM.opacity = n * .85;
   const ek = lerp(1, .1, n);                                    // reflections fade with the daylight
@@ -9889,7 +10182,7 @@ addEventListener('pagehide', saveLocal);
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 
 // For testing and tinkering from the console.
-window.porch = { TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
