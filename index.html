@@ -101,16 +101,15 @@ ul{list-style:none}
 </style>
 <div id="flash" aria-hidden="true"></div><div id="fade" aria-hidden="true"></div>
 <header id="hud" hidden>
-  <div class="meters" role="img" aria-label="Food, health and standing">
-    <div class="meter" id="hungerMeter" title="Food"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 4h10c0 3-2 5-5 5S0 7 0 4z" fill="currentColor"/></svg></span><div class="bar"><i id="hungerFill"></i></div></div>
-    <div class="meter" id="healthRow" title="Health"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9.5C2 7.4 0 5.6 0 3.4 0 1.900 1.100.8 2.600.8 3.700.8 4.600 1.500 5 2.400 5.400 1.500 6.300.8 7.400.8 8.900.8 10 1.900 10 3.400c0 2.200-2 4-5 6.100z" fill="currentColor"/></svg></span><div class="bar"><i id="healthFill"></i></div></div>
-    <div class="meter" id="repRow" title="Standing"><span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l1.500 3.300 3.500.4-2.600 2.400.7 3.500L5 7.800 1.900 9.600l.7-3.500L0 3.700l3.500-.4z" fill="currentColor"/></svg></span><div class="bar"><i id="repFill"></i></div></div>
-  </div>
+  <button class="meters" id="meters" type="button" aria-label="Health, food and standing. Tap to see what they mean">
+    <div class="meter" id="healthRow"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9.5C2 7.4 0 5.6 0 3.4 0 1.900 1.100.8 2.600.8 3.700.8 4.600 1.500 5 2.400 5.400 1.500 6.300.8 7.400.8 8.900.8 10 1.900 10 3.400c0 2.200-2 4-5 6.100z" fill="currentColor"/></svg><b>Health</b><div class="bar"><i id="healthFill"></i></div></div>
+    <div class="meter" id="hungerMeter"><svg viewBox="0 0 10 10" aria-hidden="true"><g transform="rotate(-45 5 5)" fill="currentColor"><rect x="2" y="4" width="6" height="2"/><circle cx="1.700" cy="3.800" r="1.500"/><circle cx="1.700" cy="6.200" r="1.500"/><circle cx="8.300" cy="3.800" r="1.500"/><circle cx="8.300" cy="6.200" r="1.500"/></g></svg><b>Food</b><div class="bar"><i id="hungerFill"></i></div></div>
+    <div class="meter" id="repRow"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0l1.500 3.300 3.500.4-2.600 2.400.7 3.500L5 7.800 1.900 9.600l.7-3.500L0 3.700l3.500-.4z" fill="currentColor"/></svg><b>Standing</b><div class="bar"><i id="repFill"></i></div></div>
+  </button>
   <div id="obj"><button id="objline" type="button" aria-label="Objective. Tap for the map"><svg id="objA" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .5l4.500 11L6 9l-4.500 2.500z" fill="currentColor"/></svg><span id="objT"></span><span id="objD"></span></button></div>
-  <button id="btnFriends" class="icb" type="button" aria-label="Play with friends"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="8.500" cy="8" r="3.500"/><path d="M1.500 19c0-3.900 3.100-6.500 7-6.500s7 2.600 7 6.500z"/><circle cx="17" cy="9" r="2.700"/><path d="M17.300 19h5.200c0-3.200-2.300-5.500-5.400-5.500-.7 0-1.300.1-1.900.3 1.300 1.300 2.100 3.100 2.100 5.200z"/></svg><em id="frN" hidden></em></button>
-  <button id="btnNeighbors" class="icb" type="button" aria-label="Journal"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 </header>
 <div id="toast" role="status" aria-live="polite"></div>
+<button id="miniB" type="button" aria-label="Mini map. Tap for the whole town" hidden><canvas id="mini" width="288" height="288"></canvas></button>
 <div id="side" hidden><span id="objH"></span><canvas id="map" width="132" height="86" aria-label="Town map. Tap to close" hidden></canvas></div>
 <div id="alert" hidden role="status"></div>
 <button id="btnSay" class="icb" type="button" aria-label="Say something" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 4h16v11H11l-5 4.500V15H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
@@ -148,11 +147,13 @@ body.zooming #pad,body.zooming #stick,body.zooming #tgCard,body.zooming #side{op
   <button id="bPower" type="button" class="rb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M2 12h10M4 17h8M14 5l7 7-7 7"/></svg><span>Charge</span></button>
   <button id="bQuick" type="button" class="rb" aria-label="Quick emote"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20C6 15.500 3 12.500 3 8.800 3 6 5 4 7.500 4 9.500 4 11 5 12 7c1-2 2.500-3 4.500-3C19 4 21 6 21 8.800c0 3.700-3 6.700-9 11.200z"/></svg><span>Wag</span></button>
   <button id="bJump" type="button" class="jump" aria-label="Jump"><svg viewBox="5 0 54 60" aria-hidden="true"><g fill="#f2c53d" stroke="#141c2a" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"><path d="M32 58C20 49 10 41 10 31c0-6 5-10 10-10 5 0 9 3 12 7 3-4 7-7 12-7 5 0 10 4 10 10 0 10-10 18-22 27z"/><ellipse cx="13" cy="15" rx="5" ry="6.5" transform="rotate(-20 13 15)"/><ellipse cx="25.5" cy="8.5" rx="5" ry="6.5" transform="rotate(-7 25.5 8.5)"/><ellipse cx="38.5" cy="8.5" rx="5" ry="6.5" transform="rotate(7 38.5 8.5)"/><ellipse cx="51" cy="15" rx="5" ry="6.5" transform="rotate(20 51 15)"/></g><text x="32" y="39.5" text-anchor="middle" font-size="10" font-weight="800" fill="#2a1e05">JUMP</text></svg></button>
+    <button id="bSit" type="button" class="rb out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10M8 9l4 4 4-4M4 19h16"/></svg><span>Sit</span></button>
+    <button id="bVoice" type="button" class="rb out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10zM16 9c1.300 1.500 1.300 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/></svg><span>Bark</span></button>
+    <button id="bScent" type="button" class="rb out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span>Mark</span></button>
   <div id="rail">
     <button id="bEmote" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l3.500 3.500c3-1 6-1 9 0L20 4v9a8 8 0 0 1-16 0zM9 12v.5M15 12v.5M9.500 16c1.500 1.300 3.500 1.300 5 0"/></svg><span>Emotes</span></button>
-    <button id="bSit" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10M8 9l4 4 4-4M4 19h16"/></svg><span>Sit</span></button>
-    <button id="bVoice" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10zM16 9c1.300 1.500 1.300 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/></svg><span>Bark</span></button>
-    <button id="bScent" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span>Mark</span></button>
+    <button id="btnNeighbors" type="button" aria-label="Journal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/></svg><span>Journal</span></button>
+    <button id="btnFriends" type="button" aria-label="Invite friends to play"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500c0-3.600 2.900-6 6.500-6 1.500 0 2.800.4 3.900 1.100M18 13v7M14.500 16.500h7"/></svg><span>Invite</span><em id="frN" hidden></em></button>
   </div>
 </div>
 <div id="emotes" role="dialog" aria-label="Emotes" hidden><header><b>Emotes</b><i id="emoTip"></i><button id="emoX" type="button" aria-label="Close">&times;</button></header><div id="emoGrid"></div></div>
@@ -206,6 +207,48 @@ body.zooming #pad,body.zooming #stick,body.zooming #tgCard,body.zooming #side{op
 @media (orientation:landscape) and (max-height:480px) and (max-width:759px){#toast{left:12px;bottom:168px;transform:translateY(6px);max-width:calc(100% - 284px)}#toast.on{transform:none}}
 @media (orientation:landscape) and (max-height:350px){#rail{grid-template-columns:auto auto}#pad .use{right:76px;min-width:130px;width:calc(100% - 40px)}}
 #emotes{transition:opacity .2s}body.zooming #emotes{opacity:.12}
+/* ---- the tidy layout ---- */
+:root{--mm:92px}
+#hud{align-items:flex-start;padding-right:calc(var(--mm) + 16px)}
+.meters{gap:4px;padding:7px 9px 7px 8px;border:1px solid var(--line);border-radius:13px;background:rgba(16,24,38,.68);color:inherit;text-align:left}
+.meter{gap:5px;height:14px}.meter svg{width:12px;height:12px;flex:none}.meter b{width:49px;font:700 11px/1 var(--body);color:#f4f1ea;white-space:nowrap}
+.meter .bar{width:52px;height:9px;background:rgba(255,255,255,.17);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+#healthRow{color:#ff8a86}#healthRow i{background:linear-gradient(#ff8a86,#e4524f)}#hungerMeter{color:#ffc45e}#hungerMeter i{background:linear-gradient(#ffd689,#f0a02c)}#repRow{color:#9fc7ff}#repRow i{background:linear-gradient(#b9d6ff,#6aa3f2)}
+.meter.low b{color:#ffb3a5}.meter.low .bar{animation:mLow 1s ease-in-out infinite}@keyframes mLow{50%{box-shadow:0 0 0 2px rgba(255,120,100,.75)}}
+#objline{height:auto;min-height:34px;padding:6px 11px;border-radius:14px;text-align:left}#objT{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
+#miniB{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));width:var(--mm);height:var(--mm);padding:0;border:2px solid rgba(244,239,228,.75);border-radius:50%;overflow:hidden;background:#38502f;box-shadow:0 2px 10px rgba(8,12,20,.35);transition:opacity .2s}
+#miniB[hidden]{display:none}#mini{display:block;width:100%;height:100%}
+body.bigmap #miniB{visibility:hidden}body.zooming #miniB{opacity:.12}
+#side{top:calc(var(--mm) + 14px + env(safe-area-inset-top));padding:0 52px 0 10px}
+#alert{top:calc(80px + env(safe-area-inset-top))}
+#pad #rail{position:fixed;right:0;bottom:auto;top:calc(var(--mm) + 18px + env(safe-area-inset-top));z-index:31;grid-template-columns:none}
+#pad #rail em{position:absolute;right:1px;top:-3px;font:800 9px/1 var(--body);padding:2px 4px;border-radius:99px;background:var(--lamp);color:#2a1e05}
+#pad{height:calc(var(--u)*236)}
+#pad .rb.out{width:calc(var(--u)*52);height:calc(var(--u)*52)}#pad .rb.out .ic{width:calc(var(--u)*22);height:calc(var(--u)*22)}#pad .rb.out span{font-size:max(9px,calc(var(--u)*10))}#pad .rb.out:disabled{opacity:.5}
+#pad #bSit{right:calc(var(--u)*175);bottom:calc(var(--u)*134);color:#a6e3ac;border-color:rgba(143,209,150,.55)}#pad #bSit.on{background:rgba(74,140,82,.88);color:#fff}
+#pad #bVoice{right:calc(var(--u)*110);bottom:calc(var(--u)*181);color:#f7ead0;border-color:rgba(247,234,208,.45)}
+#pad #bScent{right:calc(var(--u)*39);bottom:calc(var(--u)*184);color:#8fe0da;border-color:rgba(127,214,208,.5)}
+#pad .use{right:0;width:max(100%,186px);bottom:calc(100% + 9px)}
+#emotes{right:47px;bottom:auto;top:calc(var(--mm) + 18px + env(safe-area-inset-top));width:236px;max-height:calc(100% - var(--mm) - 34px);overflow:auto;touch-action:pan-y;padding:6px;border-radius:15px}
+#emotes header{padding:1px 4px 5px;min-height:0}#emotes header b,#emoX{display:none}#emoTip{font-size:11.500px}
+#emoGrid{grid-template-columns:1fr 1fr;gap:4px}
+#emoGrid button{display:grid;grid-template-columns:22px 1fr;grid-template-rows:auto auto;column-gap:5px;justify-items:start;align-content:center;height:36px;padding:0 5px;border-radius:10px;font-size:12px;text-align:left}
+#emoGrid .ic{grid-row:1/3;align-self:center;width:19px;height:19px}#emoGrid small{font-size:9px;line-height:1.1;white-space:nowrap}
+#sayBox{right:47px;bottom:auto;top:calc(var(--mm) + 18px);width:min(250px,calc(100% - 60px))}
+body #tgCard{top:calc(var(--mm) + 16px + env(safe-area-inset-top))}
+body #panel{right:50px;width:min(350px,calc(100% - 60px))}
+@media (orientation:portrait) and (max-width:600px){body #tgCard{left:8px;right:52px;transform:none;min-width:0;max-width:none}body #panel{top:calc(8px + env(safe-area-inset-top));right:48px;width:calc(100% - 56px)}}
+@media (orientation:portrait) and (max-width:600px){#obj{position:fixed;left:9px;right:calc(var(--mm) + 16px);top:calc(79px + env(safe-area-inset-top));justify-content:flex-start}#objline{min-height:28px;padding:4px 10px}#objT{-webkit-line-clamp:1}
+#side{top:calc(var(--mm) + 24px + env(safe-area-inset-top))}body #tgCard{top:calc(var(--mm) + 24px + env(safe-area-inset-top))}#alert{left:150px;right:calc(var(--mm) + 14px);top:calc(8px + env(safe-area-inset-top));width:max-content;max-width:calc(100% - var(--mm) - 164px);padding:6px 9px;border-radius:12px;line-height:1.2;white-space:normal}}
+@media (orientation:portrait) and (max-width:349px){#alert{left:132px;max-width:calc(100% - var(--mm) - 144px);font-size:10.500px!important}}
+@media (max-width:349px){:root{--mm:80px}.meter .bar{width:40px}.meter b{width:47px;font-size:10.500px}#hud{gap:5px;padding-left:6px}#objline{font-size:11.500px;padding:5px 8px;gap:4px}}
+@media (min-width:760px) and (min-height:521px){:root{--mm:128px}#hud{padding-right:160px}.meter .bar{width:84px}}
+@media (orientation:landscape) and (max-height:520px){:root{--mm:88px}#hud{padding-right:calc(var(--mm) + 140px)}#side{top:calc(50px + env(safe-area-inset-top));padding:0 calc(var(--mm) + 16px) 0 150px}
+#pad #rail{top:0;right:calc(var(--mm) + 16px);grid-auto-flow:column;grid-template-columns:none!important;border-radius:0 0 13px 13px;border:1px solid rgba(255,255,255,.12);border-top:0;padding:1px 3px 3px}#pad #rail button{width:39px;height:36px}#pad #rail button::before{inset:0 0 -8px 0}
+#emotes{top:46px;right:calc(var(--mm) + 16px);width:min(440px,calc(100% - var(--mm) - 26px));max-height:calc(100% - 54px)}#emoGrid{grid-template-columns:repeat(4,1fr)}
+#sayBox{top:46px;right:calc(var(--mm) + 16px)}body #tgCard{top:calc(50px + env(safe-area-inset-top))}
+#pad .use{right:0;width:max(100%,186px);min-width:0;height:38px;bottom:calc(100% + 7px)}}
+@media (orientation:landscape) and (max-height:350px){:root{--mm:70px}#pad{--u:.78px;bottom:8px}#pad .use{right:0;width:max(100%,186px);height:34px;bottom:calc(100% + 6px)}}
 </style>
 
 <style>
@@ -5418,7 +5461,7 @@ function toast(msg, dur) {
 }
 function clearControls(el) {
   el.style.bottom = el.style.left = '';
-  const side = $('rail').getBoundingClientRect().left < $('pad').getBoundingClientRect().left - 20, rs = [...$('pad').children].filter(e => e.id !== 'rail' || side).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const rs = [...$('pad').children].filter(e => e.id !== 'rail').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   if (!rs.length) return;
   let m = el.getBoundingClientRect();
   const hits = () => rs.some(r => m.left < r.right + 4 && m.right > r.left - 4 && m.top < r.bottom + 4 && m.bottom > r.top - 4);
@@ -7222,11 +7265,23 @@ function drawMap() {
     return;
   }
   if (!mapOn) return;
-  const cv = $('map'), g = cv.getContext('2d');
+  const g = $('map').getContext('2d');
   g.setTransform(3, 0, 0, 3, 0, 0);
   g.clearRect(0, 0, 132, 86);
-  g.save();
   g.translate(-mapPan(), 0);
+  mapPaint(g);
+}
+function drawMini() {
+  const off = !S.started || !!S.vet || !!S.pound, B = $('miniB'); if (B.hidden !== off) B.hidden = off; if (off || mapOn) return;
+  const g = $('mini').getContext('2d'), K = 2.15 * 288 / 92, c = 144, X = mx(P.x), Z = mz(P.z);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#38502f'; g.fillRect(0, 0, 288, 288); g.setTransform(K, 0, 0, K, c - X * K, c - Z * K); g.imageSmoothingEnabled = true; mapPaint(g);
+  for (const v of VANS) { g.fillStyle = v.st === 'drive' ? '#f4f1ea' : '#ee4b3a'; g.strokeStyle = '#101826'; g.lineWidth = .7; g.beginPath(); g.rect(mx(v.x) - 1.5, mz(v.z) - 1.5, 3, 3); g.fill(); g.stroke(); if (v.st === 'chase') { g.fillStyle = '#ee4b3a'; g.beginPath(); g.arc(mx(v.off.x), mz(v.off.z), 1.8, 0, 7); g.fill(); } }
+  const m = currentMission(), mk = m && m.mark && m.mark(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (mk) { const dx = (mx(mk[0]) - X) * K, dz = (mz(mk[1]) - Z) * K, d = Math.hypot(dx, dz); if (d > 116) { const a = Math.atan2(dz, dx); g.save(); g.translate(c + Math.cos(a) * 118, c + Math.sin(a) * 118); g.rotate(a); g.fillStyle = '#ffc45e'; g.strokeStyle = '#101826'; g.lineWidth = 4; g.beginPath(); g.moveTo(18, 0); g.lineTo(-11, 14); g.lineTo(-11, -14); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
+  g.fillStyle = 'rgba(16,24,38,.7)'; g.font = '800 26px Figtree,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(16,24,38,.8)'; g.lineWidth = 6; g.strokeText('N', c, 30); g.fillText('N', c, 30);
+}
+function mapPaint(g) {
+  g.save();
   g.drawImage(mapBase, 0, 0, 194, 86);
   const m = currentMission(), mk = m && m.mark && m.mark();
   if (mk) {                                                          // where the current objective is
@@ -7470,12 +7525,13 @@ function railNext(r, sgn, wx, wz) {
 }
 function wireTry() {
   // Grounded on a roof, or already in the air off one: you can leap for a line.
-  if (S.species !== 'cat' || P.rail || P.busy > 0 || P.railCd > 0) return;
+  if (S.species !== 'cat' || P.rail || P.hop || P.busy > 0 || P.railCd > 0) return;
   if (!P.grounded && P.vy > 1.5) return;
   if (!(P.stickMag > .5)) return;
   for (const r of WIRES) {
     if (Math.abs(P.z - r.f) > 1.6 || Math.abs(P.y - r.top) > 1.9) continue;
     if (P.x < r.lo - 1.8 || P.x > r.hi + 1.8) continue;
+    if (P.x < r.lo + .7 && P.pushX < -.3 || P.x > r.hi - .7 && P.pushX > .3) continue;
     P.rail = { r, s: clamp(P.x, r.lo + .12, r.hi - .12), dir: 0, up: 0, x0: P.x, y0: P.y, z0: P.z, jx: 0, jy: 0 };
     const p = railPt(r, P.rail.s);
     P.head = Math.atan2(p[0] - P.x, p[1] - P.z);
@@ -7550,6 +7606,7 @@ function railMove(dt, ix, iy, mx, mz, mag) {
 function railJump() {
   const R = P.rail, r = R.r;
   if (R.up < 1) return;
+  if (perchJump(r)) { P.railCd = .5; SND.jump(); return; }
   P.rail = null; P.railCd = .5; P.sitting = false; P.grounded = false;
   SND.jump();
   if (P.stickMag > .12 && WIRES.includes(r)) { P.vy = P.jumpV; return; }
@@ -10655,26 +10712,29 @@ PLAY_RESET.push(() => { FISH.mesh.visible = false; FISH.ring.visible = false; BO
 
 const edgeStop = (x, z) => S.species === 'cat' && P.grounded && P.y > .9 && !(P.charge > 0) && !S.pound && !S.vet && P.y - floorAt(x, z, P.y) > .9;
 function perchDir() { if (P.stickMag > .3 && (P.pushX || P.pushZ)) return [P.pushX, P.pushZ]; return [Math.sin(P.head), Math.cos(P.head)]; }
-function perchJump() {                                  // true if it leapt or dropped
-  if (S.species !== 'cat' || !P.grounded || P.rail || P.hop || P.busy > 0 || S.pound || S.vet || P.y < .9) return false;
+function perchJump(rail) {                              // true if it leapt or dropped; from a rail it only ever leaps
+  if (S.species !== 'cat' || !P.grounded || (P.rail && !rail) || P.hop || P.busy > 0 || S.pound || S.vet || P.y < .9) return false;
   const [fx, fz] = perchDir(); let best = null, bs = 1e9;
-  const look = (q, top, rail) => {
+  const look = (q, top, onto) => {
+    if (rail && (onto === rail || q === rail.c)) return;
     const rise = top - P.y; if (rise > 2.9 || rise < -7) return;
     const m = Math.min(.32, (q.b - q.a) / 2), n = Math.min(.32, (q.d - q.c) / 2); if (Math.max(q.b - q.a, q.d - q.c) < .3) return;
-    let px = 0, pz = 0, h = 9; for (const r of [.6, 1.6, 2.8]) { const x = clamp(P.x + fx * r, q.a + m, q.b - m), z = clamp(P.z + fz * r, q.c + n, q.d - n), l = Math.hypot(x - P.x, z - P.z), al = l > .01 ? ((x - P.x) * fx + (z - P.z) * fz) / l : 0; if (al > .8 && l < h) { h = l; px = x; pz = z; } }
-    if (h > 4.4 - Math.max(0, rise) * .75 || h < .5) return;
+    let px = 0, pz = 0, h = 9; for (const r of rail ? [.6, 1.6, 2.8, 4.2] : [.6, 1.6, 2.8]) { const x = clamp(P.x + fx * r, q.a + m, q.b - m), z = clamp(P.z + fz * r, q.c + n, q.d - n), l = Math.hypot(x - P.x, z - P.z), al = l > .01 ? ((x - P.x) * fx + (z - P.z) * fz) / l : 0; if (al > .8 && l < h) { h = l; px = x; pz = z; } }
+    if (h > (rail ? 5.2 : 4.4) - Math.max(0, rise) * .75 || h < .5) return;
     const al = ((px - P.x) * fx + (pz - P.z) * fz) / h; if (Math.abs(rise) < .5 && !gap(px, pz, h)) return;                      // it can simply walk there
     const s = h + (1 - al) * 7 + Math.max(0, -rise - .6) * .6; if (s >= bs) return;
-    if (floorAt(px, pz, top + .1) < top - .12 || blocked(px, pz, top, .1, false, NaN, NaN)) return;                                  // something else stands on that spot
+    if (!q.wire && (floorAt(px, pz, top + .1) < top - .12 || blocked(px, pz, top, .1, false, NaN, NaN))) return;                                  // something else stands on that spot
     const hi = Math.max(P.y, top) + .35; for (const u of [.3, .6, .85]) if (blocked(lerp(P.x, px, u), lerp(P.z, pz, u), hi, .06, false, NaN, NaN)) return;      // and nothing in the way
-    bs = s; best = { x: px, z: pz, top, rail };
+    bs = s; best = { x: px, z: pz, top, rail: onto };
   };
   const gap = (x, z, h) => { for (let e = .15; e < h; e += .15) if (P.y - floorAt(P.x + (x - P.x) * e / h, P.z + (z - P.z) * e / h, P.y) > .9) return true; return false; };
-  for (const L of [cols, plats]) for (const c of L) { if (c.off || c.top > 60 || c.a > P.x + 5 || c.b < P.x - 5 || c.c > P.z + 5 || c.d < P.z - 5) continue; const x = clamp(P.x + fx, c.a, c.b), z = clamp(P.z + fz, c.c, c.d); look(c, c.fn ? topOf(c, x, z) : c.top, c.rail); }
+  for (const L of [cols, plats]) for (const c of L) { if (c.off || c.top > 60 || c.a > P.x + 6 || c.b < P.x - 6 || c.c > P.z + 6 || c.d < P.z - 6) continue; const x = clamp(P.x + fx, c.a, c.b), z = clamp(P.z + fz, c.c, c.d); look(c, c.fn ? topOf(c, x, z) : c.top, c.rail); }
+  if (rail) for (const w of WIRES) if (w !== rail) { const X = w.ax === 'x'; look({ a: X ? w.lo : w.f - .04, b: X ? w.hi : w.f + .04, c: X ? w.f - .04 : w.lo, d: X ? w.f + .04 : w.hi, wire: 1 }, w.top, w); }
   if (best) {
     if (best.rail) { const r = best.rail; P.rail = { r, s: clamp(r.ax === 'x' ? best.x : best.z, r.lo + .12, r.hi - .12), dir: 0, up: 0, x0: P.x, y0: P.y, z0: P.z, jx: 0, jy: 0 }; P.sitting = false; P.grounded = false; P.vy = 0; return true; }
-    P.hop = leapPlan(best.x, best.top, best.z); P.sitting = false; return true;
+    P.rail = null; P.hop = leapPlan(best.x, best.top, best.z); P.sitting = false; return true;
   }
+  if (rail) return false;
   for (let e = .05; e < 1.25; e += .1) {                 // nothing to leap to: is this the edge?
     const x = P.x + fx * e, z = P.z + fz * e; if (blocked(x, z, P.y, .05, false, P.x, P.z)) break;
     if (P.y - floorAt(x, z, P.y) <= .9) continue;
@@ -10873,7 +10933,7 @@ function emoDraw() {
   const g = $('emoGrid'); if (!g) return;
   g.innerHTML = Object.keys(EMOTES).map(id => { const D = EMOTES[id]; return `<button type="button" data-e="${id}"${id === 'show' ? ' id="bTrick"' : ''} style="--c:${EMO_COL[D[3]]}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${EMO_ICO[id]}</svg>${emoName(id)}<small>${D[2]}</small></button>`; }).join('');
 }
-function emoOpen(on) { const e = $('emotes'); on = on === undefined ? e.hidden : on; e.hidden = !on; $('pad').style.visibility = on ? 'hidden' : ''; $('bEmote').setAttribute('aria-expanded', on); if (on) { if (!$('emoGrid').children.length) emoDraw(); emoUi(1); } }
+function emoOpen(on) { const e = $('emotes'); on = on === undefined ? e.hidden : on; e.hidden = !on; $('bEmote').setAttribute('aria-expanded', on); if (on) { if (!$('emoGrid').children.length) emoDraw(); emoUi(1); } }
 function emoUi(dt) {                                    // cooldowns, the quick button, and the glow that says "now"
   const set = (id, v) => $(id).style.setProperty('--cd', clamp(v, 0, 1).toFixed(3));
   set('bPower', S.powerCd / (S.species === 'dog' ? 4 : 12)); set('bAttack', S.atkCd / .65); set('bWarn', S.warnCd / 1.7);
@@ -10886,7 +10946,7 @@ function emoUi(dt) {                                    // cooldowns, the quick 
   const id = EMO.hint || last, b = $('bQuick'); if (EMO.slot !== id) { EMO.slot = id; b.querySelector('.ic').innerHTML = EMO_ICO[id]; b.lastElementChild.textContent = emoName(id).split(' ').pop().replace(/^./, c => c.toUpperCase()); b.setAttribute('aria-label', 'Emote: ' + emoName(id)); }
   const cdOf = q => EMOTES[q][5] ? (EMO.cd[q] || 0) / EMOTES[q][5] : S.trickCd / 2.4;
   set('bQuick', cdOf(id)); b.classList.toggle('hot', !!EMO.hint);
-  if (!$('emotes').hidden) { for (const e of $('emoGrid').children) { const q = e.dataset.e, c = clamp(cdOf(q), 0, 1); e.style.setProperty('--cd', c.toFixed(3)); e.disabled = c > 0; e.classList.toggle('best', q === EMO.hint); } const T0 = EMO.hint ? emoName(EMO.hint) + ' would help right now' : ''; if ($('emoTip').textContent !== T0) $('emoTip').textContent = T0; }
+  if (!$('emotes').hidden) { for (const e of $('emoGrid').children) { const q = e.dataset.e, c = clamp(cdOf(q), 0, 1); e.style.setProperty('--cd', c.toFixed(3)); e.disabled = c > 0; e.classList.toggle('best', q === EMO.hint); } const T0 = EMO.hint ? emoName(EMO.hint) + ' would help right now' : 'Pick an emote'; if ($('emoTip').textContent !== T0) $('emoTip').textContent = T0; }
 }
 function sit() {
   if (!S.started || S.paused || P.busy > 0 || !P.grounded) return;
@@ -11615,7 +11675,7 @@ function viewSpace() {                                          // the open stri
   const hud = r('hud'), card = r('tgCard'), pad = r('pad'), talk = r('stTalk');
   VIEW.top = Math.max(hud ? hud.bottom : 0, card && card.top < VH * .4 ? card.bottom : 0) + 6;
   VIEW.bot = VH - 14;
-  if (pad && pad.left < VW / 2 + 30) VIEW.bot = pad.top - 58;                                      // a phone held upright (the stick follows the thumb, so it does not count)
+  if (pad && pad.left < VW / 2 + 30) VIEW.bot = pad.top - 60;                                      // a phone held upright (the stick follows the thumb, so it does not count)
   if (talk && talk.top > VIEW.top + 120 && talk.left < VW / 2 && talk.right > VW / 2) VIEW.bot = Math.min(VIEW.bot, talk.top - 8);
 }
 function viewClear(dt) {
@@ -11813,6 +11873,7 @@ function drawHud() {
   const al = $('alert');
   al.hidden = !S.alert;
   if (S.alert) { al.textContent = ALERT_SHORT(); al.classList.toggle('hot', S.alert > 1); }
+  drawMini();
   const b = $('bUse');
   b.disabled = !ctx;
   const label = ctx ? ctx.label : 'Nothing nearby';
@@ -11992,7 +12053,7 @@ $('btnAgain').addEventListener('click', () => {
   $('friends').hidden = $('btnSay').hidden = $('sayBox').hidden = true;
   S.started = false; S.paused = false;
   $('ending').hidden = true; $('hud').hidden = true; $('pad').hidden = true; $('emotes').hidden = true; $('stickZone').hidden = true; $('panel').hidden = true;
-  $('side').hidden = true; $('alert').hidden = true; SND.engine(0, 0);
+  $('side').hidden = true; $('miniB').hidden = true; $('alert').hidden = true; SND.engine(0, 0);
   $('sense').classList.remove('on');
   labels.querySelectorAll('.tag').forEach(t => { t.style.display = 'none'; });
   camera.fov = baseFov; camera.updateProjectionMatrix();
@@ -12000,7 +12061,7 @@ $('btnAgain').addEventListener('click', () => {
   makerBuild();
   offerResume();
 });
-$('btnNeighbors').addEventListener('click', () => togglePanel());
+$('btnNeighbors').addEventListener('click', () => { emoOpen(false); togglePanel(); });
 $('btnClose').addEventListener('click', () => togglePanel(false));
 $('btnSound').addEventListener('click', () => { $('btnSound').setAttribute('aria-pressed', SND.toggle() ? 'true' : 'false'); });
 document.addEventListener('click', () => { if (S.started) SND.init(); }, true);      // browsers only let audio start from a tap
@@ -12471,7 +12532,9 @@ $('jbody').addEventListener('click', e => {
 
 /* ---------- the slim top line: objective, arrow and distance; the map comes out when you ask for it ---------- */
 let mapOn = false, objOpenT = 0, objLast = '';
-function toggleMap(on) { mapOn = on === undefined ? !mapOn : on; objOpenT = 0; drawObjective(); drawMap(); }
+$('miniB').addEventListener('click', () => toggleMap(true));
+$('meters').addEventListener('click', () => toast('Health: at zero you wake at the vet. Food: runs down as you move, and you slow when it is empty. Standing: how much the town likes you.', 7));
+function toggleMap(on) { mapOn = on === undefined ? !mapOn : on; document.body.classList.toggle('bigmap', mapOn); objOpenT = 0; drawObjective(); drawMap(); }
 $('objline').addEventListener('click', () => toggleMap());
 $('map').addEventListener('click', () => toggleMap(false));
 const ALERT_SHORT = () => cop.down > 0 ? 'Officer is down' : cop.state === 'chase' ? 'Animal control! Run' : cop.state === 'approach' ? 'He has seen you' : cop.state === 'search' ? 'He is looking for you' : `Animal control ${Math.round(Math.hypot(cop.x - P.x, cop.z - P.z))} m`;
@@ -13505,7 +13568,7 @@ const STORY = (() => {
   function placeBox() {
     const rect = id => { const e = $(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };     // (fixed elements have no offsetParent: go by their size on screen)
     let pr = rect('pad'); const ur = rect('bUse'), sr = rect('stick');
-    { const rl = rect('rail'); if (pr && rl && rl.left < pr.left - 20) pr = { left: rl.left, top: Math.min(rl.top, pr.top), width: pr.width }; }
+    { const t3 = rect('bSit'); if (pr && t3) pr = { left: Math.min(pr.left, t3.left), top: pr.top, width: pr.width }; }
     if (pr && ur) pr = { left: Math.min(pr.left, ur.left), top: Math.min(pr.top, ur.top), width: pr.width };
     let w = Math.min(440, innerWidth - 24), left = (innerWidth - w) / 2, bottom = 204;
     if (pr) {
@@ -14338,7 +14401,7 @@ const NATURE = (() => {
   return { GR, herd, tick(dt) { if (S.pound || S.vet || S.jail) return; for (const f of tick) f(dt); } };
 })();
 propFinish();
-window.porch = { mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
