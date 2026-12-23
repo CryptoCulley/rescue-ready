@@ -133,20 +133,80 @@ ul{list-style:none}
 @media (max-width:369px){#stick{left:2px}#pad{right:6px}}
 body:has(#tgCard[style*="block"]) #objH{visibility:hidden}
 #pad,#stick,#hud,#tgCard,#side{transition:opacity .2s}
+#pad #bScent{align-self:end}
+#pad button.jump,#pad button.jump:active{grid-column:2/-1;height:112px;padding:0;background:none;border:0;border-radius:28px;-webkit-tap-highlight-color:transparent}
+#pad .jump svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 5px rgba(8,12,20,.45));transition:transform .09s;font-family:inherit;pointer-events:none}
+#pad .jump:active svg{transform:scale(.91);filter:brightness(1.12) drop-shadow(0 1px 2px rgba(8,12,20,.5))}
+@media (max-height:480px){#pad button{height:42px}#pad button.jump,#pad button.jump:active{height:84px}}
 body.zooming #pad,body.zooming #stick,body.zooming #tgCard,body.zooming #side{opacity:.12}
 </style>
 <div id="stickZone" hidden><div id="stick"><div id="knob"></div></div></div>
 <div id="pad" hidden>
   <button id="bUse" type="button" class="use" disabled>Nothing here</button>
-  <button id="bPower" type="button">Charge</button>
-  <button id="bAttack" type="button">Bite</button>
-  <button id="bVoice" type="button">Bark</button>
-  <button id="bSit" type="button">Sit</button>
-  <button id="bWarn" type="button">Growl</button>
-  <button id="bTrick" type="button">Trick</button>
-  <button id="bScent" type="button">Scent</button>
-  <button id="bJump" type="button" class="jump">Jump</button>
+  <button id="bAttack" type="button" class="rb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8c4-3.500 14-3.500 18 0l-2.500 4L16 8.500 13.500 13 12 8.500 10.500 13 8 8.500 5.500 12zM4 17.500l3-3 2.500 3 2.500-3.500 2.500 3.500 2.500-3 3 3"/></svg><span>Bite</span></button>
+  <button id="bWarn" type="button" class="rb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500l9.500 16.500h-19zM12 9.500v5M12 17.200v.1"/></svg><span>Growl</span></button>
+  <button id="bPower" type="button" class="rb"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8M2 12h10M4 17h8M14 5l7 7-7 7"/></svg><span>Charge</span></button>
+  <button id="bQuick" type="button" class="rb" aria-label="Quick emote"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20C6 15.500 3 12.500 3 8.800 3 6 5 4 7.500 4 9.500 4 11 5 12 7c1-2 2.500-3 4.500-3C19 4 21 6 21 8.800c0 3.700-3 6.700-9 11.200z"/></svg><span>Wag</span></button>
+  <button id="bJump" type="button" class="jump" aria-label="Jump"><svg viewBox="5 0 54 60" aria-hidden="true"><g fill="#f2c53d" stroke="#141c2a" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"><path d="M32 58C20 49 10 41 10 31c0-6 5-10 10-10 5 0 9 3 12 7 3-4 7-7 12-7 5 0 10 4 10 10 0 10-10 18-22 27z"/><ellipse cx="13" cy="15" rx="5" ry="6.5" transform="rotate(-20 13 15)"/><ellipse cx="25.5" cy="8.5" rx="5" ry="6.5" transform="rotate(-7 25.5 8.5)"/><ellipse cx="38.5" cy="8.5" rx="5" ry="6.5" transform="rotate(7 38.5 8.5)"/><ellipse cx="51" cy="15" rx="5" ry="6.5" transform="rotate(20 51 15)"/></g><text x="32" y="39.5" text-anchor="middle" font-size="10" font-weight="800" fill="#2a1e05">JUMP</text></svg></button>
+  <div id="rail">
+    <button id="bEmote" type="button" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l3.500 3.500c3-1 6-1 9 0L20 4v9a8 8 0 0 1-16 0zM9 12v.5M15 12v.5M9.500 16c1.500 1.300 3.500 1.300 5 0"/></svg><span>Emotes</span></button>
+    <button id="bSit" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10M8 9l4 4 4-4M4 19h16"/></svg><span>Sit</span></button>
+    <button id="bVoice" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10zM16 9c1.300 1.500 1.300 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/></svg><span>Bark</span></button>
+    <button id="bScent" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg><span>Mark</span></button>
+  </div>
 </div>
+<div id="emotes" role="dialog" aria-label="Emotes" hidden><header><b>Emotes</b><i id="emoTip"></i><button id="emoX" type="button" aria-label="Close">&times;</button></header><div id="emoGrid"></div></div>
+<style>
+#pad{--u:1px;display:block;width:calc(var(--u)*204);height:calc(var(--u)*182);right:10px;bottom:14px}
+#pad[hidden]{display:none}
+#pad button,#emotes button{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#pad .rb{position:absolute;display:grid;place-content:center;justify-items:center;gap:1px;padding:0;border-radius:50%;overflow:hidden;font-size:max(9.500px,calc(var(--u)*11));background:rgba(16,24,38,.66);color:#f4efe4;border:1.500px solid rgba(255,255,255,.2);box-shadow:0 2px 8px rgba(8,12,20,.28);transition:transform .08s,box-shadow .2s}
+#pad .rb:active,#rail button:active{transform:scale(.92)}
+#pad .rb .ic{width:calc(var(--u)*25);height:calc(var(--u)*25)}
+#pad .rb::after{content:"";position:absolute;inset:-2px;border-radius:50%;pointer-events:none;background:conic-gradient(rgba(6,10,18,.66) calc(var(--cd,0)*1turn),transparent 0)}
+#pad .rb:disabled{opacity:1}
+#pad #bAttack{right:calc(var(--u)*130);bottom:0;width:calc(var(--u)*74);height:calc(var(--u)*74);background:rgba(190,62,44,.86);border-color:rgba(255,190,175,.55)}
+#pad #bAttack .ic{width:calc(var(--u)*31);height:calc(var(--u)*31)}
+#pad #bWarn{right:calc(var(--u)*119);bottom:calc(var(--u)*83);width:calc(var(--u)*62);height:calc(var(--u)*62);color:#ffcf74;border-color:rgba(255,196,94,.6)}
+#pad #bPower{right:calc(var(--u)*56);bottom:calc(var(--u)*124);width:calc(var(--u)*58);height:calc(var(--u)*58);color:#a9d2ff;border-color:rgba(159,199,255,.5)}
+#pad #bQuick{right:0;bottom:calc(var(--u)*120);width:calc(var(--u)*50);height:calc(var(--u)*50);color:#f5a9cb;border-color:rgba(233,139,181,.5)}
+#pad #bQuick .ic{width:calc(var(--u)*22);height:calc(var(--u)*22)}#pad #bQuick span{font-size:max(8.500px,calc(var(--u)*9))}
+#pad .rb.hot{animation:rbHot 1s ease-in-out infinite}
+@keyframes rbHot{50%{box-shadow:0 0 0 4px rgba(255,196,94,.42),0 2px 10px rgba(8,12,20,.3)}}
+@media (prefers-reduced-motion:reduce){#pad .rb.hot{animation:none;box-shadow:0 0 0 3px rgba(255,196,94,.6)}}
+#pad button.jump,#pad button.jump:active{position:absolute;right:calc(var(--u)*-2);bottom:calc(var(--u)*-2);width:calc(var(--u)*126);height:calc(var(--u)*118)}
+#pad .use{position:absolute;right:0;bottom:calc(100% + 9px);width:max(100%,200px);height:46px;border-radius:15px;box-shadow:0 2px 10px rgba(8,12,20,.3)}
+#rail{position:absolute;right:var(--edge,-10px);bottom:calc(100% + 64px);display:grid;gap:1px;padding:3px 1px 3px 3px;border-radius:13px 0 0 13px;background:rgba(16,24,38,.42);border:1px solid rgba(255,255,255,.12);border-right:0}
+#pad #rail button{position:relative;display:grid;place-content:center;justify-items:center;gap:1px;width:39px;height:37px;padding:0;border:0;border-radius:10px;background:none;color:#f4efe4;font-size:8.500px;font-weight:700}
+#pad #rail button::before{content:"";position:absolute;inset:0 0 0 -9px}
+#pad #rail button:active{background:rgba(255,255,255,.18)}#pad #rail button:disabled{opacity:.4}
+#pad #rail .ic{width:17px;height:17px}#pad #rail #bEmote{color:#ffd27a}#pad #rail #bEmote[aria-expanded=true]{background:rgba(255,196,94,.24)}#pad #rail #bSit.on{background:rgba(134,196,139,.3)}
+#pad #rail #btnSay{position:relative;inset:auto;border-radius:10px;box-shadow:none}#pad #rail #btnSay svg{width:17px;height:17px}#pad #rail #btnSay[hidden]{display:none}
+#sayBox{right:74px;bottom:calc(14px + 250px)}
+#emotes{position:fixed;right:10px;bottom:14px;z-index:32;width:min(372px,calc(100% - 20px));padding:9px;border-radius:20px;background:rgba(18,25,38,.95);border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.45)}
+#emotes[hidden]{display:none}
+#emotes header{display:flex;align-items:center;gap:9px;padding:0 0 7px 6px}#emotes header b{font:800 16px 'Bricolage Grotesque',Figtree,sans-serif}
+#emoTip{flex:1;font-style:normal;font-size:12px;line-height:1.25;color:#ffd27a}#emoX{width:40px;height:34px;border:0;border-radius:11px;background:rgba(255,255,255,.1);color:inherit;font-size:21px;line-height:1}
+#emoGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#emoGrid button{position:relative;overflow:hidden;display:grid;justify-items:center;align-content:center;gap:1px;height:71px;padding:3px 2px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:rgba(255,255,255,.07);color:#f4efe4;font-weight:700;font-size:12px;line-height:1.15;touch-action:manipulation}
+#emoGrid button:active{background:rgba(255,255,255,.2)}#emoGrid button:disabled{opacity:1;color:#9aa1ad}
+#emoGrid button::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:calc(var(--cd,0)*100%);background:rgba(255,255,255,.45)}
+#emoGrid .ic{width:22px;height:22px;color:var(--c)}#emoGrid small{font-weight:600;font-size:10px;color:#b9c0cb}
+#emoGrid button.best{border-color:#ffc45e;background:rgba(255,196,94,.17)}
+@media (max-width:369px),(max-height:600px){#pad{--u:.87px}}
+@media (max-width:600px){#pad .rb{height:auto}#pad .use{background:var(--lamp)}#pad .use:disabled{background:none}#toast{max-width:calc(100% - 136px)}}
+@media (max-width:349px){#pad{right:4px;--edge:-4px}#emoGrid button{font-size:11px}}
+@media (min-width:760px) and (min-height:700px){#pad{--u:1.180px;--edge:-22px;right:22px;bottom:22px}}
+@media (orientation:landscape) and (max-height:520px){#pad{--u:.900px;bottom:12px}#pad .use{width:max(100%,190px);height:42px}
+#pad .use{right:36px;width:calc(100% - 36px);min-width:150px}
+#rail{bottom:calc(100% + 4px);padding:2px 1px 2px 2px;gap:0}#pad #rail button{width:38px;height:clamp(33px,calc((100vh - 240px)/4),37px)}#rail:has(#btnSay:not([hidden])){grid-template-columns:auto auto}
+#toast{max-width:min(380px,calc(100% - 450px))}#sayBox{right:206px;bottom:14px}
+#emotes{width:min(560px,calc(100% - 180px));padding:7px}#emotes header{padding-bottom:5px}#emoGrid{grid-template-columns:repeat(6,1fr);gap:5px}#emoGrid button{height:62px}}
+@media (orientation:landscape) and (max-height:480px){#toast{left:calc(50% - 24px);max-width:min(380px,calc(100% - 376px))}}
+@media (orientation:landscape) and (max-height:480px) and (max-width:759px){#toast{left:12px;bottom:168px;transform:translateY(6px);max-width:calc(100% - 284px)}#toast.on{transform:none}}
+@media (orientation:landscape) and (max-height:350px){#rail{grid-template-columns:auto auto}#pad .use{right:76px;min-width:130px;width:calc(100% - 40px)}}
+#emotes{transition:opacity .2s}body.zooming #emotes{opacity:.12}
+</style>
 
 <style>
 #panel{position:fixed;top:calc(50px + env(safe-area-inset-top));right:10px;width:min(350px,calc(100% - 20px));max-height:calc(100% - 72px);overflow:auto;touch-action:pan-y;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 14px 16px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -4510,8 +4570,9 @@ const REAL = { live: new Set(), src: {}, hide: 31, wait: [], cfg: {
   raccoon: { url: 'assets/raccoon.glb', s: .84, snug: .9, nt: .3, wag: 'x', tail: .5, eyes: [[.415, .3, .125], [.425, .3, .02]], er: .016, coat: [.2, .9, 9, 10, 2] },
   deer: { url: 'assets/deer.glb', s: 1.5, snug: .9, nt: .2, wag: 'y', tail: .2, yaw: .7, eye: [.39, .82, -.1], gap: .07, turn: 0, eyes: [[.39, .82, -.13], [.39, .82, -.06]], er: .012, coat: [.2, .9, 9, 10, 2] },
   longhair: { url: 'assets/longhair.glb', s: .63, snug: 0.74, nt: .25, wag: 'x', tail: .5, yaw: -.72, eyes: [[.415, .6158, -.1237], [.3306, .6177, -.1676]], er: .0205, coat: [.336, .9, 9, 10, 2] } }, town: [], near: 5 };
+const JAWS = { boxer: [0, -8.6, 6.5, -9.2], retriever: [0, -8.4, 8.8, -8.9], shepherd: [-.5, -7.6, 7.6, -8.1], terrier: [0, -9, 6.5, -9.5], pug: [-1, -9.6, 5, -9.9], sphynx: [1, -8.4, 7, -8.5], tabby: [.6, -8.3, 5, -8.3], siamese: [0, -7, 4.6, -7], tuxedo: [1, -7.9, 5.6, -7.7], raccoon: [1.5, -6.3, 9, -6.1], longhair: [2.6, -8.5, 5, -8.5] };
 for (const k in REAL.cfg) {
-  const c = REAL.cfg[k]; c.neck = c.neck || 'Head_0'; c.skull = c.skull || 'Head_1'; c.paw = c.paw || 3; c.z = 0;
+  const c = REAL.cfg[k]; if (JAWS[k] && c.eyes) { const [a, b] = c.eyes, l = Math.hypot(b[0] - a[0], b[2] - a[2]), q = b[2] < a[2] ? 1 : -1, J = JAWS[k].map(v => v / 100); c.jaw = { c: a.map((v, i) => (v + b[i]) / 2), f: [-(b[2] - a[2]) / l * q, (b[0] - a[0]) / l * q], h: J.slice(0, 2), t: J.slice(2) }; } c.neck = c.neck || 'Head_0'; c.skull = c.skull || 'Head_1'; c.paw = c.paw || 3; c.z = 0;
   if (!c.eye) { const [a, b] = c.eyes; c.eye = a.map((v, i) => (v + b[i]) / 2); c.gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); c.turn = Math.atan((b[0] - a[0]) / (b[2] - a[2])); c.yaw = -c.turn * .92; }
 }
 // Another fur or eye colour, worked out as it is drawn: the coat keeps its own light and dark (stripes, saddle, mask, points),
@@ -4520,6 +4581,7 @@ function realMat(D, c, rough, fur, eye) {
   const key = (rough ? 1 : 0) + '|' + (fur === undefined ? '' : fur) + '|' + (eye === undefined ? '' : eye);
   if (D.mats[key]) return D.mats[key];
   const m = std({ color: 0xffffff, map: D.tex, roughness: .82 }); m.skinning = true; if (rough) m.color.setScalar(.74); if (c.tint && fur === undefined) m.color.multiply(new T.Color(...c.tint));
+  mouthShade(m, D, c);
   if (fur !== undefined || eye !== undefined) {
     const U = { uFur: { value: fur === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(fur)) }, uEye: { value: eye === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(eye)) },
       uE0: { value: new T.Vector4(...c.eyes[0], c.er) }, uE1: { value: new T.Vector4(...c.eyes[1], c.er) }, uCoat: { value: new T.Vector4(...c.coat.slice(0, 4)) }, uPink: { value: c.coat[4] }, uDog: { value: c.s > 1 ? 1 : 0 } };
@@ -4566,12 +4628,39 @@ function realParse(buf) {                              // a small reader for the
   const im2 = J.images[1], jv = im2 && J.bufferViews[im2.bufferView];
   return { J, geo, blob, blob2: jv && new Blob([new Uint8Array(buf, b0 + (jv.byteOffset || 0), jv.byteLength)], { type: im2.mimeType }), joints: sk.joints, ib, tr, dur, liteIx };
 }
+function realJaw(D, c) {                               // hand the lower jaw's points over to the new bone
+  const J = c.jaw; if (!J) return; const G = D.geo.attributes, n = G.position.count, unit = q => q.normalized ? 1 / ({ Int16Array: 32767, Uint16Array: 65535, Int8Array: 127, Uint8Array: 255 }[(q.isInterleavedBufferAttribute ? q.data.array : q.array).constructor.name] || 1) : 1, K = unit(G.position);
+  const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), LP = new Float32Array(n * 2), id = D.joints.length, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < n; i++) {
+    const x = G.position.getX(i) * K - J.c[0], y = G.position.getY(i) * K - J.c[1], z = G.position.getZ(i) * K - J.c[2], s = x * J.f[0] + z * J.f[1], line = J.h[1] + (J.t[1] - J.h[1]) * (s - J.h[0]) / (J.t[0] - J.h[0]), below = line - y, on = sm(J.h[0] - .012, J.h[0] + .022, s) * (Math.abs(-x * J.f[1] + z * J.f[0]) < .09 ? 1 : 0), w = below > 0 && below < .06 ? on : 0;
+    const I = [G.skinIndex.getX(i), G.skinIndex.getY(i), G.skinIndex.getZ(i), G.skinIndex.getW(i)], W = [G.skinWeight.getX(i), G.skinWeight.getY(i), G.skinWeight.getZ(i), G.skinWeight.getW(i)];
+    if (w > 0) { let m = 0; for (let j = 1; j < 4; j++) if (W[j] < W[m]) m = j; W[m] = 0; const t = W[0] + W[1] + W[2] + W[3] || 1; for (let j = 0; j < 4; j++) W[j] = W[j] / t * (1 - w); W[m] = w; I[m] = id; }
+    else { const t = W[0] + W[1] + W[2] + W[3] || 1; for (let j = 0; j < 4; j++) W[j] /= t; }
+    SI.set(I, i * 4); SW.set(W, i * 4); LP[i * 2] = below > 0 ? 1 : 0; LP[i * 2 + 1] = below < .06 ? on * (s - J.h[0]) / (J.t[0] - J.h[0]) : 0;
+  }
+  D.geo.setAttribute('skinIndex', new T.BufferAttribute(SI, 4)); D.geo.setAttribute('skinWeight', new T.BufferAttribute(SW, 4)); D.geo.setAttribute('aLip', new T.BufferAttribute(LP, 2)); D.jawId = id; D.lay = null;
+}
+function mouthShade(m, D, c) {                          // where the skin stretches between the lips it is the inside of a mouth, with teeth
+  if (D.jawId === undefined) return m; const J = c.jaw, tip = new T.Vector3(J.c[0] + J.f[0] * J.t[0], J.c[1] + J.t[1], J.c[2] + J.f[1] * J.t[0]), hd = D.joints.findIndex(i => (D.J.nodes[i].name || '').replace('tripo::', '') === c.skull), cat = c.s < 1;
+  return hookShader(m, 'mouth' + (cat ? 'c' : 'd'), sh => {
+    Object.assign(sh.uniforms, { uTip: { value: tip }, uJB: { value: new T.Vector2(D.jawId, hd) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aLip; uniform vec3 uTip; uniform vec2 uJB; varying vec3 vLip;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n{ vec4 jt = vec4(uTip, 1.); vLip = vec3(aLip, length((bindMatrixInverse * (getBoneMatrix(uJB.x) * jt - getBoneMatrix(uJB.y) * jt)).xyz)); }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLip;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float o = smoothstep(.006, .02, vLip.z), k = step(.04, vLip.x) * step(vLip.x, .96) * o * smoothstep(.02, .12, vLip.y);
+        float d = min(vLip.x, 1. - vLip.x) * 2., saw = 1. - abs(fract(vLip.y * 8.) - .5) * 2., can = 1. - smoothstep(.0, .075, abs(vLip.y - (vLip.x < .5 ? .8 : .88)));
+        float th = ${cat ? '.03 + .05 * saw + .42 * can' : '.05 + .1 * saw + .36 * can'}; vec3 mo = mix(vec3(.34, .08, .085), vec3(.05, .008, .01), smoothstep(.1, .75, d));
+        mo = mix(mo, vec3(.80, .76, .66), step(d - .07, th) * step(.07, d) * step(.25, vLip.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mo, k); }`);
+  });
+}
 function realLoad(id) {
   const c = REAL.cfg[id]; if (!c || c.st) return; c.st = 1;
   fetch(c.url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => {
     const S0 = realParse(b), img = new Image(), u = URL.createObjectURL(S0.blob);
     img.onload = () => { URL.revokeObjectURL(u); const t = new T.Texture(img); t.flipY = false; t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO; t.needsUpdate = true;
-      S0.tex = t; S0.mats = {}; ok(S0); };
+      S0.tex = t; S0.mats = {}; try { realJaw(S0, c); } catch (e) { c.jaw = null; } ok(S0); };
     img.onerror = no; img.src = u;
   })).then(S0 => { REAL.src[id] = S0; for (const a of REAL.wait.splice(0)) realWear(a); }).catch(() => { c.st = 0; });
 }
@@ -4590,7 +4679,13 @@ function realWear(a) {
   a.old = []; a.inner.traverse(o => { if (o.isMesh && o.layers.mask !== 1 << 31 >> 0) { a.old.push([o, o.layers.mask]); o.layers.set(REAL.hide); } });
   const m = new T.SkinnedMesh(D.geo, realMat(D, c, a.rough, a.fur, a.eyeC)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
   base.add(m); a.inner.add(R);
-  m.bind(new T.Skeleton(D.joints.map(i => N[i]), D.joints.map((_, k) => new T.Matrix4().fromArray(D.ib, k * 16))), new T.Matrix4());
+  const JB = D.joints.map(i => N[i]), JI = D.joints.map((_, k) => new T.Matrix4().fromArray(D.ib, k * 16));
+  if (D.jawId !== undefined) {                           // the jaw bone sits at the corner of the mouth, square to the model, and rides on the head
+    const J = c.jaw, H = F[c.skull], at = new T.Matrix4().makeTranslation(J.c[0] + J.f[0] * J.h[0], J.c[1] + J.h[1], J.c[2] + J.f[1] * J.h[0]), jb = new T.Bone(), hw = new T.Matrix4().compose(H.at, H.w.clone().multiply(H.q), new T.Vector3(1, 1, 1));
+    hw.copy(JI[D.joints.indexOf(H.i)]); hw.multiply(at).decompose(jb.position, jb.quaternion, jb.scale); H.b.add(jb); JB.push(jb); JI.push(at.clone().invert());
+    F.Jaw = { b: jb, i: -1, q: jb.quaternion.clone(), p: jb.position.clone(), w: new T.Quaternion(), at: new T.Vector3(), tr: null, ax: new T.Vector3(J.f[1], 0, -J.f[0]) };
+  }
+  m.bind(new T.Skeleton(JB, JI), new T.Matrix4());
   a.real = { F, c, D, R, m, w: 0, ph: 0, tl: Object.keys(F).filter(k => /^Tail_/.test(k)), legs: ['0_Left', '0_Right', '1_Left', '1_Right'].map(k => [0, 1, 2, 3].map(j => F[k + '_Limb_' + j])) };
   realGait(a.real); realSit(a);
   if (a.collar && !c.own) realCollar(a);
@@ -4663,7 +4758,8 @@ function realPose(a) {
   const sp = a.town && TG - a.spdAt > .25 ? 0 : a.spd || 0, sk = a.sitK, ak = a.airK, busy = a === P.a && P.act, F = r.F;
   const lp = a.leap && a.leap.k > 0 ? a.leap : null;
   if (lp) { if (!r.plant) r.plant = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]; leapPlant(r, a.inner.rotation.x, a.inner.position.y, a.inner.position.z); }
-  const walk = sp > .1 && !busy && !(lp && lp.k > .3) && !(a === P.a && !P.grounded) ? 1 - clamp((sp - (a.dog ? 4.6 : 4)) / .8, 0, 1) : 0;
+  if (a.atk > 0) r.w *= .5;
+  const walk = sp > .1 && !busy && !(a.atk > 0) && !(lp && lp.k > .3) && !(a === P.a && !P.grounded) ? 1 - clamp((sp - (a.dog ? 4.6 : 4)) / .8, 0, 1) : 0;
   r.w += (walk - r.w) * (1 - Math.exp(-10 * dt)); if (!sp && r.w < .02) r.w = 0;
   r.ph = (r.ph + dt * Math.min(4.2, sp / (r.D.v * r.c.s * a.scale))) % r.D.dur;
   for (const k in F) {
@@ -4684,12 +4780,29 @@ function realPose(a) {
   const H = a.head.rotation, lift = sk * .42;            // a sitting animal carries its head up and level
   if (r.c.yaw) { realTurn(F[r.c.neck], 0, r.c.yaw * .35, 0); realTurn(F[r.c.skull], 0, r.c.yaw * .65, 0); }     // this one was made glancing sideways
   realTurn(F[r.c.neck], (H.x > 0 ? H.x * 1.25 : H.x * .8) + lift * .4, H.y * .45, -H.z * .4); realTurn(F[r.c.skull], H.x * .45 + lift * .6, H.y * .55, -H.z * .6);
+  if (F.Jaw) { const o = a.jaw ? a.jaw.rotation.x : a.mouth && a.mouth.visible ? a.mouth.scale.y / .012 * .46 : 0; if (o > .01) F.Jaw.b.quaternion.multiply(_rr.setFromAxisAngle(F.Jaw.ax, Math.min(.8, o))); }
+  if (a.twist) { realTurn(F.Spine_1, 0, a.twist * .6, 0); realTurn(F.Spine_2 || F[r.c.neck], 0, a.twist * .4, 0); realTurn(F[r.c.neck], 0, -a.twist * .8, 0); }
   const n = r.tl.length, tx = a.tail[0].rotation.x - a.tailBase;
   r.tl.forEach((k, i) => { const w = (a.tail[Math.min(i, a.tail.length - 1)].rotation.z) * r.c.tail; realTurn(F[k], (i ? 0 : -tx * .5), r.c.wag === 'y' ? w : 0, r.c.wag === 'x' ? w : 0); });
 }
+const _lv = new T.Vector3(), _lw = new T.Vector3(), _lx = new T.Vector3(), _lm = new T.Matrix4();
+function realLay(a) {
+  const m = a.real.m, D = a.real.D, sk = m.skeleton;
+  if (!D.lay) {                                         // a few hundred points of the skin, unpacked once
+    const G = m.geometry.attributes, k = q => q.normalized ? 1 / ({ Int16Array: 32767, Uint16Array: 65535, Int8Array: 127, Uint8Array: 255 }[(q.isInterleavedBufferAttribute ? q.data.array : q.array).constructor.name] || 1) : 1, n = G.position.count, st = Math.max(1, Math.floor(n / 320)), K = k(G.position); D.lay = [];
+    for (let i = 0; i < n; i += st) { const J = [G.skinIndex.getX(i), G.skinIndex.getY(i), G.skinIndex.getZ(i), G.skinIndex.getW(i)], W = [G.skinWeight.getX(i), G.skinWeight.getY(i), G.skinWeight.getZ(i), G.skinWeight.getW(i)], s = W[0] + W[1] + W[2] + W[3] || 1; D.lay.push([G.position.getX(i) * K, G.position.getY(i) * K, G.position.getZ(i) * K, J, W.map(w => w / s)]); }
+  }
+  a.g.updateMatrixWorld(true); a.g.getWorldPosition(_lx); const hs = Math.sin(a.g.rotation.y), hc = Math.cos(a.g.rotation.y); let lo = 1e9;
+  for (const q of D.lay) {
+    _lw.set(0, 0, 0); for (let j = 0; j < 4; j++) if (q[4][j] > 0) { const B = q[3][j]; _lv.set(q[0], q[1], q[2]).applyMatrix4(m.bindMatrix).applyMatrix4(sk.boneInverses[B]).applyMatrix4(sk.bones[B].matrixWorld); _lw.addScaledVector(_lv, q[4][j]); }
+    if (a.layRear && (_lw.x - _lx.x) * hs + (_lw.z - _lx.z) * hc > -.05) continue;      // a bow is measured at the back feet, which stay planted
+    if (_lw.y < lo) lo = _lw.y;
+  }
+  if (lo < 1e8) a.inner.position.y -= (lo - _lx.y + .008) * a.lay / a.g.getWorldScale(_lv).y;
+}
 function realAll() {
-  realTown(); for (const a of REAL.town) if (a.real && a.real.on) realPose(a);
-  for (const a of REAL.live) { let g = a.g; while (g.parent) g = g.parent; if (g === scene || (MAKER.scene && g === MAKER.scene)) { if (a.g.visible) realPose(a); } else if (a !== P.a) REAL.live.delete(a); } }
+  realTown(); for (const a of REAL.town) if (a.real && a.real.on) { realPose(a); if (a.lay > 0) realLay(a); }
+  for (const a of REAL.live) { let g = a.g; while (g.parent) g = g.parent; if (g === scene || (MAKER.scene && g === MAKER.scene)) { if (a.g.visible) { realPose(a); if (a.lay > 0) realLay(a); } } else if (a !== P.a) REAL.live.delete(a); } }
 
 const _sf = new T.Frustum(), _sm = new T.Matrix4(), _ss = new T.Sphere(new T.Vector3(), 3.2);
 function skinLook() {
@@ -5283,6 +5396,14 @@ const inRect = (x, z, r) => x > r.a && x < r.b && z > r.c && z < r.d;
 const stance = t => t <= -30 ? 'Hostile' : t < 10 ? 'Wary' : t < 40 ? 'Curious' : t < 75 ? 'Friendly' : t < 100 ? 'Fond' : 'Family';
 const stanceCol = t => t <= -30 ? 0xee7b63 : t < 10 ? 0xd9b36a : t < 40 ? 0xe9dc8c : 0x86c48b;
 
+const EMO_ICO = {"claw": "<path d=\"M6 4c1 6 0 11-2 16M12.500 3c1 7 0 12-2 18M19 4c1 6 0 11-2 16\"/>", "bite": "<path d=\"M3 8c4-3.500 14-3.500 18 0l-2.500 4L16 8.500 13.500 13 12 8.500 10.500 13 8 8.500 5.500 12zM4 17.500l3-3 2.500 3 2.500-3.500 2.500 3.500 2.500-3 3 3\"/>", "warn": "<path d=\"M12 3.500l9.500 16.500h-19zM12 9.500v5M12 17.200v.1\"/>", "sense": "<path d=\"M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "charge": "<path d=\"M4 7h8M2 12h10M4 17h8M14 5l7 7-7 7\"/>", "voice": "<path d=\"M4 10v4h3l5 4V6L7 10zM16 9c1.300 1.500 1.300 4.500 0 6M18.500 6.500c3 3 3 8 0 11\"/>", "mark": "<path d=\"M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z\"/>", "sit": "<path d=\"M12 3v10M8 9l4 4 4-4M4 19h16\"/>", "emote": "<path d=\"M4 4l3.500 3.500c3-1 6-1 9 0L20 4v9a8 8 0 0 1-16 0zM9 12v.5M15 12v.5M9.500 16c1.500 1.300 3.500 1.300 5 0\"/>", "greet": "<path d=\"M12 20C6 15.500 3 12.500 3 8.800 3 6 5 4 7.500 4 9.500 4 11 5 12 7c1-2 2.500-3 4.500-3C19 4 21 6 21 8.800c0 3.700-3 6.700-9 11.200z\"/>", "play": "<circle cx=\"12\" cy=\"12\" r=\"8.500\"/><path d=\"M4.500 8c4.500.5 6.500 5 5.500 12M19.500 16c-4.500-.5-6.500-5-5.500-12\"/>", "paw": "<path d=\"M12 20.500C8 17.500 5 15 5 12c0-2 1.500-3 3-3 2 0 3 1 4 2.200C13 10 14 9 16 9c1.500 0 3 1 3 3 0 3-3 5.500-7 8.500zM5 6.500v.2M9.500 4v.2M14.500 4v.2M19 6.500v.2\"/>", "beg": "<path d=\"M3 12h18c0 5-4 8-9 8s-9-3-9-8zM8.500 8.500c0-2 2-2 2-4M14 8.500c0-2 2-2 2-4\"/>", "eyes": "<circle cx=\"7\" cy=\"12\" r=\"4.500\"/><circle cx=\"17\" cy=\"12\" r=\"4.500\"/><path d=\"M8 11v.2M18 11v.2M3 5.500l4-1M21 5.500l-4-1\"/>", "belly": "<path d=\"M3 19h18M5 15.500c1.500-6 12.500-6 14 0M8 9V5M16 9V5M7 5h2M15 5h2\"/>", "dead": "<path d=\"M3 19h18M5 8l4 4M9 8l-4 4M15 8l4 4M19 8l-4 4M9.500 15.500h5\"/>", "nap": "<path d=\"M4 5h7l-7 8h7M14 12h6l-6 7h6\"/>", "groom": "<path d=\"M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5\"/>", "shake": "<path d=\"M3 7c2.500-3 4 3 6.500 0s4 3 6.500 0 3.500 1 5 0M3 12.500c2.500-3 4 3 6.500 0s4 3 6.500 0 3.500 1 5 0M3 18c2.500-3 4 3 6.500 0s4 3 6.500 0 3.500 1 5 0\"/>", "zoom": "<path d=\"M13 2.500L5 13.500h6l-1 8 8-11.500h-6z\"/>", "stretch": "<path d=\"M12 21V4M6 10l6-6 6 6M5 21h14\"/>", "call": "<path d=\"M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM16 4v.2M20 8v.2\"/>", "show": "<path d=\"M12 3l2.700 5.800 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z\"/>", "spin": "<path d=\"M20 12a8 8 0 1 1-2.500-5.800M18.500 2v5h-5\"/>", "tail": "<path d=\"M12.500 12a1.500 1.500 0 1 1-1.500-1.500 4 4 0 1 1-3.500 4.500A7 7 0 1 1 14 21\"/>"};
+// name for a dog, name for a cat, what it is for, colour group, seconds it lasts, seconds before it works again
+const EMOTES = {
+  greet: ['Wag', 'Slow blink', 'Win trust', 0, 1.7, 7], play: ['Play bow', 'Pounce', 'Make friends', 0, 1.8, 9], paw: ['Shake paw', 'High five', 'Charm them', 0, 1.7, 10], beg: ['Beg', 'Beg', 'Get food', 0, 2, 14],
+  eyes: ['Puppy eyes', 'Big eyes', 'Stall catcher', 1, 2.6, 22], belly: ['Belly up', 'Belly up', 'Stop a fight', 1, 2.4, 18], dead: ['Play dead', 'Play dead', 'Lose a chaser', 1, 3.2, 35], call: ['Howl', 'Yowl', 'Call friends', 1, 2.2, 30],
+  nap: ['Nap', 'Cat nap', 'Heal over time', 2, 1e9, 4], groom: ['Scratch', 'Groom', 'Look less stray', 2, 2.6, 25], shake: ['Shake off', 'Shake off', 'Cool the heat', 2, 1.3, 20], stretch: ['Stretch', 'Stretch', 'Higher jumps', 2, 1.8, 30],
+  zoom: ['Zoomies', 'Zoomies', 'Speed burst', 3, .5, 28], show: ['Show off', 'Show off', 'Win a crowd', 3, 0, 0], spin: ['Spin', 'Spin', 'A quick trick', 3, 0, 0], tail: ['Chase tail', 'Chase tail', 'Get a laugh', 3, 0, 0] };
+const EMO_COL = ['#f29abf', '#ffc45e', '#8fd196', '#9fc7ff'], EMO = { cd: {}, slot: null, hint: null, t: 0, hold: 0, food: {} };
 function toast(msg, dur) {
   if (!msg) return;
   if (window.__stalkHold && window.__stalkHold(msg, dur)) return;     // held back while someone is talking
@@ -5297,7 +5418,7 @@ function toast(msg, dur) {
 }
 function clearControls(el) {
   el.style.bottom = el.style.left = '';
-  const rs = ($('bUse').disabled ? [...$('pad').children].filter(e => e.id !== 'bUse') : [$('pad'), $('bUse')]).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  const side = $('rail').getBoundingClientRect().left < $('pad').getBoundingClientRect().left - 20, rs = [...$('pad').children].filter(e => (e.id !== 'bUse' || !e.disabled) && (e.id !== 'rail' || side)).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   if (!rs.length) return;
   let m = el.getBoundingClientRect();
   const hits = () => rs.some(r => m.left < r.right + 4 && m.right > r.left - 4 && m.top < r.bottom + 4 && m.bottom > r.top - 4);
@@ -5352,11 +5473,9 @@ function configure() {
   P.walk = dog ? 3.2 : 2.8;
   P.run = dog ? (big ? 7.8 : 7.0) : (big ? 6.0 : 5.6);
   P.jumpV = dog ? (big ? 7.1 : 5.9) : 11.5;      // cats clear about 3 m, dogs about 1 m
-  $('bPower').textContent = dog ? 'Charge' : 'Sense';
-  $('bAttack').textContent = dog ? 'Bite' : 'Scratch';
-  $('bVoice').textContent = dog ? 'Bark' : 'Meow';
-  $('bWarn').textContent = dog ? 'Growl' : 'Hiss';
-  $('bScent').textContent = dog ? 'Mark' : 'Spray';
+  const lab = (id, t, k) => { const b = $(id); b.lastElementChild.textContent = t; if (k) b.querySelector('.ic').innerHTML = EMO_ICO[k]; };
+  lab('bPower', dog ? 'Charge' : 'Sense', dog ? 'charge' : 'sense'); lab('bAttack', dog ? 'Bite' : 'Scratch', dog ? 'bite' : 'claw'); lab('bVoice', dog ? 'Bark' : 'Meow'); lab('bWarn', dog ? 'Growl' : 'Hiss'); lab('bScent', dog ? 'Mark' : 'Spray');
+  EMO.slot = null; if (typeof emoDraw === 'function') emoDraw();
   dressPlayer();
 }
 function standUp(t) {
@@ -6444,13 +6563,15 @@ function updCop(dt) {
   if (c.wary > 0) c.wary -= dt;
   if (c.pause > 0) c.pause -= dt;
   if (koTick(c, dt) || c.hitT > 0 || c.pause > 0) {                                             // on the ground, reeling from a hit, or checked by a growl: he does nothing
-    c.grab = 0;
+    c.grab = 0; if (c.down > 0) c.shoo = 0;
     if (c.down > 0) { S.alert = 1; S.alertT = 'Animal control is down. He will be back on his feet soon'; }
     else updTag(c, c.x, 2.08, c.z, d < 22, dt);
     return;
   }
+  if (c.shoo > 0) { shooStep(c, dt, 2.2); c.grab = 0; if (c.shoo <= 0 && c.state === 'approach') { c.state = 'patrol'; c.grace = 7; } if (c.state === 'chase') { c.lx = P.x; c.lz = P.z; } }
   const ok = c.grace <= 0 && !S.jail, near = ok && copNear(R);
-  if (c.state === 'patrol') {
+  if (c.shoo > 0) { /* giving you room */ }
+  else if (c.state === 'patrol') {
     const w = COP_WP[c.wp];
     if (stepTo(c, w[0], w[1], 1.7, dt)) c.wp = (c.wp + 1) % COP_WP.length;
     if (c.stuck > 4 && d > 45) { c.x = w[0]; c.z = w[1]; c.stuck = 0; }                         // unstick him where you cannot see it
@@ -6657,7 +6778,7 @@ function updVans(dt) {
       const d = Math.hypot(P.x - o.x, P.z - o.z);
       o.t += dt; o.wind += dt; if (o.wind > 16) o.wind = 0;
       if (vanCanTake() && d < 28 && vanSees(o.x, o.z, P.x, P.z)) { o.lost = 0; o.lx = P.x; o.lz = P.z; } else o.lost += dt;
-      if (o.hold > 0) o.hold -= dt; else stepTo(o, o.lx, o.lz, o.wind > 11 ? 4.2 : 6.0, dt);
+      if (o.shoo > 0) { shooStep(o, dt, 2.2); o.grab = 0; } else if (o.hold > 0) o.hold -= dt; else stepTo(o, o.lx, o.lz, o.wind > 11 ? 4.2 : 6.0, dt);
       if (d < 1.3 && P.y < 1.3) { o.grab += dt; if (o.grab > .45) { caught(); for (const w of VANS) { w.st = 'drive'; w.off.g.visible = false; w.grace = 30; } return; } } else o.grab = 0;
       if (o.lost > 4 || (o.stuck > 2.5 && d > 3) || o.t > 45) {
         v.st = 'back';
@@ -6914,7 +7035,8 @@ function updRival(r, dt) {
   const hostile = r.beaten <= 0 && r.tol <= 0 && r.hates();
   const far = Math.hypot(r.x - r.hx, r.z - r.hz) > r.range;
   if (P.charge > 0 && d < 1.1 && hostile) { P.charge = 0; hitRival(r, 1); r.state = 'rest'; r.t = -1.2; }          // a charging dog bowls it over
-  if (r.war) warStep(r, dt);                                         // busy with the turf war: see edna.js
+  if (r.shoo > 0) r.mv = shooStep(r, dt, 2.6);
+  else if (r.war) warStep(r, dt);                                         // busy with the turf war: see edna.js
   else if (r.state === 'idle') {
     r.wt -= dt;
     if (r.wt <= 0) { r.tx = r.hx + rand(-3, 3); r.tz = r.hz + rand(-3, 3); r.wt = rand(3, 8); }
@@ -6950,10 +7072,9 @@ function updRival(r, dt) {
   r.obj.position.set(r.x, 0, r.z);
   r.obj.rotation.y = turnToward(r.obj.rotation.y, r.head, 9 * dt);
   if (r.a) {
-    r.a.pitch = r.state === 'wind' ? -.28 : 0;
+    r.a.pitch = 0;
     animAnimal(r.a, dt, r.mv, r.state === 'idle' && !r.mv && d > 6 && !r.war, TG, friendly, false, d < 9 ? angDiff(Math.atan2(dx, dz), r.obj.rotation.y) : 0);
-    r.a.inner.position.z = r.lunge > 0 ? Math.sin(r.lunge / .25 * PI) * .3 : 0;
-    if (r.swipe > 0 && !r.a.jaw) { const s = Math.sin(r.swipe / .3 * PI); r.a.legs[0].hip.rotation.x = -1.8 * s; r.a.legs[0].knee.rotation.x = .5 * s; }
+    strikeRun(r, r.a, dt, r.state === 'wind' ? (r.war ? r.war.t : r.t) / (r.war ? .4 : .42) : undefined);
   } else {
     const flap = r.state === 'wind' || r.state === 'fight' || r.state === 'flee' ? Math.sin(TG * 22) * .9 + .9 : 0;
     r.goose.wings[0].rotation.z = flap; r.goose.wings[1].rotation.z = -flap; if (r.goose.real) { for (const f of r.goose.fan) f.visible = flap > 0; r.obj.rotation.z = r.mv && !flap ? Math.sin(TG * 9) * .07 : 0; }
@@ -7650,7 +7771,7 @@ function resetFight() {
 }
 
 /* ---------- the player's own actions, acted out ---------- */
-const ATK_DUR = .42, ATK_HIT = .14;                     // a swing takes this long, and connects this far into it
+const ATK_DUR = .56, ATK_HIT = .17, ATK_U = ATK_HIT / ATK_DUR;                     // a swing takes this long, and connects this far into it
 function act(type, dur, o) { P.act = { type, t: 0, dur, o: o || null, n: 0 }; }
 
 // Going through a bin. A cat hops up onto it and digs down; a dog rears up against the side.
@@ -7695,6 +7816,7 @@ function startRub(p) {
 function actMove(dt) {
   const A = P.act;
   if (!A) return;
+  if (A.type === 'emote' && (P.stickMag > .3 || !P.grounded || P.atkT > 0)) { emoteEnd(A); return; }
   if ((A.type === 'eat' || A.type === 'drink') && (P.speed > .1 || !P.grounded)) { P.act = null; return; }      // walk off and you stop eating
   if (A.type === 'rub') {
     const p = A.o, u = Math.min(1, (A.t + dt) / A.dur), ang = A.ang + A.side * u * 1.7;
@@ -7727,10 +7849,63 @@ function actMove(dt) {
 }
 // Where the head should be looking while an action plays.
 const actLook = yaw => P.act && P.act.type === 'sense' ? Math.sin(P.act.t / P.act.dur * 2 * PI) * .9 : P.act && P.act.type !== 'voice' ? 0 : yaw;
+// One blow, as numbers. A bite: sink back on the haunches with the mouth opening, drive forward off the back legs, snap shut, shake, let go.
+// A swat: rear back with one paw cocked out to the side, slash down and across with the shoulders behind it, then a quick second one with the other paw.
+function strikePose(a, u, side) {
+  const dog = a.dog, L = a.legs, H = ATK_U, o = { nod: 0, yaw: 0, fwd: 0, lift: 0, pitch: 0, tilt: 0, lean: 0, twist: 0, jaw: 0, mouth: 0, ears: 0 }, S1 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, out = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const leg = (i, h, n, e) => { L[i].hip.rotation.x = lerp(L[i].hip.rotation.x, h, e); L[i].knee.rotation.x = lerp(L[i].knee.rotation.x, n, e); }, back = 1 - S1((u - .72) / .28);
+  if (dog) {
+    const c = S1(u / (H * .6)), g = out((u - H * .6) / (H * .4)), v = clamp((u - H) / (.74 - H), 0, 1), K = u > H ? back : 1;
+    o.fwd = (-.13 * c * (1 - g) + .4 * g * (1 - v * .3)) * K; o.lift = -.05 * c * (1 - g); o.pitch = (-.1 * c * (1 - g) - .13 * g * (1 - v * .7)) * K; o.rear = u > H * .6; o.nod = (-.34 * c * (1 - g) + (.1 + .16 * v) * g) * K;
+    o.jaw = u < H ? .78 * c * (1 - S1((u - H * .84) / (H * .16))) : .07 * K;
+    if (u > H) { const w = Math.sin(v * PI * 5) * (1 - v * .5) * K; o.yaw = w * .42; o.tilt = -w * .3; o.twist = w * .12; }      // got it: shake
+    const e = u < H ? c : K; for (const i of [0, 1]) leg(i, lerp(.28, -.7 + (i ? .3 : 0) + v * .35, g), lerp(.3, .5 - v * .4, g), e); for (const i of [2, 3]) leg(i, lerp(-.42, .4 - (i > 2 ? .22 : 0), g), lerp(.62, .02, g), e);
+  } else {
+    const swat = (t0, th, t1, sd, m) => {                // cocked from t0, lands at th, let down by t1
+      if (u < t0 || u > t1) return; const i = sd > 0 ? 0 : 1, c = S1((u - t0) / ((th - t0) * .55)), g = out((u - t0 - (th - t0) * .55) / ((th - t0) * .6)), f = 1 - S1((u - th - .06) / (t1 - th - .06));
+      leg(i, lerp(-2.25, -.95, g), lerp(1.25, -.1, g), c * f); L[i].hip.rotation.z = sd * lerp(.55, -.75, g) * c * f * m;
+      o.twist += sd * lerp(.34, -.42, g) * c * f * m; o.pitch += lerp(-.3, .02, g) * c * f * m; o.fwd += lerp(-.07, .2, g) * c * f * m; o.lean += sd * lerp(-.1, .12, g) * c * f * m; o.nod += lerp(-.06, .16, g) * c * f * m; };
+    swat(0, H, .62, side, 1); swat(.4, .6, 1, -side, .8);
+    const e = S1(u / .12) * back; for (const i of [2, 3]) leg(i, -.3, .5, e * .7); o.mouth = .75 * e; o.lift = -.012 * e;
+  }
+  o.lay = S1(u / .08) * back; return o;
+}
+function strikeWear(a, o) {                             // on any animal that is not the one you are playing
+  a.atk = 1; a.lay = o.lay; a.layRear = !!o.rear; a.inner.position.z = o.fwd; a.inner.position.y += o.lift; a.inner.rotation.x += o.pitch; a.inner.rotation.z = o.lean; a.head.rotation.x = o.nod; a.head.rotation.y = o.yaw; a.head.rotation.z = o.tilt; a.twist = o.twist;
+  if (a.jaw) a.jaw.rotation.x = o.jaw; if (a.mouth) { a.mouth.visible = o.mouth > .06; a.mouth.scale.y = .012 * o.mouth; }
+}
+function strikeOff(a) { if (!a.atk) return; a.atk = a.lay = a.twist = 0; a.inner.position.z = 0; a.inner.rotation.z = 0; a.head.rotation.x = a.head.rotation.z = 0; for (const l of a.legs) l.hip.rotation.z = 0; if (a.mouth) a.mouth.visible = false; }
+function strikeRun(e, a, dt, q) {                       // q: how far through its wind-up it is, or undefined once it has struck
+  if (q !== undefined) { if (!(e.au > 0)) e.side = e.side > 0 ? -1 : 1; e.au = Math.max(.001, ATK_U * (.6 * Math.min(1, q / .72) + .4 * clamp((q - .72) / .28, 0, 1))); }
+  else if (e.au > 0) { if (e.au < ATK_U * .97 && !(e.lunge > 0 || e.swipe > 0 || e.free)) e.au = 0; else e.au = Math.max(e.au, e.free ? 0 : ATK_U) + dt / ATK_DUR; if (e.au >= 1) { e.au = 0; e.free = false; } }
+  if (e.au > 0) strikeWear(a, strikePose(a, e.au, e.side || 1)); else strikeOff(a);
+}
+function emotePose(id, a, t, dur) {
+  const dog = a.dog, L = a.legs, k = clamp(Math.min(t / .28, (dur - t) / .28), 0, 1), e = k * k * (3 - 2 * k), o = { nod: 0, fwd: 0, lift: 0, pitch: 0, lean: 0, tilt: 0, mouth: 0, jaw: -1, tailUp: 0, wag: 0, lay: ['belly', 'dead', 'nap', 'play', 'stretch', 'zoom'].includes(id) ? e : 0, rear: ['play', 'stretch', 'zoom'].includes(id) };
+  const leg = (i, h, n) => { L[i].hip.rotation.x = lerp(L[i].hip.rotation.x, h, e); L[i].knee.rotation.x = lerp(L[i].knee.rotation.x, n, e); }, B = a.breed, low = (B.bay || .5) - (B.ba ? B.ba[1] : .15);
+  if (id === 'greet') { o.tilt = Math.sin(t * 3) * .16 * e; o.nod = (dog ? -.05 : .08) * e; o.wag = e; o.tailUp = dog ? .5 * e : e; if (dog) o.lean = Math.sin(t * 17) * .05 * e; }
+  else if (id === 'play') { if (dog) { o.pitch = .36 * e; o.nod = -.3 * e; o.tailUp = e; o.wag = e; o.lift = Math.abs(Math.sin(t * 7)) * .03 * e; for (const i of [0, 1]) leg(i, -1.5, .5); for (const i of [2, 3]) leg(i, -.36, 0); } else { o.pitch = .2 * e; o.nod = -.12 * e; o.lift = -.045 * e; o.lean = Math.sin(t * 15) * .1 * e; o.tailUp = .4 * e; for (const i of [0, 1]) leg(i, -.75, 1.05); for (const i of [2, 3]) leg(i, -.3 + Math.sin(t * 15 + i * PI) * .16, .75); } }
+  else if (id === 'paw') { o.pitch = -.06 * e; leg(0, -1.35 + Math.sin(t * 9) * .22, .8); o.nod = -.12 * e; o.tailUp = e; o.wag = dog ? e : 0; }
+  else if (id === 'beg') { o.pitch = -.95 * e; o.lift = .16 * e; o.nod = -.05 * e; o.tailUp = e; for (const i of [0, 1]) leg(i, -1.5, 1.3 + Math.sin(t * 9 + i) * .16); for (const i of [2, 3]) leg(i, .5, 0); }
+  else if (id === 'eyes') { o.tilt = .34 * e * (Math.sin(t * 1.5) > -.2 ? 1 : -1); o.nod = -.2 * e; }
+  else if (id === 'belly') { const r = e; a.tail[0].rotation.x = lerp(a.tail[0].rotation.x, a.tailBase + (dog ? .4 : 1.5), e); o.lean = 2.75 * r; o.lift = low * 2.05 * r; for (let i = 0; i < 4; i++) leg(i, (i < 2 ? -.7 : .3) + Math.sin(t * 6 + i * 1.7) * .14, i < 2 ? 1.5 : 1.1); o.nod = .8 * e; o.pitch = -.12 * e; o.wag = dog ? e : 0; }
+  else if (id === 'dead') { const r = clamp(t / .5, 0, 1) * clamp((dur - t) / .45, 0, 1), q = r * r * (3 - 2 * r); o.lean = 1.5 * q; o.lift = (B.ba ? B.ba[0] : .14) * .95 * q; for (let i = 0; i < 4; i++) { L[i].hip.rotation.x = lerp(L[i].hip.rotation.x, i < 2 ? -.5 : .35, q); L[i].knee.rotation.x = lerp(L[i].knee.rotation.x, .15, q); } o.nod = -.25 * q; if (t < .5) o.nod -= .4 * Math.sin(t / .5 * PI); }
+  else if (id === 'nap') { if (!dog) a.tail[0].rotation.x = lerp(a.tail[0].rotation.x, a.tailBase + 1.9, e); o.pitch = .36 * e; o.lift = Math.sin(t * 1.9) * .004 * e; o.lean = .08 * e; for (const i of [0, 1]) leg(i, -1.3, .1); o.nod = .22 * e; o.tilt = .22 * e; }
+  else if (id === 'groom') { if (dog) { L[3].hip.rotation.x = -1.7 * e; L[3].knee.rotation.x = (1.2 + Math.sin(t * 30) * .4) * e; L[3].hip.rotation.z = -.35 * e; o.tilt = .3 * e; o.lean = .1 * e; o.nod = -.1 * e; } else { leg(0, -1.25 + Math.sin(t * 8) * .1, 1.5); o.nod = (.42 + Math.sin(t * 8) * .14) * e; o.tilt = -.16 * e; o.mouth = Math.max(0, Math.sin(t * 8)) * e; } }
+  else if (id === 'shake') { o.lean = Math.sin(t * 40) * .24 * e; o.tilt = -Math.sin(t * 40 + .8) * .4 * e; o.nod = .12 * e; o.wag = e; for (let i = 0; i < 4; i++) L[i].hip.rotation.z = (i % 2 ? .1 : -.1) * e; }
+  else if (id === 'stretch') { const u = t / dur; if (u < .6) { o.pitch = .34 * e; o.nod = -.4 * e; o.tailUp = e; for (const i of [0, 1]) leg(i, -1.5, .15); for (const i of [2, 3]) leg(i, -.34, 0); } else { o.pitch = -.12 * e; o.fwd = .06 * e; o.nod = -.3 * e; for (const i of [2, 3]) leg(i, .75, .05); } o.jaw = dog && u > .3 && u < .6 ? .4 : -1; o.mouth = !dog && u > .3 && u < .6 ? 1 : 0; }
+  else if (id === 'call') { o.nod = -.85 * e; o.pitch = -.06 * e; o.jaw = dog ? .34 * e : -1; o.mouth = e; o.tailUp = dog ? 0 : e; }
+  else if (id === 'zoom') { o.pitch = .2 * e; o.nod = -.2 * e; o.tailUp = 1; o.wag = 1; for (const i of [0, 1]) leg(i, -1, .9); for (const i of [2, 3]) leg(i, -.2, 0); }
+  return o;
+}
+function emoteWear(a, o) {                              // the same numbers put on an animal that is not yours
+  a.lay = o.lay; a.layRear = o.rear; a.inner.position.z = o.fwd; a.inner.position.y += o.lift; a.inner.rotation.x += o.pitch; a.inner.rotation.z = o.lean; a.head.rotation.x = o.nod; a.head.rotation.z = o.tilt; if (a.jaw && o.jaw >= 0) a.jaw.rotation.x = o.jaw;
+  if (o.tailUp > 0) a.tail[0].rotation.x = lerp(a.tail[0].rotation.x, a.dog ? -.5 : -.35, o.tailUp); if (o.wag) a.tail[0].rotation.z = Math.sin(TG * 18) * .7 * o.wag;
+}
 // The pose itself, laid over the walk cycle. Runs after the body has been animated for this frame.
 function playerPose(a, dt) {
   const dog = a.dog, L = a.legs, A = P.act;
-  let nod = 0, fwd = P.lunge > 0 ? Math.sin(P.lunge / .25 * PI) * .25 : 0, lift = 0, pitch = 0, lean = 0, tilt = 0, mouth = 0, jaw = -1, tailUp = 0;
+  let nod = 0, fwd = P.lunge > 0 ? Math.sin(P.lunge / .25 * PI) * .25 : 0, lift = 0, pitch = 0, lean = 0, tilt = 0, mouth = 0, jaw = -1, tailUp = 0, wagK = 0; a.lay = 0;
   L[0].hip.rotation.z = L[1].hip.rotation.z = 0;
   if (A) {
     A.t += dt;
@@ -7824,26 +7999,16 @@ function playerPose(a, dt) {
         for (let i = 0; i < 4; i++) { L[i].hip.rotation.x = -.95 * r; L[i].knee.rotation.x = .5 * r; }
       }
     }
+    else if (A.type === 'emote') { const o = emotePose(A.id, a, t, A.dur); nod = o.nod; fwd += o.fwd; lift = o.lift; pitch = o.pitch; lean = o.lean; tilt = o.tilt; mouth = o.mouth; jaw = o.jaw; tailUp = o.tailUp; wagK = o.wag; a.lay = o.lay; a.layRear = o.rear; emoteTick(A, t, dt); }
     else if (A.type === 'rub') { lean = -A.side * .2 * k; tilt = -A.side * .32 * k; nod = .12 * k; tailUp = k; }
     else if (A.type === 'warn') {                              // head low and teeth showing; a cat stands tall with its tail up
       if (dog) { nod = .22 * k; pitch = .09 * k; fwd += .05 * k; jaw = .22 * k; tilt = Math.sin(t * 46) * .035 * k; }
       else { nod = .1 * k; pitch = -.07 * k; lift = .035 * k; mouth = k; tailUp = k; tilt = Math.sin(t * 50) * .02 * k; }
     }
-    if (t >= A.dur) P.act = null;
+    if (t >= A.dur) { if (A.type === 'emote') emoteEnd(A); else P.act = null; }
   }
-  if (P.atkT > 0) {                                        // a bite is a lunge and a snap; a scratch is one paw raised and brought down
-    const u = 1 - P.atkT / ATK_DUR;
-    if (dog) {
-      if (u < .22) { const w = u / .22; fwd -= .08 * w; nod = -.18 * w; jaw = .6 * w; }
-      else if (u < .5) { const w = (u - .22) / .28; fwd += -.08 + .44 * w; nod = -.18 + .5 * w; jaw = .6 * (1 - w); pitch += .06 * w; }
-      else { const w = (u - .5) / .5; fwd += .36 * (1 - w) * (1 - w); nod = .32 * (1 - w); tilt = Math.sin(w * PI * 3) * .3 * (1 - w); jaw = 0; }
-    } else {
-      const i = P.atkSide > 0 ? 0 : 1, hip = L[i].hip, knee = L[i].knee;
-      if (u < .22) { const w = u / .22; pitch -= .2 * w; hip.rotation.x = -2 * w; knee.rotation.x = .7 * w; }
-      else if (u < .5) { const w = (u - .22) / .28; pitch += -.2 + .26 * w; fwd += .2 * w; hip.rotation.x = -2 + 1.5 * w; hip.rotation.z = -P.atkSide * Math.sin(w * PI) * .5; knee.rotation.x = .7 * (1 - w); }
-      else { const w = (u - .5) / .5; pitch += .06 * (1 - w); fwd += .2 * (1 - w); hip.rotation.x = -.5 * (1 - w); }
-    }
-  }
+  a.atk = a.twist = 0;
+  if (P.atkT > 0) { const o = strikePose(a, 1 - P.atkT / ATK_DUR, P.atkSide); a.atk = 1; a.lay = P.grounded ? o.lay : 0; a.layRear = !!o.rear; fwd += o.fwd; lift += o.lift; pitch += o.pitch; lean += o.lean; nod = o.nod; tilt = o.tilt; a.twist = o.twist; a.head.rotation.y += o.yaw; if (dog) jaw = o.jaw; else mouth = Math.max(mouth, o.mouth); }
   if (P.charge > 0 && P.grounded) pitch += .12;            // a charging dog drops its shoulders
   a.inner.position.z = fwd;
   a.inner.position.y += lift;
@@ -7854,6 +8019,7 @@ function playerPose(a, dt) {
   if (a.jaw && jaw >= 0) a.jaw.rotation.x = jaw;
   if (a.mouth) { a.mouth.visible = mouth > .06; a.mouth.scale.y = .012 * mouth; }
   if (tailUp > 0) a.tail[0].rotation.x = lerp(a.tail[0].rotation.x, dog ? -.5 : -.35, tailUp);
+  if (wagK) { a.tail[0].rotation.z = Math.sin(TG * 18) * .7 * wagK; if (a.tail[1]) a.tail[1].rotation.z = Math.sin(TG * 18 - .6) * .5 * wagK; }
   if (!dog) leapPose(a, dt);
 }
 
@@ -7900,6 +8066,30 @@ function updMack(dt) {
 }
 
 /* ---------- a growl or a hiss: the warning to stand down ---------- */
+const WARN_OFF = { cop: 0, van: 0 };
+const onTail = () => 9;                                  // how close a follower has to be to hear it
+function shooStep(e, dt, sp) {                           // walks backwards, eyes on you, until it has given you some room
+  const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || .001; e.shoo -= dt; e.mv = 0;
+  if (d < 8.5) { stepTo(e, e.x - dx / d * 2, e.z - dz / d * 2, sp, dt); }
+  e.head = Math.atan2(dx, dz); return e.mv;
+}
+function warnTail() {                                    // everybody who is following or chasing you right now
+  const R = onTail(), D = e => Math.hypot(e.x - P.x, e.z - P.z); let n = 0, law = false, wise = false;
+  for (const r of rivals) if (r.vis && !(r.beaten > 0) && !(r.down > 0) && !r.war && ['fight', 'wind', 'rest'].includes(r.state) && D(r) < R) { const strong = myPower() + .75 < r.power; r.state = 'idle'; r.t = 0; r.tol = strong ? 7 : 20; r.shoo = strong ? 2.6 : 3.4; n++; say(r, strong ? '...hm.' : '...', 1.4); }
+  if (!(tank.down > 0) && D(tank) < R && (tank.friend || tank.angry > 0 || inRect(P.x, P.z, tank.home))) { tank.angry = 0; tank.cowed = Math.max(tank.cowed, S.species === 'dog' && S.size === 'large' ? 15 : 5); n++; }
+  for (const p of people) if (!(p.down > 0) && D(p) < 8 && (p.come > 0 || p.trust <= -30)) { p.come = 0; p.shoo = 3; p.cmd = null; say(p, p.trust <= -30 ? 'Whoa! All right, all right!' : 'Okay, okay. I will give you room.', 2); p.cd.talk = 4; n++; }
+  for (const f of followers) if (f.vis && f.st === 'follow' && D(f) < 7) { f.shoo = 3.2; say(f, f.a.dog ? '*ears down*' : '*flat ears*', 1.6); n++; wise = true; }      // a pet you are leading hangs back, then comes along again
+  if (!(cop.down > 0) && D(cop) < R && (cop.state === 'approach' || cop.state === 'chase')) {
+    if (WARN_OFF.cop > TG) say(cop, 'That will not work twice.', 1.8);
+    else { WARN_OFF.cop = TG + 15; cop.shoo = 3; cop.grab = 0; cop.wary = 25; n++; law = true; say(cop, 'Whoa! Easy... easy now.', 2.2); }
+  }
+  for (const v of VANS) if (v.st === 'chase' && v.off && !(v.off.down > 0) && D(v.off) < R) {
+    if (WARN_OFF.van > TG) say(v.off, 'Nice try.', 1.6);
+    else { WARN_OFF.van = TG + 15; v.off.shoo = 3; v.off.grab = 0; n++; law = true; say(v.off, 'Whoa! Back, back!', 2.2); }
+  }
+  if (law) { toast('He backs off. Now run!', 2.4); SND.good(); } else if (n) toast(wise && n === 1 ? 'They hang back and give you room.' : 'They back off.', 2);
+  return n;
+}
 function warn() {
   if (!S.started || S.paused || P.busy > 0 || S.warnCd > 0) return;
   const dog = S.species === 'dog';
@@ -7907,15 +8097,16 @@ function warn() {
   act('warn', dog ? 1.15 : .95);
   say(player, dog ? 'Grrrrr.' : 'Hsssss!', 1.1);
   if (dog) SND.growl(.9, 0, S.size !== 'large'); else SND.hiss(.9, 0);
-  tip('warn', dog ? 'A growl tells them to back off. Anything you could beat stands down. Anything you could not takes it as a challenge.'
-    : 'A hiss tells them to back off. Anything you could beat stands down. Anything you could not takes it as a challenge.');
+  tip('warn', dog ? 'A growl tells them to back off. Whoever is following you gives you room, officers too, once in a while. Something bigger guarding its own ground takes it as a challenge.'
+    : 'A hiss tells them to back off. Whoever is following you gives you room, officers too, once in a while. Something bigger guarding its own ground takes it as a challenge.');
+  const tail = warnTail();
   const pow = myPower() + .75;                           // a warning counts for a little more than your size alone
   for (const r of rivals) {
-    if (!r.vis || r.beaten > 0 || r.down > 0 || Math.hypot(r.x - P.x, r.z - P.z) > 7.5) continue;
-    if (pow >= r.power) { r.tol = 20; if (r.state !== 'idle') { r.state = 'idle'; say(r, '...', 1.4); toast('It stands down. For now.'); } }
+    if (!r.vis || r.beaten > 0 || r.down > 0 || r.shoo > 0 || Math.hypot(r.x - P.x, r.z - P.z) > 7.5) continue;
+    if (pow >= r.power) { r.tol = 20; r.shoo = 2.4; if (r.state !== 'idle') { r.state = 'idle'; say(r, '...', 1.4); toast('It stands down. For now.'); } }
     else if (r.state === 'warn' || r.state === 'idle') { r.state = 'fight'; r.tol = 0; say(r, r.warn, 1.2); }
   }
-  if (!tank.friend && !(tank.down > 0) && dist(tank) < 8) {
+  if (!tank.friend && !(tank.down > 0) && !(tank.cowed > 0) && dist(tank) < 8) {
     if (dog && S.size === 'large') { tank.cowed = Math.max(tank.cowed, 15); toast('Tank backs off from the sound of you.'); }
     else if (!dog) tank.cowed = Math.max(tank.cowed, 4);
     else { tank.angry = Math.max(tank.angry, 4); say(tank, 'GRRRR!', 1.4); }
@@ -7923,17 +8114,17 @@ function warn() {
   for (const c of alley) if (!(c.down > 0) && dist(c) < 7) c.flee = Math.max(c.flee, dog ? 6 : 3);
   for (const p of people) {
     const d = dist(p);
-    if (d > 5 || p.down > 0 || p.cd.voice > 0) continue;
+    if (d > 5 || p.down > 0 || p.shoo > 0 || p.cd.voice > 0) continue;
     p.cd.voice = 5;
     adj(p, p.trust >= 70 ? -2 : -6, 'Whoa. Easy now.');
-    p.x += (p.x - P.x) / (d || 1) * .8; p.z += (p.z - P.z) / (d || 1) * .8;       // they take a step back
+    p.shoo = 1.1;                                          // they take a few steps back
   }
   for (const f of folk) {
     if (f.down > 0 || Math.hypot(f.x - P.x, f.z - P.z) > 5) continue;
     if (f.kind === 'walk') { f.cd = Math.max(f.cd, 8); scareFolk(f, 3); }
     else if (f.cd2 <= 0) { f.cd2 = 6; say(f, 'Easy! Easy!', 1.6); }
   }
-  if (cop.state === 'approach' && !(cop.wary > 0) && Math.hypot(cop.x - P.x, cop.z - P.z) < 9) {      // it checks his stride, once
+  if (!tail && cop.state === 'approach' && !(cop.wary > 0) && Math.hypot(cop.x - P.x, cop.z - P.z) < 9) {      // it checks his stride, once
     cop.pause = 1.3; cop.wary = 25;
     say(cop, 'Easy... easy now.', 1.8);
   }
@@ -8633,7 +8824,8 @@ function updFollower(f, dt) {
   if (d > 90) { f.tag.el.style.display = 'none'; return; }
   f.mv = 0;
   if (f.cd > 0) f.cd -= dt;
-  if (f.st === 'follow') {
+  if (f.st === 'follow' && f.shoo > 0) shooStep(f, dt, 1.8);
+  else if (f.st === 'follow') {
     if (d > 22 || (P.grounded && P.y > 1.7)) {                               // lost you, or you went where it cannot
       f.st = 'wait'; f.cd = 0;
       toast(`${f.name} has stopped. Go back for ${f.him}.`, 4);
@@ -8793,7 +8985,7 @@ const CITYLIFE = (() => {
   QUESTS.push({
     id: 'busk', title: 'Pull a crowd for Marcus', rep: 12, giver: () => marcus,
     ask: () => 'Nobody stops for a guitar any more. But a ' + (S.species === 'dog' ? 'dog' : 'cat') + ' doing tricks? Stay by me and show them what you can do.',
-    hint: () => 'Stand by Marcus on Canal Street and do tricks (the Trick button). ' + S.busk + ' of 3 so far.',
+    hint: () => 'Stand by Marcus on Canal Street and do tricks (Emotes, then Show off). ' + S.busk + ' of 3 so far.',
     mark: () => [marcus.x, marcus.z],
     begin: () => { S.busk = 0; },
     test: () => S.busk >= 3, thanks: 'The case is full of coins and he shares his lunch.',
@@ -9127,6 +9319,17 @@ const TARGET = (() => {
       }
     } else copHelped = false;
   }
+  function warm(rad, v, foes) {                         // everyone friendly enough nearby likes you a little more
+    let n = 0; for (const c of candidates()) { if (Math.hypot(c.x - P.x, c.z - P.z) > rad) continue; const m = moodOf(c), p = pal(c.key); if (m === 'down' || m === 'hostile' && !foes) continue; n++; if (n > 3) break; setPal(c.key, p + v); hearts(c.x, c.z, 4); speak(c, pick(VOICE[c.kind] || VOICE.dog)); if (p < 4 && p + v >= 4) { toast(c.name + ' is your friend now. Friends look out for you.', 4); SND.good(); } }
+    return n; }
+  const canWarm = rad => candidates().some(c => Math.hypot(c.x - P.x, c.z - P.z) < rad && !['down', 'hostile'].includes(moodOf(c)) && pal(c.key) < 4 && c.kind !== 'pigeon');
+  const pals = rad => candidates().filter(c => (pal(c.key) >= 4 || c.key.startsWith('f:')) && Math.hypot(c.x - P.x, c.z - P.z) < rad).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)), hasFriend = rad => pals(rad).length > 0;
+  function call() {                                     // a howl over the rooftops: friends answer, and the near ones come to help
+    const L = pals(70); if (!L.length) { toast('It carries for streets. Nobody answers yet. Make some friends.', 3); return; }
+    const c = L[0], vc = VANS.find(w => w.st === 'chase'), near = Math.hypot(c.x - P.x, c.z - P.z) < 45; speak(c, pick(['Coming!', 'I hear you!', '*answers, far off*']));
+    if (near && (cop.state === 'chase' || cop.state === 'approach' || vc)) { cop.pause = Math.max(cop.pause || 0, 3.6); if (vc) vc.off.hold = Math.max(vc.off.hold || 0, 3.6); toast(c.name + ' comes running and gets under his feet. Go!', 3); SND.good(); }
+    else { S.health = Math.min(100, S.health + 4); toast(c.name + ' answers, ' + dir(c.x, c.z) + '.', 3); }
+  }
   function update(dt) {
     if (cd > 0) cd -= dt;
     if (!S.started || S.pound || S.vet || GAME) { cur = null; card.style.display = 'none'; ring.visible = false; return; }
@@ -9165,7 +9368,7 @@ const TARGET = (() => {
     const p = pal(cur.key); setPal(cur.key, p - 2);
     if (p - 2 <= -3 && p > -3) toast(cur.name + ' is your enemy now. It will remember you, and it talks.', 4);
   };
-  return { update, get cur() { return cur; }, act, next, candidates, pal };
+  return { update, get cur() { return cur; }, act, next, candidates, pal, warm, canWarm, call, hasFriend };
 })();
 
 // Button: Miss Edna's kitten, who has got herself into the junkyard
@@ -10496,7 +10699,7 @@ function jump() {
   if (autoHop(0, true) || perchJump()) { playDid('jump'); return; }
   P.sitting = false;
   if (S.species === 'cat') { if (!(P.gather > 0)) P.gather = .085; playDid('jump'); return; }
-  P.vy = P.jumpV; P.grounded = false;
+  P.vy = P.jumpV * (P.spring > 0 ? 1.22 : 1); P.grounded = false;
   SND.jump(); playDid('jump');
 }
 /* ---------- territory ---------- */
@@ -10578,11 +10781,11 @@ const TRICKS = [
   { id: 'playdead', name: 'playing dead', dur: 2.2 },
   { id: 'tail', name: 'chasing its own tail', dur: 1.8 },
 ];
-function trick() {
+function trick(id) {
   if (!S.started || S.paused || P.busy > 0 || !P.grounded || S.trickCd > 0) return;
   if (window.__cityTrick) window.__cityTrick();
   const pool = TRICKS.filter(t => t.id !== S.lastTrick);
-  const tr = pool[Math.floor(srand() * pool.length)];
+  const tr = TRICKS.find(q => q.id === id) || pool[Math.floor(srand() * pool.length)];
   S.lastTrick = tr.id;
   S.trickCd = 2.4;
   P.busy = tr.dur;
@@ -10601,6 +10804,98 @@ function trick() {
   }
 }
 
+const emoName = id => EMOTES[id][S.species === 'dog' ? 0 : 1];
+function emote(id) {
+  const D = EMOTES[id]; if (!D || !S.started || S.paused || P.busy > 0 || !P.grounded || P.ride || P.rail || P.hop) return false;
+  if (EMO.cd[id] > 0) return false;
+  if (P.act && P.act.type === 'emote') emoteEnd(P.act);
+  if (id === 'show' || id === 'spin' || id === 'tail') { if (S.trickCd > 0) return false; trick(id === 'show' ? undefined : id); }
+  else {
+    act('emote', D[4]); P.act.id = id; P.act.sat = P.sitting; P.sitting = ['eyes', 'groom', 'nap'].includes(id) || id === 'call' && S.species === 'dog'; EMO.cd[id] = D[5];
+    if (id === 'call') { if (S.species === 'dog') SND.bark(S.size === 'large' ? 120 : 220, .9); else SND.meow(340, .9, 0, 1.1); say(player, S.species === 'dog' ? 'Ah-wooooo!' : 'Mrrr-OWWW!', 2.2); }
+  }
+  playDid('emote:' + id); S.ev.emo = S.ev.emo || {}; S.ev.emo[id] = 1; try { fun().emo = id; } catch (e) { /* only a preference */ }
+  return true;
+}
+function emoteEnd(A) { if (P.act === A) P.act = null; if (A.id === 'nap') playDid('emote:'); if (A.id === 'nap' && A.t > 4 && S.health < 100) toast('Up again, and feeling better.', 2); if (['eyes', 'groom', 'call', 'nap'].includes(A.id)) P.sitting = false; }
+function emoteTick(A, t, dt) {
+  if (A.id === 'nap') {
+    if (t > .8) { S.health = Math.min(100, S.health + 4 * dt); S.hunger = Math.min(100, S.hunger + .15 * dt); }
+    if (t > (A.zz || 1)) { A.zz = t + 1.5; say(player, 'z z Z', 1.2); }
+    if (S.alert > 1 && !A.woke) { A.woke = 1; toast('Wake up! Animal control!', 2.5); SND.bad(); emoteEnd(A); }
+  }
+  if (A.id === 'shake' && t > A.n * .05) { A.n++; const q = Math.random() * 6.283; bit(P.x, P.y + .35, P.z, Math.cos(q) * 2.4, 1.2 + Math.random() * 1.6, Math.sin(q) * 2.4, .022, 0xbfdcec, .6, P.y); }
+  if (!A.did && t > .5 || A.id === 'zoom' && !A.did) { A.did = 1; emoteDo(A.id); }
+}
+function emoteDo(id) {
+  const dog = S.species === 'dog', nearP = r => people.filter(p => !(p.down > 0) && p.g.visible !== false && dist(p) < r).sort((a, b) => dist(a) - dist(b)), nf = r => folk.filter(f => !(f.down > 0) && Math.hypot(f.x - P.x, f.z - P.z) < r).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)), one = a => a[Math.floor(Math.random() * a.length)];
+  const kind = (r, n, line) => { let k = 0; for (const p of nearP(r)) { if (p.emo > TG) continue; p.emo = TG + 14; adj(p, p.trust <= -30 ? Math.ceil(n / 2) : n, k++ ? '' : line); } return k; };
+  if (id === 'greet') { const a = TARGET.warm(7, 1, false), k = kind(7, 3, one(['Well, hello.', 'Hey there, sweet thing.', 'Look at that face.'])); if (!a && !k) toast('Nobody close enough to see it.', 2); }
+  else if (id === 'play') { const a = TARGET.warm(7, 1, false); S.fun = Math.min(100, (S.fun || 0) + 10); S.health = Math.min(100, S.health + 3); if (!a) toast('Try that near another animal.', 2.2); }
+  else if (id === 'paw') { const k = kind(3.6, 6, one(['Pleased to meet you too!', 'Oh! What manners.', 'Shake! Good one.'])); if (!k) { const f = nf(3.6)[0]; if (f && !(f.emo > TG)) { f.emo = TG + 60; addRep(1); say(f, one(['Ha! Hello, you.', 'What a gentleman.', 'Did you see that?']), 2.2); } else toast('Get up close to somebody first.', 2.2); } }
+  else if (id === 'beg') {
+    const p = nearP(5.5)[0], f = nf(5)[0], who = p || f; if (!who) { toast('Nobody here to beg from.', 2); return; }
+    if (EMO.food[who.name || who.x0 || 'x'] > TG) { say(who, one(['You just had some!', 'That is all I have got.', 'Later, greedy.']), 2.2); return; }
+    if (p && p.trust < 5) { adj(p, 1, one(['Not today.', 'Shoo. Well... no. Shoo.'])); return; }
+    EMO.food[who.name || who.x0 || 'x'] = TG + 75; say(who, one(['Oh, go on then.', 'Just a little bit.', 'Who could say no to that?']), 2.4); if (p) adj(p, 2); P.act = null; eat(p ? 14 : 9); SND.crunch(3);
+  }
+  else if (id === 'eyes') {
+    const cd = Math.hypot(cop.x - P.x, cop.z - P.z), v = VANS.find(w => w.off && w.off.g.visible && Math.hypot(w.off.x - P.x, w.off.z - P.z) < 11); let k = kind(6, 4, one(['Aww...', 'Oh, do not look at me like that.', 'My heart.']));
+    if (cop.state === 'approach' && cd < 14) { cop.pause = 4; cop.wary = 25; S.heat = Math.max(0, S.heat - 8); say(cop, 'Aw, come on. Do not give me that face...', 3); toast('He hesitates. Go, now!', 2.6); SND.good(); k++; }
+    if (v && v.st === 'chase') { v.off.hold = Math.max(v.off.hold || 0, 2.6); say(v.off, 'Oh... that face.', 2.2); toast('The officer hesitates. Go!', 2.4); k++; }
+    if (!k) toast('Best saved for somebody with a heart. Or a net.', 2.6);
+  }
+  else if (id === 'belly') {
+    let k = 0; for (const r of rivals) if (r.vis && !(r.down > 0) && (r.state === 'fight' || r.state === 'warn' || r.state === 'wind') && Math.hypot(r.x - P.x, r.z - P.z) < 9) { r.state = 'idle'; r.tol = 16; r.t = 0; k++; say(r, one(['Hmph. Good.', 'Know your place.', '*snorts* Fine.']), 2); }
+    if (!tank.friend && !(tank.down > 0) && dist(tank) < 9) { tank.angry = 0; tank.cowed = Math.max(tank.cowed, 7); k++; say(tank, 'Hrmf.', 1.6); }
+    if (k) toast('You give way, and it lets you off. Walk away.', 3); const n = kind(6, 4, one(['Belly rub? Belly rub!', 'Who is a silly thing?'])); if (!k && !n) toast('It stops a fight, if you are in one.', 2.4);
+  }
+  else if (id === 'dead') {
+    let k = 0; for (const r of rivals) if (r.vis && !(r.down > 0) && r.state !== 'idle' && r.state !== 'down' && Math.hypot(r.x - P.x, r.z - P.z) < 12) { r.state = 'idle'; r.tol = 10; r.t = 0; k++; say(r, '...huh?', 1.8); }
+    if (cop.state === 'chase' && Math.hypot(cop.x - P.x, cop.z - P.z) > 4) { cop.pause = 3; say(cop, 'Is it... all right?', 2.4); k++; }
+    for (const v of VANS) if (v.st === 'chase' && v.off && Math.hypot(v.off.x - P.x, v.off.z - P.z) > 4) { v.off.hold = Math.max(v.off.hold || 0, 2.6); say(v.off, 'Uh oh. Is it breathing?', 2.4); k++; }
+    if (k) toast('They stop and stare. Get ready to bolt.', 2.6);
+  }
+  else if (id === 'call') TARGET.call();
+  else if (id === 'groom') { S.health = Math.min(100, S.health + 8); S.heat = Math.max(0, S.heat - 14); toast('Cleaned up. You look a little less like a stray.', 2.6); }
+  else if (id === 'shake') { S.heat = Math.max(0, S.heat - 18); for (const p of nearP(2.6)) adj(p, -1, 'Hey! I just washed this.'); }
+  else if (id === 'stretch') { P.spring = 20; toast('Loose and limber. You jump higher for a bit.', 2.6); }
+  else if (id === 'zoom') { P.zoomT = 5; S.hunger = Math.max(0, S.hunger - 4); SND.whoosh(); toast('ZOOMIES!', 1.4); }
+}
+// Which emote would help most right now. It takes over the quick button, lit up, and gives it back when the moment has passed.
+function emoteHint() {
+  const ok = id => !(EMO.cd[id] > 0), d = o => Math.hypot(o.x - P.x, o.z - P.z);
+  if (cop.state === 'approach' && d(cop) < 13 && !(cop.pause > 0) && ok('eyes')) return 'eyes';
+  if ((cop.state === 'chase' && d(cop) > 5 || VANS.some(v => v.st === 'chase')) && TARGET.hasFriend(45) && ok('call')) return 'call';
+  if (rivals.some(r => r.vis && (r.state === 'warn' || r.state === 'fight') && d(r) < 8 && r.power > myPower()) && ok('belly')) return 'belly';
+  if (S.alert > 1) return ok('zoom') ? 'zoom' : null;
+  if (S.health < 45 && !S.alert && ok('nap')) return 'nap';
+  const p = people.find(q => !(q.down > 0) && dist(q) < 5 && q.trust > -30);
+  if (p && S.hunger < 70 && p.trust >= 5 && !(EMO.food[p.name] > TG) && ok('beg')) return 'beg';
+  if (p && !(p.emo > TG)) return dist(p) < 3.4 && ok('paw') ? 'paw' : ok('greet') ? 'greet' : null;
+  if (TARGET.canWarm(6)) return ok('play') ? 'play' : ok('greet') ? 'greet' : null;
+  if (S.heat > 45 && ok('groom')) return 'groom';
+  return null;
+}
+function emoDraw() {
+  const g = $('emoGrid'); if (!g) return;
+  g.innerHTML = Object.keys(EMOTES).map(id => { const D = EMOTES[id]; return `<button type="button" data-e="${id}"${id === 'show' ? ' id="bTrick"' : ''} style="--c:${EMO_COL[D[3]]}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${EMO_ICO[id]}</svg>${emoName(id)}<small>${D[2]}</small></button>`; }).join('');
+}
+function emoOpen(on) { const e = $('emotes'); on = on === undefined ? e.hidden : on; e.hidden = !on; $('pad').style.visibility = on ? 'hidden' : ''; $('bEmote').setAttribute('aria-expanded', on); if (on) { if (!$('emoGrid').children.length) emoDraw(); emoUi(1); } }
+function emoUi(dt) {                                    // cooldowns, the quick button, and the glow that says "now"
+  const set = (id, v) => $(id).style.setProperty('--cd', clamp(v, 0, 1).toFixed(3));
+  set('bPower', S.powerCd / (S.species === 'dog' ? 4 : 12)); set('bAttack', S.atkCd / .65); set('bWarn', S.warnCd / 1.7);
+  $('bSit').classList.toggle('on', !!P.sitting);
+  const foe = rivals.find(r => r.vis && (r.state === 'warn' || r.state === 'fight' || r.state === 'wind') && Math.hypot(r.x - P.x, r.z - P.z) < 8);
+  const tailed = foe && (foe.state !== 'warn' || myPower() + .75 >= foe.power) || (cop.state === 'chase' || cop.state === 'approach') && !(cop.shoo > 0) && WARN_OFF.cop <= TG && Math.hypot(cop.x - P.x, cop.z - P.z) < 9 || VANS.some(v => v.st === 'chase' && !(v.off.shoo > 0) && WARN_OFF.van <= TG && Math.hypot(v.off.x - P.x, v.off.z - P.z) < 9) || tank.angry > 0 && dist(tank) < 9 || people.some(p => p.trust <= -30 && !(p.shoo > 0) && dist(p) < 6);
+  $('bWarn').classList.toggle('hot', !!tailed && S.warnCd <= 0); $('bAttack').classList.toggle('hot', !!foe && foe.state !== 'warn' && Math.hypot(foe.x - P.x, foe.z - P.z) < 2.2);
+  EMO.hold -= dt; if (EMO.hold <= 0) { const h = emoteHint(); if (h !== EMO.hint) { EMO.hint = h; EMO.hold = h ? 1.6 : .5; } else EMO.hold = .4; }
+  let last = 'greet'; try { const l = fun().emo; if (EMOTES[l]) last = l; } catch (e) { /* first run */ }
+  const id = EMO.hint || last, b = $('bQuick'); if (EMO.slot !== id) { EMO.slot = id; b.querySelector('.ic').innerHTML = EMO_ICO[id]; b.lastElementChild.textContent = emoName(id).split(' ').pop().replace(/^./, c => c.toUpperCase()); b.setAttribute('aria-label', 'Emote: ' + emoName(id)); }
+  const cdOf = q => EMOTES[q][5] ? (EMO.cd[q] || 0) / EMOTES[q][5] : S.trickCd / 2.4;
+  set('bQuick', cdOf(id)); b.classList.toggle('hot', !!EMO.hint);
+  if (!$('emotes').hidden) { for (const e of $('emoGrid').children) { const q = e.dataset.e, c = clamp(cdOf(q), 0, 1); e.style.setProperty('--cd', c.toFixed(3)); e.disabled = c > 0; e.classList.toggle('best', q === EMO.hint); } const T0 = EMO.hint ? emoName(EMO.hint) + ' would help right now' : ''; if ($('emoTip').textContent !== T0) $('emoTip').textContent = T0; }
+}
 function sit() {
   if (!S.started || S.paused || P.busy > 0 || !P.grounded) return;
   P.sitting = !P.sitting; if (P.sitting) playDid('sit');
@@ -10957,6 +11252,7 @@ function movePlayer(dt) {
   }
   if (ch) { sp = 12.5; dx = Math.sin(P.head); dz = Math.cos(P.head); }
   if (S.hunger <= 0) sp *= .6;
+  if (P.zoomT > 0 && !ch) sp *= 1.35;
 
   softHit = false; const ox0 = P.x, oz0 = P.z; P.edge = false;
   if (sp > 0) {
@@ -10981,7 +11277,7 @@ function movePlayer(dt) {
   else if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
   else { P.x = clamp(P.x, -68.6, 372); P.z = clamp(P.z, -98.5, 90.5); }
 
-  if (P.gather > 0) { P.gather -= dt; if (P.gather <= 0 || !P.grounded) { P.gather = 0; P.vy = P.jumpV; P.grounded = false; SND.jump(); } }
+  if (P.gather > 0) { P.gather -= dt; if (P.gather <= 0 || !P.grounded) { P.gather = 0; P.vy = P.jumpV * (P.spring > 0 ? 1.18 : 1); P.grounded = false; SND.jump(); } }
   P.vy -= 22 * dt;
   P.y += P.vy * dt;
   const f = floorAt(P.x, P.z, P.y);
@@ -11058,7 +11354,8 @@ function updPerson(p, dt) {
       adj(p, ok ? 4 : -4, ok ? 'How did you get up there?' : 'Get off my roof!');
       cd.roof = 25;
     }
-    if (cd.hurt > 0) { p.x -= dx / d * 2.4 * dt; p.z -= dz / d * 2.4 * dt; mv = 2.4; }
+    if (p.shoo > 0) { p.shoo -= dt; if (d < 8) { p.x -= dx / d * 1.9 * dt; p.z -= dz / d * 1.9 * dt; mv = 1.9; } }
+    else if (cd.hurt > 0) { p.x -= dx / d * 2.4 * dt; p.z -= dz / d * 2.4 * dt; mv = 2.4; }
     else if (p.trust <= -30 && d < 7.5 && P.y < 2) {            // chasing you off their yard
       if (d > 1.1) { p.x += dx / d * 2.7 * dt; p.z += dz / d * 2.7 * dt; mv = 2.7; }
       if (cd.talk <= 0) { say(p, 'Go on! Get!'); cd.talk = 3; }
@@ -11173,7 +11470,8 @@ function updTank(dt) {
   t.a.g.position.set(t.x, 0, t.z);
   t.a.g.rotation.y = turnToward(t.a.g.rotation.y, t.head, 8 * dt);
   animAnimal(t.a, dt, mv, false, TG, t.friend, false, d < 10 ? angDiff(Math.atan2(dx, dz), t.a.g.rotation.y) : 0);
-  t.a.inner.position.z = t.lunge > 0 ? Math.sin(t.lunge / .25 * PI) * .3 : 0;
+  if (t.lunge > .2 && !(t.au > 0)) { t.au = .06; t.free = true; }
+  strikeRun(t, t.a, dt);
   t.mark.visible = S.sense > 0 && !t.friend;
   if (t.mark.visible) t.mark.position.set(t.x, 1.5, t.z);
   updTag(t, t.x, 1.6, t.z, d < 10, dt);
@@ -11280,7 +11578,7 @@ function viewSpace() {                                          // the open stri
   const hud = r('hud'), card = r('tgCard'), pad = r('pad'), talk = r('stTalk');
   VIEW.top = Math.max(hud ? hud.bottom : 0, card && card.top < VH * .4 ? card.bottom : 0) + 6;
   VIEW.bot = VH - 14;
-  if (pad && pad.left < VW / 2 + 30) VIEW.bot = pad.top - 8;                                      // a phone held upright (the stick follows the thumb, so it does not count)
+  if (pad && pad.left < VW / 2 + 30) VIEW.bot = pad.top - 58;                                      // a phone held upright (the stick follows the thumb, so it does not count)
   if (talk && talk.top > VIEW.top + 120 && talk.left < VW / 2 && talk.right > VW / 2) VIEW.bot = Math.min(VIEW.bot, talk.top - 8);
 }
 function viewClear(dt) {
@@ -11303,7 +11601,9 @@ function sim(dt) {
   const dog = S.species === 'dog';
   S.play += dt; S.clock += dt;
   for (const k of ['sense', 'powerCd', 'atkCd', 'warnCd']) if (S[k] > 0) S[k] -= dt;
-  for (const k of ['voiceCd', 'spoke', 'charge', 'lunge', 'railCd']) if (P[k] > 0) P[k] -= dt;
+  for (const k of ['voiceCd', 'spoke', 'charge', 'lunge', 'railCd', 'zoomT', 'spring']) if (P[k] > 0) P[k] -= dt;
+  for (const k in EMO.cd) if (EMO.cd[k] > 0) EMO.cd[k] -= dt;
+  if (P.zoomT > 0 && P.speed > 3 && P.grounded && Math.random() < dt * 14) bit(P.x, P.y + .05, P.z, (Math.random() - .5) * .8, .6, (Math.random() - .5) * .8, .05, 0xcbbf9f, .5, P.y);
   if (pondCd > 0) pondCd -= dt;
   S.hunger = Math.max(0, S.hunger - .2 * dt);
   if (S.hunger <= 0 && !S.warned) { S.warned = true; toast('You are running on empty. Everything is slower until you eat.', 5); }
@@ -11480,8 +11780,7 @@ function drawHud() {
   const label = ctx ? ctx.label : 'Nothing here';
   if (b.textContent !== label) b.textContent = label;
   objArrow();
-  $('bPower').disabled = S.powerCd > 0;
-  $('bTrick').disabled = S.trickCd > 0 || P.busy > 0;
+  $('bPower').disabled = S.powerCd > 0; emoUi(.1);
   $('bScent').disabled = S.scentCd > 0 || P.busy > 0;
   $('sense').classList.toggle('on', S.sense > 0);
 }
@@ -11654,7 +11953,7 @@ $('btnAgain').addEventListener('click', () => {
   if (GAME) gameQuit();
   $('friends').hidden = $('btnSay').hidden = $('sayBox').hidden = true;
   S.started = false; S.paused = false;
-  $('ending').hidden = true; $('hud').hidden = true; $('pad').hidden = true; $('stickZone').hidden = true; $('panel').hidden = true;
+  $('ending').hidden = true; $('hud').hidden = true; $('pad').hidden = true; $('emotes').hidden = true; $('stickZone').hidden = true; $('panel').hidden = true;
   $('side').hidden = true; $('alert').hidden = true; SND.engine(0, 0);
   $('sense').classList.remove('on');
   labels.querySelectorAll('.tag').forEach(t => { t.style.display = 'none'; });
@@ -11677,7 +11976,11 @@ function press(id, fn) {
 }
 if ($('btnWipe')) $('btnWipe').addEventListener('click', wipeSave);
 $('btnMenu').addEventListener('click', () => { try { saveLocal(); } catch (e) {} location.reload(); });
-press('bTrick', trick); press('bScent', scent);
+press('bScent', scent); press('bQuick', () => emote(EMO.slot || 'greet'));
+emoDraw(); $('rail').appendChild($('btnSay'));
+$('bEmote').addEventListener('click', () => emoOpen()); $('emoX').addEventListener('click', () => emoOpen(false));
+$('emoGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled && emote(b.dataset.e)) emoOpen(false); });
+canvas.addEventListener('pointerdown', () => { if (!$('emotes').hidden) emoOpen(false); });
 press('bUse', use); press('bPower', power); press('bAttack', attack); press('bVoice', voice); press('bSit', sit); press('bWarn', warn); press('bJump', jump);
 
 // Floating thumb stick: it appears wherever the left thumb lands.
@@ -11746,6 +12049,8 @@ addEventListener('keydown', e => {
     case 'KeyC': sit(); break;
     case 'KeyV': voice(); break;
     case 'KeyG': warn(); break;
+    case 'KeyB': emoOpen(); break;
+    case 'KeyH': emote(EMO.slot || 'greet'); break;
     case 'KeyF': use(); break;
     case 'KeyX': attack(); break;
     case 'KeyZ': power(); break;
@@ -12311,10 +12616,11 @@ function onEvent(p, m) {
   else if (m.e === 'v') { say(p, m.k === 1 ? (p.cat ? 'Hsss!' : 'GRRR!') : p.cat ? 'Mrow.' : p.big ? 'WOOF!' : 'Arf!', 1.2); }
   else if (m.e === 'say') { const t = MP_SAY[Math.floor(num(m.i, 0, MP_SAY.length - 1))]; say(p, t, 3); if (Math.hypot(p.x - P.x, p.z - P.z) > 25) toast(MP_NAMES[p.nm] + ': ' + t, 2.6); }
   else if (m.e === 'atk') p.atk = .42;
+  else if (m.e === 'emo') { const D = typeof m.id === 'string' && Object.prototype.hasOwnProperty.call(EMOTES, m.id) ? EMOTES[m.id] : null; if (D) { p.emo = { id: m.id, t: 0, dur: D[4] || 1.6 }; if (m.id === 'call') { say(p, p.cat ? 'Mrrr-OWWW!' : 'Ah-wooooo!', 2.2); peerVoice(p, p.cat ? 'Mrow.' : 'WOOF!'); } } else if (p.emo) p.emo.t = 1e10; }
   else if (m.e === 'bye') peerDrop(p.id);
   else if (m.g) onGame(p, m);
 }
-PLAY_DID.push(w => { if (!NET.peers.size) return; if (w === 'voice') sendAll({ e: 'v', k: 0 }); else if (w === 'warn') sendAll({ e: 'v', k: 1 }); else if (w === 'attack') sendAll({ e: 'atk' }); });
+PLAY_DID.push(w => { if (!NET.peers.size) return; if (w === 'voice') sendAll({ e: 'v', k: 0 }); else if (w === 'warn') sendAll({ e: 'v', k: 1 }); else if (w === 'attack') sendAll({ e: 'atk' }); else if (w.startsWith('emote:')) sendAll({ e: 'emo', id: w.slice(6) }); });
 function saySomething(i) { if (performance.now() - NET.said < 900) return; NET.said = performance.now(); say(player, MP_SAY[i], 2.4); sendAll({ e: 'say', i }); $('sayBox').hidden = true; }
 
 function netTick(dt) {
@@ -12334,7 +12640,9 @@ function netTick(dt) {
     a.g.visible = !(hide === 2);
     a.g.position.set(p.x, p.y, p.z); a.g.rotation.y = p.head;
     animAnimal(a, dt, p.fl & 8 ? 0 : p.sp, !!(p.fl & 1), TG, still, !!(p.fl & 2), 0);
-    if (p.atk > 0) { p.atk -= dt; a.inner.position.z = Math.sin(clamp(p.atk / .42, 0, 1) * PI) * .3; } else a.inner.position.z = 0;
+    if (p.atk > 0) { p.atk = 0; p.au = .06; p.free = true; p.side = p.side > 0 ? -1 : 1; }
+    if (!p.emo || p.au > 0) strikeRun(p, a, dt); if (!(p.au > 0) && !p.emo) a.inner.position.z = 0;
+    if (p.emo) { p.emo.t += dt; if (p.emo.t > p.emo.dur || p.sp > .5 && p.emo.t > .4) { p.emo = null; a.lay = 0; a.inner.rotation.z = 0; a.head.rotation.x = a.head.rotation.z = 0; } else if (p.emo.id === 'spin' || p.emo.id === 'tail') a.g.rotation.y = p.head + p.emo.t / p.emo.dur * 2 * PI * (p.emo.id === 'tail' ? 2 : 1); else emoteWear(a, emotePose(p.emo.id === 'show' ? 'beg' : p.emo.id, a, p.emo.t, p.emo.dur)); }
     const d = Math.hypot(p.x - P.x, p.z - P.z), b = p.tag.el.querySelector('b'), t = MP_NAMES[p.nm] + (GAME && GAME.it === p.id && GAME.k === 'tag' ? ' is IT' : '') + (d > 30 ? '  ' + Math.round(d) + ' m' : '');
     if (b.textContent !== t) b.textContent = t;
     b.style.color = colOf(p.nm);
@@ -13159,6 +13467,7 @@ const STORY = (() => {
   function placeBox() {
     const rect = id => { const e = $(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };     // (fixed elements have no offsetParent: go by their size on screen)
     let pr = rect('pad'); const ur = rect('bUse'), sr = rect('stick');
+    { const rl = rect('rail'); if (pr && rl && rl.left < pr.left - 20) pr = { left: rl.left, top: Math.min(rl.top, pr.top), width: pr.width }; }
     if (pr && ur) pr = { left: Math.min(pr.left, ur.left), top: Math.min(pr.top, ur.top), width: pr.width };
     let w = Math.min(440, innerWidth - 24), left = (innerWidth - w) / 2, bottom = 204;
     if (pr) {
@@ -13166,7 +13475,7 @@ const STORY = (() => {
       if (sr && gap >= 250) { w = Math.min(440, gap); left = l0 + (gap - w) / 2; bottom = 14; }
       else if (left + w > pr.left - 6) {
         if (pr.left - 18 >= 300) { w = Math.min(w, pr.left - 18); left = Math.max(12, (pr.left - w) / 2); }
-        else bottom = Math.max(bottom, innerHeight - pr.top + 10);
+        else { bottom = Math.max(bottom, innerHeight - pr.top + 10); w = Math.min(w, innerWidth - 88); left = 12; }      // above the buttons, and clear of the rail
       }
     }
     box.style.width = w + 'px'; box.style.left = left + 'px'; box.style.bottom = bottom + 'px';
@@ -13858,7 +14167,7 @@ const NATURE = (() => {
   return { GR, herd, tick(dt) { if (S.pound || S.vet || S.jail) return; for (const f of tick) f(dt); } };
 })();
 propFinish();
-window.porch = { RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
