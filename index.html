@@ -279,9 +279,11 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
     <div class="maker">
       <div class="prev"><canvas id="prevCv"></canvas><p id="prevName">Mack</p><span class="prevhint">drag to turn</span></div>
       <div class="makerside">
-        <fieldset class="seg wide"><legend>Play as</legend><div class="opts">
-          <label><input type="radio" name="species" id="optDog" value="dog" checked><span>Mack the dog</span></label>
-          <label><input type="radio" name="species" id="optCat" value="cat"><span>Connor the cat</span></label>
+        <fieldset class="seg wide"><legend>Play as</legend><div class="opts wrap">
+          <label><input type="radio" name="species" id="optDog" value="dog" checked><span>Mack the boxer</span></label>
+          <label><input type="radio" name="species" id="optCat" value="cat"><span>Connor the tabby</span></label>
+          <label><input type="radio" name="species" id="optPig" value="dog" data-breed="pug"><span>Pig the pug</span></label>
+          <label><input type="radio" name="species" id="optHarry" value="cat" data-breed="sphynx"><span>Harry the hairless</span></label>
         </div></fieldset>
         <fieldset class="seg wide"><legend>Breed</legend><div class="opts wrap" id="breedOpts"></div></fieldset>
         <p class="breedline" id="breedLine"></p>
@@ -4180,6 +4182,10 @@ const BREEDS = {
       ch: [.176, .196, .232], chy: .55, ba: [.152, .16, .258], bay: .545, ru: [.16, .17, .194], ruy: .56,
       hd: [.126, .122, .136], muz: 'short', muzL: .125, muzW: .082, ear: 'tuft', bib: true, brows: true,
       tail: [.6, -.44, .24, 2, .085, .03, .022, -.12], line: 'Small, wiry and entirely certain of itself.' },
+    { id: 'pug', name: 'Pug', who: 'Pig', fur: 0xd9b98a, eye: 0x2a1a0e, sc: .74, leg: .8,
+      ch: [.2, .215, .23], chy: .54, ba: [.18, .185, .25], bay: .54, ru: [.18, .185, .19], ruy: .55,
+      hd: [.145, .135, .13], muz: 'short', muzL: .07, muzW: .1, ear: 'fold', bib: false, mask: true,
+      tail: [.62, -.42, .4, 3, .06, .034, .028, .9], line: 'Pig. Snores, waddles, and has never once turned down a snack.' },
   ],
   cat: [
     { id: 'tabby', name: 'Tabby', def: true, fur: 0xbdc0ca, eye: 0xb4cf45, sc: 1, leg: 1, stripes: true,
@@ -4194,8 +4200,12 @@ const BREEDS = {
     { id: 'longhair', name: 'Longhair', fur: 0xd8b98a, eye: 0x7fa86a, sc: 1.05, leg: .94, ruff: true,
       ch: [.096, .102, .13], ba: [.092, .097, .16], ru: [.1, .107, .118], hd: [.088, .083, .082], ear: .78,
       tail: [.3, -.26, -1.38, 5, .086, .034, .024, .22], line: 'A ruff at the neck and a tail like a feather duster.' },
+    { id: 'sphynx', name: 'Hairless', who: 'Harry', fur: 0xe3b7a0, eye: 0xb9cf5a, sc: .98, leg: 1.05,
+      ch: [.078, .086, .122], ba: [.076, .084, .152], ru: [.08, .088, .106], hd: [.074, .07, .078], ear: 1.6,
+      tail: [.3, -.26, -1.45, 6, .078, .014, .006, .17], line: 'Harry. No fur at all, enormous ears, and always looking for a warm lap.' },
   ],
 };
+const whoIs = (sp, br) => breedOf(sp, br).who || (sp === 'cat' ? 'Connor' : 'Mack');       // the name that goes with the body
 const breedOf = (sp, id) => { const L = BREEDS[sp === 'cat' ? 'cat' : 'dog']; return L.find(b => b.id === id) || L.find(b => b.def); };
 // What the opening menu offers for fur and eyes. Any colour works; these are the ones with a swatch.
 const FURS = [
@@ -4375,6 +4385,7 @@ function buildAnimal(o) {
   const A0 = { g, inner, legs, tail, tailBase, head, jaw, mouth, dog, scale, breed: B, walkT: 0, sitK: 0, airK: 0, jawT: 0, pitch: 0, sitDrop: dog ? .16 : .07, rough: scruffy };
   const own = (c, d) => c === undefined || c === null || c === d ? undefined : c;     // still in the breed's own colours
   if (!o.mask && REAL.cfg[B.id]) {
+    A0.sitDrop = { pug: .1, terrier: .135 }[B.id] || A0.sitDrop;
     A0.realId = o.breed || o.rig === false ? B.id : dog && scruffy ? (o.size === 'large' ? 'shepherd' : 'terrier') : B.id;      // the town's strays are not all one breed
     A0.fur = own(o.color, B.fur); A0.eyeC = own(o.eye, B.eye); A0.collar = !!o.collar;
     if (scruffy && A0.fur !== undefined && o.rig !== false) A0.rough = false;
@@ -4391,6 +4402,8 @@ const REAL = { live: new Set(), src: {}, hide: 31, wait: [], cfg: {
   retriever: { url: 'assets/retriever.glb', s: 1.28, snug: 0.8, nt: .22, wag: 'y', tail: .8, yaw: -.36, eyes: [[.4701, .6223, -.0228], [.4256, .6241, -.089]], er: .0072, coat: [.409, .9, 9, 10, 2] },
   shepherd: { url: 'assets/shepherd.glb', s: 1.36, snug: 0.84, nt: .3, wag: 'y', tail: .8, yaw: .16, eyes: [[.4088, .5258, .0586], [.4309, .5269, -.0011]], er: .0072, coat: [.15, .85, 9, 10, 2] },
   terrier: { url: 'assets/terrier.glb', s: 1.25, snug: 0.92, nt: .3, wag: 'y', tail: 1, yaw: .13, eyes: [[.4101, .5907, .0578], [.4311, .5935, -.0217]], er: .0082, coat: [.251, .9, 9, 10, 2] },
+  pug: { url: 'assets/pig.glb', s: 1.12, snug: .86, nt: .3, wag: 'y', tail: .5, eyes: [[0.4691, 0.53, -0.011], [0.3965, 0.5322, -0.1399]], er: 0.016, coat: [0.621, .9, 9, 10, 2] },
+  sphynx: { url: 'assets/harry.glb', s: .6, tint: [1.75, 1.4, 1.22], snug: .9, nt: .4, wag: 'x', tail: .55, eyes: [[0.4196, 0.7853, 0.0541], [0.4082, 0.7862, -0.064]], er: 0.0235, coat: [0.175, .9, 9, 10, 2] },
   tabby: { url: 'assets/connor.glb', s: .6, snug: 0.92, neck: 'Head_0', skull: 'Head_1', paw: 2, nt: .3, wag: 'x', tail: .55, yaw: -.62, eye: [.395, .657, -.072], gap: .088, turn: .71, eyes: [[.3666, .6572, -.1056], [.424, .6572, -.0391]], er: .0185, coat: [.125, .8, .3, .5, .42] },
   siamese: { url: 'assets/siamese.glb', s: .64, snug: 0.9, nt: .3, wag: 'x', tail: .55, yaw: 0, eyes: [[.4424, .6348, .0987], [.4518, .6373, .0139]], er: .0178, coat: [.506, .9, 9, 10, .75] },
   tuxedo: { url: 'assets/tuxedo.glb', s: .62, snug: 0.88, nt: .3, wag: 'x', tail: .55, yaw: -.12, eyes: [[.4467, .6922, .0172], [.4213, .6937, -.0691]], er: .0175, coat: [.0125, .45, .09, .22, .5] },
@@ -4404,7 +4417,7 @@ for (const k in REAL.cfg) {
 function realMat(D, c, rough, fur, eye) {
   const key = (rough ? 1 : 0) + '|' + (fur === undefined ? '' : fur) + '|' + (eye === undefined ? '' : eye);
   if (D.mats[key]) return D.mats[key];
-  const m = std({ color: 0xffffff, map: D.tex, roughness: .82 }); m.skinning = true; if (rough) m.color.setScalar(.74);
+  const m = std({ color: 0xffffff, map: D.tex, roughness: .82 }); m.skinning = true; if (rough) m.color.setScalar(.74); if (c.tint && fur === undefined) m.color.multiply(new T.Color(...c.tint));
   if (fur !== undefined || eye !== undefined) {
     const U = { uFur: { value: fur === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(fur)) }, uEye: { value: eye === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(eye)) },
       uE0: { value: new T.Vector4(...c.eyes[0], c.er) }, uE1: { value: new T.Vector4(...c.eyes[1], c.er) }, uCoat: { value: new T.Vector4(...c.coat.slice(0, 4)) }, uPink: { value: c.coat[4] }, uDog: { value: c.s > 1 ? 1 : 0 } };
@@ -5044,7 +5057,7 @@ function configure() {
   if (P.a) scene.remove(P.a.g);
   const dog = S.species === 'dog', big = S.size === 'large';
   P.a = buildAnimal({ species: S.species, breed: S.breed, size: S.size, coat: S.coat, collar: S.collar, color: S.fur, eye: S.eye, rig: false });
-  player.tag.el.querySelector('b').textContent = dog ? 'Mack' : 'Connor';
+  player.tag.el.querySelector('b').textContent = whoIs(S.species, S.breed);
   scene.add(P.a.g);
   shadows(P.a.g);
   P.scale = P.a.scale;
@@ -6824,8 +6837,7 @@ function updTown(dt) {
     if (HOME_HOLD > 0) HOME_HOLD -= dt;
     if (dh < 7.5 && !OLDHOME.seen) {
       OLDHOME.seen = true; HOME_HOLD = 5.5;
-      toast(S.species === 'dog' ? 'Home. Or it was. The family moved away, and Mack waited on this porch alone for months.'
-        : 'Home. Or it was. The family moved away, and Connor slept on this porch alone for months.', 5);
+      toast(`Home. Or it was. The family moved away, and ${whoIs(S.species, S.breed)} ${S.species === 'dog' ? 'waited' : 'slept'} on this porch alone for months.`, 5);
     } else if (dh > 18) OLDHOME.seen = false;
   }
   updSignals(dt);
@@ -7450,7 +7462,7 @@ mack.a.g.position.set(mack.x, 0, mack.z);
 mack.tag = mkTag('Mack');
 mack.voice = () => { const sp = spat(mack); if (sp.vol > .02) { mack.a.jawT = .25; SND.bark(185, sp.vol, sp.pan); } };
 function updMack(dt) {
-  const m = mack, here = S.species !== 'dog';      // playing a dog means you are Mack, so he is not also out on the street
+  const m = mack, here = whoIs(S.species, S.breed) !== 'Mack';      // playing him means you are Mack, so he is not also out on the street
   m.a.g.visible = here;
   const dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz) || .001;
   if (!here || d > 70) { m.tag.el.style.display = 'none'; return; }
@@ -11041,7 +11053,7 @@ function makerBuild() {
   MAKER.scene.add(MAKER.a.g);
   const dog = S.species === 'dog';
   MAKER.a.g.position.set(0, 0, dog ? -.06 : -.03);
-  $('prevName').textContent = dog ? 'Mack' : 'Connor';
+  $('prevName').textContent = whoIs(S.species, S.breed);
 }
 // Out on the street the preview is not needed: let go of its canvas, and give it a clean one for next time.
 function makerStop() {
@@ -11083,24 +11095,27 @@ function makerFill() {
   sw('eyeSw', EYES, B.eye, B.name + "'s own", S.eye === undefined ? B.eye : S.eye);
 }
 
+const READ = { by: '' };
 function readChoices() {
   const pick = n => { const el = document.querySelector(`input[name="${n}"]:checked`); return el && el.value; };
-  const was = S.species;
+  const was = S.species, wasWho = whoIs(S.species, S.breed), el = document.querySelector('input[name="species"]:checked');
   S.species = pick('species') === 'cat' ? 'cat' : 'dog';
+  const want = (el && el.dataset.breed) || BREEDS[S.species][0].id, wantWho = whoIs(S.species, want);
+  if (wantWho !== wasWho && READ.by !== 'breed') { S.breed = want; S.fur = undefined; S.eye = undefined; S.size = pick('size'); S.coat = pick('coat'); S.collar = pick('collar') === 'yes'; return; }   // one of the four was picked
   if (S.species !== was) { S.breed = BREEDS[S.species][0].id; S.fur = undefined; S.eye = undefined; }   // a different animal starts from its own look
   S.breed = pick('breed') || S.breed || BREEDS[S.species][0].id;
   if (!breedOf(S.species, S.breed) || breedOf(S.species, S.breed).id !== S.breed) S.breed = BREEDS[S.species][0].id;
   S.size = pick('size'); S.coat = pick('coat'); S.collar = pick('collar') === 'yes';
 }
 function syncRadios() {
-  $(S.species === 'dog' ? 'optDog' : 'optCat').checked = true;
+  $({ Mack: 'optDog', Connor: 'optCat', Pig: 'optPig', Harry: 'optHarry' }[whoIs(S.species, S.breed)]).checked = true;
   $(S.size === 'small' ? 'optSmall' : 'optLarge').checked = true;
   $(S.coat === 'clean' ? 'optClean' : 'optScruffy').checked = true;
   $(S.collar ? 'optCollar' : 'optNoCollar').checked = true;
   makerFill();
 }
 function drawSetup() {
-  const dog = S.species === 'dog', big = S.size === 'large', scr = S.coat === 'scruffy';
+  const dog = S.species === 'dog', big = S.size === 'large', scr = S.coat === 'scruffy', NM = whoIs(S.species, S.breed);
   makerFill(); makerBuild();
   $('breedLine').textContent = breedOf(S.species, S.breed).line;
   const kit = $('kit');
@@ -11112,16 +11127,16 @@ function drawSetup() {
     kit.append(li);
   }
   const parts = [];
-  if (dog && big) parts.push('Mack is a big dog. Wary people step back, but Tank will think twice.');
-  else if (dog) parts.push('Mack is small for a dog, and gets a softer first look.');
-  else if (big) parts.push('Connor is a big tomcat. Cat people look twice.');
-  else parts.push('Connor is small and easy to overlook. Cat people notice anyway.');
+  if (dog && big) parts.push(NM + (S.breed === 'pug' ? ' is a big lump of a pug. Nobody is scared, and nobody minds.' : ' is a big dog. Wary people step back, but Tank will think twice.'));
+  else if (dog) parts.push(NM + ' is small for a dog, and gets a softer first look.');
+  else if (big) parts.push(NM + ' is a big tomcat. Cat people look twice.');
+  else parts.push(NM + ' is small and easy to overlook. Cat people notice anyway.');
   parts.push(scr ? 'A rough coat earns pity from soft hearts and suspicion from everyone else.' : 'A clean coat reads as healthy.');
   parts.push(S.collar ? 'The old collar says you belonged to someone once.' : 'No collar, so nobody is looking for you.');
   if (!dog && scr) parts.push('The alley cats will take to you faster.');
   $('read').textContent = parts.join(' ');
 }
-$('setup').addEventListener('change', () => { readChoices(); drawSetup(); });
+$('setup').addEventListener('change', e => { READ.by = e.target.name; readChoices(); READ.by = ''; syncRadios(); drawSetup(); });
 $('setup').addEventListener('click', e => {
   const b = e.target.closest('button.sw');
   if (!b) return;
@@ -12218,7 +12233,7 @@ function offerResume() {
   if (!btn) return;
   const d = S.started ? null : loadLocal();
   if (!d) { btn.hidden = true; return; }
-  const name = d.cfg.species === 'cat' ? 'Connor' : 'Mack';
+  const name = whoIs(d.cfg.species, d.cfg.breed);
   const mins = Math.max(0, Math.round((Date.now() - (d.at || 0)) / 60000));
   const when = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : Math.round(mins / 60) + ' hr ago';
   btn.textContent = 'Continue as ' + name + ' (' + when + ')';
@@ -12247,7 +12262,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 const STORY = (() => {
   const seedKeep = seed;
   const dog = () => S.species === 'dog';
-  const NAME = () => (dog() ? 'Mack' : 'Connor');
+  const NAME = () => whoIs(S.species, S.breed);
   const W = (c, d) => (dog() ? d : c);
   const CG = CITY_GROUP || scene;
   const pick = a => a[Math.floor(Math.random() * a.length)];
