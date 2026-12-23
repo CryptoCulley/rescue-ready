@@ -279,13 +279,11 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
     <div class="maker">
       <div class="prev"><canvas id="prevCv"></canvas><p id="prevName">Mack</p><span class="prevhint">drag to turn</span></div>
       <div class="makerside">
-        <fieldset class="seg wide"><legend>Play as</legend><div class="opts wrap">
-          <label><input type="radio" name="species" id="optDog" value="dog" checked><span>Mack the boxer</span></label>
-          <label><input type="radio" name="species" id="optCat" value="cat"><span>Connor the tabby</span></label>
-          <label><input type="radio" name="species" id="optPig" value="dog" data-breed="pug"><span>Pig the pug</span></label>
-          <label><input type="radio" name="species" id="optHarry" value="cat" data-breed="sphynx"><span>Harry the hairless</span></label>
+        <fieldset class="seg wide"><legend>Pick your animal</legend><div class="opts">
+          <label><input type="radio" name="species" id="optDog" value="dog" checked><span>Dogs</span></label>
+          <label><input type="radio" name="species" id="optCat" value="cat"><span>Cats</span></label>
         </div></fieldset>
-        <fieldset class="seg wide"><legend>Breed</legend><div class="opts wrap" id="breedOpts"></div></fieldset>
+        <fieldset class="seg wide"><legend>Play as</legend><div class="opts wrap" id="breedOpts"></div></fieldset>
         <p class="breedline" id="breedLine"></p>
       </div>
     </div>
@@ -4165,47 +4163,48 @@ const stars = (() => {
 // ch / ba / ru are the chest, barrel and rump the body is built from; the clothes in the shop are cut to the same numbers.
 const BREEDS = {
   dog: [
-    { id: 'boxer', name: 'Boxer', fur: 0xc98c54, eye: 0x4a2c14, sc: 1, leg: 1,
+    { id: 'boxer', who: 'Mack', name: 'Boxer', fur: 0xc98c54, eye: 0x4a2c14, sc: 1, leg: 1,
       ch: [.2, .235, .25], chy: .56, ba: [.148, .152, .3], bay: .585, ru: [.168, .178, .2], ruy: .57,
       hd: [.138, .13, .148], muz: 'square', ear: 'fold', bib: 'blaze', mask: true,
       tail: [.68, -.46, -.75, 2, .05, .034, .026, .1], line: 'All chest and no brakes. A face that has been in weather.' },
     // the plain dog the town's own dogs are built from, so it is also what anything without a breed gets
-    { id: 'retriever', name: 'Retriever', def: true, fur: 0xdfb273, eye: 0x2a1a0e, sc: 1, leg: 1,
+    { id: 'retriever', who: 'Willow', name: 'Retriever', def: true, fur: 0xdfb273, eye: 0x2a1a0e, sc: 1, leg: 1,
       ch: [.19, .21, .26], chy: .56, ba: [.165, .175, .3], bay: .55, ru: [.18, .19, .22], ruy: .57,
       hd: [.135, .125, .15], muz: 'long', muzL: .2, muzW: .085, ear: 'flop', bib: true,
       tail: [.66, -.5, -1.15, 3, .13, .034, .016, .32], line: 'Soft mouth, soft eyes, and a tail that never stops.' },
-    { id: 'shepherd', name: 'Shepherd', fur: 0xb5833f, eye: 0x2a1a0e, sc: 1.03, leg: 1.07,
+    { id: 'shepherd', who: 'Oakley', name: 'Shepherd', fur: 0xb5833f, eye: 0x2a1a0e, sc: 1.03, leg: 1.07,
       ch: [.192, .218, .262], chy: .56, ba: [.162, .172, .3], bay: .552, ru: [.178, .188, .218], ruy: .57,
       hd: [.128, .122, .154], muz: 'long', muzL: .19, muzW: .076, ear: 'prick', bib: false, saddle: true,
       tail: [.63, -.5, -1.5, 4, .12, .044, .022, .34], line: 'Upright ears that miss nothing, and a dark cape over the back.' },
-    { id: 'terrier', name: 'Terrier', fur: 0xcdb28c, eye: 0x332014, sc: .86, leg: .93, wiry: true,
+    { id: 'terrier', who: 'Max', name: 'Terrier', fur: 0xcdb28c, eye: 0x332014, sc: .86, leg: .93, wiry: true,
       ch: [.176, .196, .232], chy: .55, ba: [.152, .16, .258], bay: .545, ru: [.16, .17, .194], ruy: .56,
       hd: [.126, .122, .136], muz: 'short', muzL: .125, muzW: .082, ear: 'tuft', bib: true, brows: true,
       tail: [.6, -.44, .24, 2, .085, .03, .022, -.12], line: 'Small, wiry and entirely certain of itself.' },
     { id: 'pug', name: 'Pug', who: 'Pig', fur: 0xd9b98a, eye: 0x2a1a0e, sc: .74, leg: .8,
       ch: [.2, .215, .23], chy: .54, ba: [.18, .185, .25], bay: .54, ru: [.18, .185, .19], ruy: .55,
       hd: [.145, .135, .13], muz: 'short', muzL: .07, muzW: .1, ear: 'fold', bib: false, mask: true,
-      tail: [.62, -.42, .4, 3, .06, .034, .028, .9], line: 'Pig. Snores, waddles, and has never once turned down a snack.' },
+      tail: [.62, -.42, .4, 3, .06, .034, .028, .9], line: 'Snores, waddles, and has never once turned down a snack.' },
   ],
   cat: [
-    { id: 'tabby', name: 'Tabby', def: true, fur: 0xbdc0ca, eye: 0xb4cf45, sc: 1, leg: 1, stripes: true,
+    { id: 'tabby', who: 'Ziggy', name: 'Tabby', def: true, fur: 0xbdc0ca, eye: 0xb4cf45, sc: 1, leg: 1, stripes: true,
       ch: [.085, .092, .125], ba: [.08, .086, .155], ru: [.088, .096, .11], hd: [.082, .075, .078], ear: 1,
       tail: [.3, -.26, -1.45, 5, .085, .021, .012, .2], line: 'Stripes over the crown and down the back. The usual stray.' },
-    { id: 'siamese', name: 'Siamese', fur: 0xe8dcc6, eye: 0x6fb8e0, sc: .98, leg: 1.08, points: true,
+    { id: 'siamese', who: 'Angel', name: 'Siamese', fur: 0xe8dcc6, eye: 0x6fb8e0, sc: .98, leg: 1.08, points: true,
       ch: [.078, .086, .124], ba: [.073, .079, .158], ru: [.08, .088, .108], hd: [.076, .072, .08], ear: 1.35,
       tail: [.3, -.26, -1.45, 6, .078, .018, .009, .17], line: 'Pale coat, dark face, ears and feet, and blue eyes that follow you.' },
-    { id: 'tuxedo', name: 'Tuxedo', fur: 0x2b2824, eye: 0xd8b43a, sc: 1.01, leg: 1, tux: true,
+    { id: 'tuxedo', who: 'Connor', name: 'Tuxedo', fur: 0x2b2824, eye: 0xd8b43a, sc: 1.01, leg: 1, tux: true,
       ch: [.086, .094, .126], ba: [.081, .087, .156], ru: [.089, .097, .111], hd: [.083, .077, .079], ear: 1,
       tail: [.3, -.26, -1.45, 5, .085, .022, .013, .2], line: 'Black with a white shirt front and four white feet.' },
-    { id: 'longhair', name: 'Longhair', fur: 0xd8b98a, eye: 0x7fa86a, sc: 1.05, leg: .94, ruff: true,
+    { id: 'longhair', who: 'Fredrick', name: 'Longhair', fur: 0xd8b98a, eye: 0x7fa86a, sc: 1.05, leg: .94, ruff: true,
       ch: [.096, .102, .13], ba: [.092, .097, .16], ru: [.1, .107, .118], hd: [.088, .083, .082], ear: .78,
       tail: [.3, -.26, -1.38, 5, .086, .034, .024, .22], line: 'A ruff at the neck and a tail like a feather duster.' },
     { id: 'sphynx', name: 'Hairless', who: 'Harry', fur: 0xe3b7a0, eye: 0xb9cf5a, sc: .98, leg: 1.05,
       ch: [.078, .086, .122], ba: [.076, .084, .152], ru: [.08, .088, .106], hd: [.074, .07, .078], ear: 1.6,
-      tail: [.3, -.26, -1.45, 6, .078, .014, .006, .17], line: 'Harry. No fur at all, enormous ears, and always looking for a warm lap.' },
+      tail: [.3, -.26, -1.45, 6, .078, .014, .006, .17], line: 'No fur at all, enormous ears, and always looking for a warm lap.' },
   ],
 };
-const whoIs = (sp, br) => breedOf(sp, br).who || (sp === 'cat' ? 'Connor' : 'Mack');       // the name that goes with the body
+const FIRST = { dog: 'boxer', cat: 'tuxedo' };                      // Mack and Connor
+const whoIs = (sp, br) => breedOf(sp, br || FIRST[sp]).who;       // the name that goes with the body
 const breedOf = (sp, id) => { const L = BREEDS[sp === 'cat' ? 'cat' : 'dog']; return L.find(b => b.id === id) || L.find(b => b.def); };
 // What the opening menu offers for fur and eyes. Any colour works; these are the ones with a swatch.
 const FURS = [
@@ -8488,7 +8487,7 @@ const CITYLIFE = (() => {
 
 /* ---------- targeting, and talking to the other animals ---------- */
 const TARGET = (() => {
-  const WALKER_NAMES = ['Bella', 'Rocco', 'Ziggy', 'Maple', 'Otis', 'Lulu', 'Bruno', 'Penny', 'Gus', 'Nala', 'Moose', 'Daisy', 'Ollie', 'Waffles', 'Cooper'];
+  const WALKER_NAMES = ['Bella', 'Rocco', 'Pretzel', 'Maple', 'Otis', 'Lulu', 'Bruno', 'Penny', 'Gus', 'Nala', 'Moose', 'Daisy', 'Ollie', 'Waffles', 'Cooper'];
   const wpos = new T.Vector3();
   // every animal you might talk to, as { key, name, kind, x, z, mood, ref, say }
   function candidates() {
@@ -11082,9 +11081,9 @@ function makerDraw(dt) {
 }
 // The swatches and the breed buttons are drawn from the tables in breeds.js, so adding a breed adds a button.
 function makerFill() {
-  const list = BREEDS[S.species === 'cat' ? 'cat' : 'dog'];
+  const list = BREEDS[S.species === 'cat' ? 'cat' : 'dog'].slice().sort((x, y) => (y.id === FIRST[S.species]) - (x.id === FIRST[S.species]));
   $('breedOpts').innerHTML = list.map(b =>
-    `<label><input type="radio" name="breed" value="${b.id}"${b.id === S.breed ? ' checked' : ''}><span>${b.name}</span></label>`).join('');
+    `<label><input type="radio" name="breed" value="${b.id}"${b.id === S.breed ? ' checked' : ''}><span><b>${b.who}</b> the ${b.id === 'siamese' ? 'Siamese' : b.name.toLowerCase()}</span></label>`).join('');
   const B = breedOf(S.species, S.breed);                             // the breed's own colours count as chosen until you pick others
   const sw = (id, rows, own, ownName, cur) => {
     const all = rows.some(r => r[1] === own) ? rows : [[ownName, own]].concat(rows);   // the breed's own colour always has a swatch
@@ -11095,20 +11094,17 @@ function makerFill() {
   sw('eyeSw', EYES, B.eye, B.name + "'s own", S.eye === undefined ? B.eye : S.eye);
 }
 
-const READ = { by: '' };
 function readChoices() {
   const pick = n => { const el = document.querySelector(`input[name="${n}"]:checked`); return el && el.value; };
-  const was = S.species, wasWho = whoIs(S.species, S.breed), el = document.querySelector('input[name="species"]:checked');
+  const was = S.species;
   S.species = pick('species') === 'cat' ? 'cat' : 'dog';
-  const want = (el && el.dataset.breed) || BREEDS[S.species][0].id, wantWho = whoIs(S.species, want);
-  if (wantWho !== wasWho && READ.by !== 'breed') { S.breed = want; S.fur = undefined; S.eye = undefined; S.size = pick('size'); S.coat = pick('coat'); S.collar = pick('collar') === 'yes'; return; }   // one of the four was picked
-  if (S.species !== was) { S.breed = BREEDS[S.species][0].id; S.fur = undefined; S.eye = undefined; }   // a different animal starts from its own look
-  S.breed = pick('breed') || S.breed || BREEDS[S.species][0].id;
-  if (!breedOf(S.species, S.breed) || breedOf(S.species, S.breed).id !== S.breed) S.breed = BREEDS[S.species][0].id;
+  if (S.species !== was) { S.breed = FIRST[S.species]; S.fur = undefined; S.eye = undefined; }   // a different animal starts from its own look
+  else S.breed = pick('breed') || S.breed || FIRST[S.species];
+  if (!breedOf(S.species, S.breed) || breedOf(S.species, S.breed).id !== S.breed) S.breed = FIRST[S.species];
   S.size = pick('size'); S.coat = pick('coat'); S.collar = pick('collar') === 'yes';
 }
 function syncRadios() {
-  $({ Mack: 'optDog', Connor: 'optCat', Pig: 'optPig', Harry: 'optHarry' }[whoIs(S.species, S.breed)]).checked = true;
+  $(S.species === 'dog' ? 'optDog' : 'optCat').checked = true;
   $(S.size === 'small' ? 'optSmall' : 'optLarge').checked = true;
   $(S.coat === 'clean' ? 'optClean' : 'optScruffy').checked = true;
   $(S.collar ? 'optCollar' : 'optNoCollar').checked = true;
@@ -11129,14 +11125,14 @@ function drawSetup() {
   const parts = [];
   if (dog && big) parts.push(NM + (S.breed === 'pug' ? ' is a big lump of a pug. Nobody is scared, and nobody minds.' : ' is a big dog. Wary people step back, but Tank will think twice.'));
   else if (dog) parts.push(NM + ' is small for a dog, and gets a softer first look.');
-  else if (big) parts.push(NM + ' is a big tomcat. Cat people look twice.');
+  else if (big) parts.push(NM + ' is a big cat. Cat people look twice.');
   else parts.push(NM + ' is small and easy to overlook. Cat people notice anyway.');
   parts.push(scr ? 'A rough coat earns pity from soft hearts and suspicion from everyone else.' : 'A clean coat reads as healthy.');
   parts.push(S.collar ? 'The old collar says you belonged to someone once.' : 'No collar, so nobody is looking for you.');
   if (!dog && scr) parts.push('The alley cats will take to you faster.');
   $('read').textContent = parts.join(' ');
 }
-$('setup').addEventListener('change', e => { READ.by = e.target.name; readChoices(); READ.by = ''; syncRadios(); drawSetup(); });
+$('setup').addEventListener('change', () => { readChoices(); drawSetup(); });
 $('setup').addEventListener('click', e => {
   const b = e.target.closest('button.sw');
   if (!b) return;
@@ -11684,7 +11680,7 @@ function count(kind) {
 }
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href*="rescueready.shop"]'); if (a) count('store'); }, true);
 
-const MP_NAMES = ['Pepper', 'Mango', 'Ziggy', 'Waffles', 'Clover', 'Rocket', 'Noodle', 'Maple', 'Domino', 'Peaches', 'Turbo', 'Juniper', 'Pickles', 'Comet', 'Hazel', 'Bandit', 'Olive', 'Nugget', 'Willow', 'Ranger', 'Poppy', 'Gizmo', 'Sunny', 'Moose'];
+const MP_NAMES = ['Pepper', 'Mango', 'Pretzel', 'Waffles', 'Clover', 'Rocket', 'Noodle', 'Maple', 'Domino', 'Peaches', 'Turbo', 'Juniper', 'Pickles', 'Comet', 'Hazel', 'Bandit', 'Olive', 'Nugget', 'Juniper', 'Ranger', 'Poppy', 'Gizmo', 'Sunny', 'Moose'];
 const MP_COL = ['#7fd1ff', '#ff9d7a', '#b7f07f', '#e6a8ff', '#ffe27a', '#7ff0d0'];
 const MP_SAY = ['Follow me!', 'Over here!', 'Race you!', 'Good one!', 'Ha ha!', 'Wait for me!', 'Food here!', 'Look out!'];
 const colOf = nm => MP_COL[nm % MP_COL.length];
