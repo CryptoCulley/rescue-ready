@@ -4372,11 +4372,206 @@ function buildAnimal(o) {
   const scale = (dog ? (o.size === 'large' ? 1.3 : .82) : (o.size === 'large' ? 1.12 : .88)) * B.sc;
   g.scale.setScalar(scale);
   if (o.rig !== false) rigUp(g, inner, [inner, head].concat(jaw ? [jaw] : [], ...legs.map(l => [l.hip, l.knee]), tail), mouth ? [mouth] : null);
-  return { g, inner, legs, tail, tailBase, head, jaw, mouth, dog, scale, breed: B, walkT: 0, sitK: 0, airK: 0, jawT: 0, pitch: 0, sitDrop: dog ? .16 : .07 };
+  const A0 = { g, inner, legs, tail, tailBase, head, jaw, mouth, dog, scale, breed: B, walkT: 0, sitK: 0, airK: 0, jawT: 0, pitch: 0, sitDrop: dog ? .16 : .07, rough: scruffy };
+  const own = (c, d) => c === undefined || c === null || c === d ? undefined : c;     // still in the breed's own colours
+  if (!o.mask && REAL.cfg[B.id]) {
+    A0.realId = o.breed || o.rig === false ? B.id : dog && scruffy ? (o.size === 'large' ? 'shepherd' : 'terrier') : B.id;      // the town's strays are not all one breed
+    A0.fur = own(o.color, B.fur); A0.eyeC = own(o.eye, B.eye); A0.collar = !!o.collar;
+    if (scruffy && A0.fur !== undefined && o.rig !== false) A0.rough = false;
+    if (o.rig === false) realWear(A0); else { A0.town = true; REAL.town.push(A0); }
+  }
+  return A0;
 }
 // Leg order is front-right, front-left, back-right, back-left.
 const WALK_PH = [0, PI, PI, 0], RUN_PH = [0, .6, PI + .2, PI + .8];
+const REAL = { live: new Set(), src: {}, hide: 31, wait: [], cfg: {
+  // s size; eyes where the eyes are and how big (in the model's own space); yaw which way the head was made looking
+  // coat: [brightness of the plain coat, how much of its shading to keep, white kept from, to, pink and red kept above this strength]
+  boxer: { url: 'assets/mack.glb', s: 1.17, snug: 1, nt: .28, wag: 'y', tail: 1, own: true, yaw: -.1, eyes: [[.43, .672, -.0047], [.41, .6745, -.0924]], er: .0075, coat: [.254, .85, .34, .5, .93] },
+  retriever: { url: 'assets/retriever.glb', s: 1.28, snug: 0.8, nt: .22, wag: 'y', tail: .8, yaw: -.36, eyes: [[.4701, .6223, -.0228], [.4256, .6241, -.089]], er: .0072, coat: [.409, .9, 9, 10, 2] },
+  shepherd: { url: 'assets/shepherd.glb', s: 1.36, snug: 0.84, nt: .3, wag: 'y', tail: .8, yaw: .16, eyes: [[.4088, .5258, .0586], [.4309, .5269, -.0011]], er: .0072, coat: [.15, .85, 9, 10, 2] },
+  terrier: { url: 'assets/terrier.glb', s: 1.25, snug: 0.92, nt: .3, wag: 'y', tail: 1, yaw: .13, eyes: [[.4101, .5907, .0578], [.4311, .5935, -.0217]], er: .0082, coat: [.251, .9, 9, 10, 2] },
+  tabby: { url: 'assets/connor.glb', s: .6, snug: 0.92, neck: 'Head_0', skull: 'Head_1', paw: 2, nt: .3, wag: 'x', tail: .55, yaw: -.62, eye: [.395, .657, -.072], gap: .088, turn: .71, eyes: [[.3666, .6572, -.1056], [.424, .6572, -.0391]], er: .0185, coat: [.125, .8, .3, .5, .42] },
+  siamese: { url: 'assets/siamese.glb', s: .64, snug: 0.9, nt: .3, wag: 'x', tail: .55, yaw: 0, eyes: [[.4424, .6348, .0987], [.4518, .6373, .0139]], er: .0178, coat: [.506, .9, 9, 10, .75] },
+  tuxedo: { url: 'assets/tuxedo.glb', s: .62, snug: 0.88, nt: .3, wag: 'x', tail: .55, yaw: -.12, eyes: [[.4467, .6922, .0172], [.4213, .6937, -.0691]], er: .0175, coat: [.0125, .45, .09, .22, .5] },
+  longhair: { url: 'assets/longhair.glb', s: .63, snug: 0.74, nt: .25, wag: 'x', tail: .5, yaw: -.72, eyes: [[.415, .6158, -.1237], [.3306, .6177, -.1676]], er: .0205, coat: [.336, .9, 9, 10, 2] } }, town: [], near: 5 };
+for (const k in REAL.cfg) {
+  const c = REAL.cfg[k]; c.neck = c.neck || 'Head_0'; c.skull = c.skull || 'Head_1'; c.paw = c.paw || 3; c.z = 0;
+  if (!c.eye) { const [a, b] = c.eyes; c.eye = a.map((v, i) => (v + b[i]) / 2); c.gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); c.turn = Math.atan((b[0] - a[0]) / (b[2] - a[2])); c.yaw = -c.turn * .92; }
+}
+// Another fur or eye colour, worked out as it is drawn: the coat keeps its own light and dark (stripes, saddle, mask, points),
+// white markings, pink noses and a red collar stay as they are.
+function realMat(D, c, rough, fur, eye) {
+  const key = (rough ? 1 : 0) + '|' + (fur === undefined ? '' : fur) + '|' + (eye === undefined ? '' : eye);
+  if (D.mats[key]) return D.mats[key];
+  const m = std({ color: 0xffffff, map: D.tex, roughness: .82 }); m.skinning = true; if (rough) m.color.setScalar(.74);
+  if (fur !== undefined || eye !== undefined) {
+    const U = { uFur: { value: fur === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(fur)) }, uEye: { value: eye === undefined ? new T.Vector4(0, 0, 0, 0) : (q => new T.Vector4(q.r, q.g, q.b, 1))(C(eye)) },
+      uE0: { value: new T.Vector4(...c.eyes[0], c.er) }, uE1: { value: new T.Vector4(...c.eyes[1], c.er) }, uCoat: { value: new T.Vector4(...c.coat.slice(0, 4)) }, uPink: { value: c.coat[4] }, uDog: { value: c.s > 1 ? 1 : 0 } };
+    hookShader(m, 'realcoat', sh => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; uniform vec4 uFur, uEye, uE0, uE1, uCoat; uniform float uPink, uDog;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c0 = diffuseColor.rgb; float l = dot(c0, vec3(.2126, .7152, .0722)), hi = max(c0.r, max(c0.g, c0.b)), sat = 1. - min(c0.r, min(c0.g, c0.b)) / max(hi, .001);
+          float d = min(length(vRest - uE0.xyz), length(vRest - uE1.xyz)) / uE0.w, ey = 1. - smoothstep(.85, 1.15, d);
+          float white = smoothstep(uCoat.z, uCoat.w, l) * (1. - smoothstep(.35, .55, sat));
+          float red = smoothstep(uPink, uPink + .04, 1. - max(c0.g, c0.b) / max(c0.r, .001)) * step(.12, c0.r);
+          if (uPink < .9) red = smoothstep(uPink, uPink + .1, sat) * step(.05, l);
+          float keep = max(max(white, red), 1. - smoothstep(1.15, 1.5, d));
+          vec3 f = min(uFur.rgb * min(pow(max(l, .0005) / uCoat.x, uCoat.y), 1.7), vec3(1.));
+          diffuseColor.rgb = mix(diffuseColor.rgb, f, uFur.a * (1. - keep));
+          float iris = uDog > .5 ? smoothstep(.3, .5, d) * ey : ey * smoothstep(.05, .13, l);
+          vec3 e = uDog > .5 ? uEye.rgb * (.45 + l * 2.) : uEye.rgb * clamp(l / .3, .25, 1.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, e, uEye.a * iris); }`);
+    });
+  }
+  return D.mats[key] = m;
+}
+function realParse(buf) {                              // a small reader for the plain GLB files the build makes
+  const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), b0 = 20 + jl + 8;
+  const acc = i => {
+    const A = J.accessors[i], V = J.bufferViews[A.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[A.type];
+    const C = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[A.componentType];
+    const off = b0 + (V.byteOffset || 0) + (A.byteOffset || 0), sz = C.BYTES_PER_ELEMENT, st = V.byteStride || n * sz, out = new C(A.count * n);
+    const get = { 5120: 'getInt8', 5121: 'getUint8', 5122: 'getInt16', 5123: 'getUint16', 5125: 'getUint32', 5126: 'getFloat32' }[A.componentType];
+    for (let k = 0; k < A.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](off + k * st + c * sz, true);
+    return { a: out, n, norm: !!A.normalized };
+  };
+  const real = q => q.a instanceof Float32Array ? q.a : Float32Array.from(q.a, x => Math.max(-1, x / ({ Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 }[q.a.constructor.name])));
+  const P = J.meshes[0].primitives[0], geo = new T.BufferGeometry();
+  const put = (nm, k) => { const q = acc(P.attributes[k]); geo.setAttribute(nm, new T.BufferAttribute(q.a, q.n, q.norm)); };
+  put('position', 'POSITION'); put('normal', 'NORMAL'); put('uv', 'TEXCOORD_0'); put('skinIndex', 'JOINTS_0'); put('skinWeight', 'WEIGHTS_0');
+  geo.setIndex(new T.BufferAttribute(acc(P.indices).a, 1));
+  const im = J.images[0], iv = J.bufferViews[im.bufferView], blob = new Blob([new Uint8Array(buf, b0 + (iv.byteOffset || 0), iv.byteLength)], { type: im.mimeType });
+  const sk = J.skins[0], ib = acc(sk.inverseBindMatrices).a, an = J.animations[0], tr = {};
+  let dur = 0;
+  for (const c of an.channels) { const s = an.samplers[c.sampler], t = acc(s.input).a, v = real(acc(s.output)); dur = Math.max(dur, t[t.length - 1]); (tr[c.target.node] = tr[c.target.node] || {})[c.target.path] = { t, v }; }
+  return { J, geo, blob, joints: sk.joints, ib, tr, dur };
+}
+function realLoad(id) {
+  const c = REAL.cfg[id]; if (!c || c.st) return; c.st = 1;
+  fetch(c.url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => {
+    const S0 = realParse(b), img = new Image(), u = URL.createObjectURL(S0.blob);
+    img.onload = () => { URL.revokeObjectURL(u); const t = new T.Texture(img); t.flipY = false; t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO; t.needsUpdate = true;
+      S0.tex = t; S0.mats = {}; ok(S0); };
+    img.onerror = no; img.src = u;
+  })).then(S0 => { REAL.src[id] = S0; for (const a of REAL.wait.splice(0)) realWear(a); }).catch(() => { c.st = 0; });
+}
+const _rq = new T.Quaternion(), _rr = new T.Quaternion(), _rv = new T.Vector3(), RAX = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, -1) };   // z: the game's +x, in the model's own space
+function realWear(a) {
+  const id = a.realId, c = REAL.cfg[id], D = REAL.src[id];
+  if (!c || a.real) return;
+  if (!D) { if (!REAL.wait.includes(a)) REAL.wait.push(a); realLoad(id); return; }
+  const N = D.J.nodes.map(n => { const b = new T.Bone(); b.name = (n.name || '').replace('tripo::', ''); if (n.translation) b.position.fromArray(n.translation); if (n.rotation) b.quaternion.fromArray(n.rotation); if (n.scale) b.scale.fromArray(n.scale); return b; });
+  const kid = new Set(); D.J.nodes.forEach((n, i) => (n.children || []).forEach(k => { N[i].add(N[k]); kid.add(k); }));
+  const R = new T.Group(); R.rotation.y = -PI / 2; R.scale.setScalar(c.s); R.position.z = c.z;
+  const base = new T.Group(); N.forEach((b, i) => { if (!kid.has(i)) base.add(b); }); base.updateMatrixWorld(true);
+  const F = {}, by = {};
+  N.forEach((b, i) => { by[b.name] = b; F[b.name] = { b, i, q: b.quaternion.clone(), p: b.position.clone(), w: b.parent.getWorldQuaternion(new T.Quaternion()), at: b.getWorldPosition(new T.Vector3()), tr: D.tr[i] || null }; });
+  R.add(base);
+  a.old = []; a.inner.traverse(o => { if (o.isMesh && o.layers.mask !== 1 << 31 >> 0) { a.old.push([o, o.layers.mask]); o.layers.set(REAL.hide); } });
+  const m = new T.SkinnedMesh(D.geo, realMat(D, c, a.rough, a.fur, a.eyeC)); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
+  base.add(m); a.inner.add(R);
+  m.bind(new T.Skeleton(D.joints.map(i => N[i]), D.joints.map((_, k) => new T.Matrix4().fromArray(D.ib, k * 16))), new T.Matrix4());
+  a.real = { F, c, D, R, m, w: 0, ph: 0, tl: Object.keys(F).filter(k => /^Tail_/.test(k)), legs: ['0_Left', '0_Right', '1_Left', '1_Right'].map(k => [0, 1, 2, 3].map(j => F[k + '_Limb_' + j])) };
+  realGait(a.real); realSit(a);
+  if (a.collar && !c.own) realCollar(a);
+  a.real.on = true; if (a.town) realSwap(a, true); else REAL.live.add(a);
+}
+function realCollar(a) {                              // the old red collar, round this neck
+  const r = a.real, c = r.c, f = realFit(a), F = r.F[c.neck], G = new T.Group(), k = f.nr;
+  const w = new T.Matrix4().compose(F.at, F.w.clone().multiply(F.q), new T.Vector3(1, 1, 1)).invert();
+  G.matrixAutoUpdate = false; G.matrix.copy(w).multiply(new T.Matrix4().makeTranslation(f.mid.x, f.mid.y, f.mid.z)).multiply(new T.Matrix4().makeRotationZ(-f.lean));
+  const band = new T.Mesh(new T.TorusGeometry(k, k * .1, 7, 26), std({ color: 0xb5342c, roughness: .6 })); band.rotation.x = PI / 2; band.scale.z = 1.6;
+  const tag = new T.Mesh(sphS, std({ color: 0xe0b548, roughness: .35, metalness: .7, env: 1 })); tag.scale.set(k * .08, k * .2, k * .2); tag.position.set(k * 1.12, -k * .22, 0);
+  band.castShadow = true; G.add(band, tag); F.b.add(G);
+}
+function realSwap(a, on) { const r = a.real; r.on = on; r.m.visible = on; for (const [o, k] of a.old) o.layers.mask = on ? 1 << 31 : k; r.R.visible = on; }
+let _rtown = 0;
+function realTown() {                                  // the town's own animals: the nearest few are the detailed ones
+  if (++_rtown % 12) return;
+  const L = [];
+  for (const a of REAL.town) { let g = a.g, seen = true; while (g.parent) { if (!g.visible) seen = false; g = g.parent; } a.g.getWorldPosition(_rv); a.rd = seen && g.visible && g === scene ? Math.hypot(_rv.x - P.x, _rv.z - P.z) - (a.real && a.real.on ? 4 : 0) : 1e9; if (a.rd < 24) L.push(a); else if (a.real && a.real.on) realSwap(a, false); }
+  L.sort((x, y) => x.rd - y.rd); L.forEach((a, i) => { if (i < REAL.near) { if (!a.real) realWear(a); else if (!a.real.on) realSwap(a, true); } else if (a.real && a.real.on) realSwap(a, false); });
+}
+function realClip(tr, path, t, out) {                  // where the walk clip has a joint at time t
+  const K = tr[path], n = out.isQuaternion ? 4 : 3; let i = 0;
+  while (i < K.t.length - 2 && K.t[i + 1] <= t) i++;
+  const u = clamp((t - K.t[i]) / Math.max(1e-6, K.t[i + 1] - K.t[i]), 0, 1);
+  if (n === 4) { out.fromArray(K.v, i * 4); return out.slerp(_rr.fromArray(K.v, i * 4 + 4), u); }
+  return out.fromArray(K.v, i * 3).lerp(_rv.fromArray(K.v, i * 3 + 3), u);
+}
+function realGait(r) {                                 // ground speed of the clip: how fast a planted front paw slides back
+  if (r.D.v) return;
+  const paw = r.legs[0][r.c.paw].b, xs = [], n = 80, top = r.R.children[0], p = new T.Vector3(), inv = new T.Matrix4();
+  for (let i = 0; i <= n; i++) { for (const k in r.F) { const f = r.F[k]; if (f.tr && f.tr.rotation) realClip(f.tr, 'rotation', r.D.dur * i / n, f.b.quaternion); } top.updateWorldMatrix(true, true); inv.copy(top.matrixWorld).invert(); xs.push(paw.getWorldPosition(p).applyMatrix4(inv).x); }
+  const v = []; for (let i = 1; i <= n; i++) if (xs[i] < xs[i - 1]) v.push((xs[i - 1] - xs[i]) * n / r.D.dur);
+  v.sort((x, y) => x - y); r.D.v = Math.max(.05, v[v.length * .6 | 0] || .3);
+  for (const k in r.F) r.F[k].b.quaternion.copy(r.F[k].q);
+}
+function realSit(a) {                                  // the sitting legs, solved so the paws and hocks rest on the ground
+  const r = a.real, s = r.c.s, p = -.5, dy = a.sitDrop, out = [];
+  const toG = v => { const y = v.y * s, z = v.x * s; return [z * Math.cos(p) - 0 * y + -y * Math.sin(-p) * -1 * -1, y * Math.cos(p) - z * Math.sin(p) - dy]; };
+  const ang = (q, w) => Math.atan2(w[0] - q[0], -(w[1] - q[1]));                 // 0 straight down, + forward
+  const two = (A, C, l1, l2, bend) => { const d = clamp(Math.hypot(C[0] - A[0], C[1] - A[1]), Math.abs(l1 - l2) + .001, l1 + l2 - .001), t = ang(A, C), k = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)); return t + bend * k; };
+  for (let i = 0; i < 4; i++) {
+    const L = r.legs[i].filter(Boolean), P0 = L.map(f => [f.at.x * s, f.at.y * s]), W = L.map(f => toG(f.at));
+    const rest = P0.slice(1).map((q, j) => ang(P0[j], q)), len = P0.slice(1).map((q, j) => Math.hypot(q[0] - P0[j][0], q[1] - P0[j][1])), n = L.length;
+    let want;
+    if (i < 2) {                                         // front: upright, paw flat on the ground under the shoulder
+      const e = n > 3 ? 2 : 2, C = [W[0][0] + .01, P0[e][1]], t1 = two(W[0], C, len[0], len[1], -1), K = [W[0][0] + Math.sin(t1) * len[0], W[0][1] - Math.cos(t1) * len[0]];
+      want = [t1, ang(K, C)]; if (n > 3) want.push(rest[2]);
+    } else {                                             // back: the hock on the ground behind, the foot flat in front of it
+      const C = [W[0][0] - len[1] * .28, P0[3][1] * .9], t1 = two(W[0], C, len[0], len[1], 1), K = [W[0][0] + Math.sin(t1) * len[0], W[0][1] - Math.cos(t1) * len[0]];
+      want = [t1, ang(K, C), PI / 2 - .04];
+    }
+    // turn world angles into each joint's own turn (the game's +x turn swings a leg back, so angles count negative)
+    let acc = p; const th = want.map((w, j) => { const d = -(w - rest[j]) - acc; acc += d; return d; });
+    th.push(-acc);                                       // the paw stays level
+    out.push(th);
+  }
+  r.sit = out;
+}
+function realTurn(f, x, y, z) {                        // turn a joint about the animal's own axes, on top of where it is
+  if (!f) return;
+  _rq.identity();
+  if (x) _rq.multiply(_rr.setFromAxisAngle(RAX.z, x));
+  if (y) _rq.premultiply(_rr.setFromAxisAngle(RAX.y, y));
+  if (z) _rq.premultiply(_rr.setFromAxisAngle(RAX.x, z));
+  f.b.quaternion.premultiply(_rr.copy(f.w).invert().multiply(_rq).multiply(f.w));
+}
+function realPose(a) {
+  const r = a.real, now = TG + (MAKER.a === a ? MAKER.t : 0), dt = clamp(now - (r.at === undefined ? now : r.at), 0, .1); r.at = now;
+  const sp = a.town && TG - a.spdAt > .25 ? 0 : a.spd || 0, sk = a.sitK, ak = a.airK, busy = a === P.a && P.act, F = r.F;
+  const walk = sp > .1 && !busy && !(a === P.a && !P.grounded) ? 1 - clamp((sp - (a.dog ? 4.6 : 4)) / .8, 0, 1) : 0;
+  r.w += (walk - r.w) * (1 - Math.exp(-10 * dt)); if (!sp && r.w < .02) r.w = 0;
+  r.ph = (r.ph + dt * Math.min(4.2, sp / (r.D.v * r.c.s * a.scale))) % r.D.dur;
+  for (const k in F) {
+    const f = F[k]; f.b.quaternion.copy(f.q); f.b.position.copy(f.p);
+    if (r.w > 0 && f.tr) { if (f.tr.rotation) f.b.quaternion.slerp(realClip(f.tr, 'rotation', r.ph, _rq), r.w); if (f.tr.translation && k !== 'Root') f.b.position.lerp(realClip(f.tr, 'translation', r.ph, new T.Vector3()), r.w); }
+  }
+  const run = sp > 5.2, amp = sp > .1 ? Math.min(.8, .26 + sp * .075) : 0, kd = 1 - r.w;
+  for (let i = 0; i < 4; i++) {
+    const L = r.legs[i], G = a.legs[i], fr = G.front;
+    const h = (G.hip.rotation.x - (fr ? sk * .5 : -sk * 1.15)) * kd, k = (G.knee.rotation.x - (fr ? 0 : sk * 1.9)) * kd, S0 = r.sit[i];
+    const d = fr ? [h * .9, -k * .55, k * 1.25, -k * .3] : [h * .85, k * .8, -k * .75, 0];
+    if (fr && !L[3]) { d[2] = k * .9; }
+    for (let j = 0; j < 4; j++) if (L[j]) realTurn(L[j], d[j] + (S0[j] || 0) * sk, 0, j ? 0 : G.hip.rotation.z);
+  }
+  if (run && !busy) { const s = Math.sin(a.walkT + .3) * .13 * (1 - r.w); realTurn(F.Spine_1, s, 0, 0); if (F[r.c.neck]) realTurn(F[r.c.neck], -s, 0, 0); }
+  const H = a.head.rotation, lift = sk * .42;            // a sitting animal carries its head up and level
+  if (r.c.yaw) { realTurn(F[r.c.neck], 0, r.c.yaw * .35, 0); realTurn(F[r.c.skull], 0, r.c.yaw * .65, 0); }     // this one was made glancing sideways
+  realTurn(F[r.c.neck], (H.x > 0 ? H.x * 1.25 : H.x * .8) + lift * .4, H.y * .45, -H.z * .4); realTurn(F[r.c.skull], H.x * .45 + lift * .6, H.y * .55, -H.z * .6);
+  const n = r.tl.length, tx = a.tail[0].rotation.x - a.tailBase;
+  r.tl.forEach((k, i) => { const w = (a.tail[Math.min(i, a.tail.length - 1)].rotation.z) * r.c.tail; realTurn(F[k], (i ? 0 : -tx * .5), r.c.wag === 'y' ? w : 0, r.c.wag === 'x' ? w : 0); });
+}
+function realAll() {
+  realTown(); for (const a of REAL.town) if (a.real && a.real.on) realPose(a);
+  for (const a of REAL.live) { let g = a.g; while (g.parent) g = g.parent; if (g === scene || (MAKER.scene && g === MAKER.scene)) { if (a.g.visible) realPose(a); } else if (a !== P.a) REAL.live.delete(a); } }
+
 function animAnimal(a, dt, speed, sit, t, wag, air, lookYaw) {
+  a.spd = speed; a.spdAt = TG;
   a.walkT += dt * (4.2 + speed * 2.1);
   const moving = speed > .1, run = speed > 5.2, amp = moving ? Math.min(.8, .26 + speed * .075) : 0;
   a.sitK += ((sit ? 1 : 0) - a.sitK) * (1 - Math.exp(-10 * dt));
@@ -9125,7 +9320,35 @@ function wearOn(id) {
 }
 function wearOff(id) { const W = worn(), k = W.indexOf(id); if (k >= 0) W.splice(k, 1); dressPlayer(); }
 // The shape clothes are cut to: the same chest and barrel the animal is built from.
+function realFit(a) {
+  const r = a.real, D = r.D, c = r.c, s = c.s; if (D.fit) return D.fit;
+  const J = D.joints.map(i => (D.J.nodes[i].name || '').replace('tripo::', '')), P = D.geo.attributes.position, SI = D.geo.attributes.skinIndex, SW = D.geo.attributes.skinWeight;
+  const at = k => r.F[k].at, NZ = 28, NA = 28, tab = new Float32Array(NZ * NA), up = [], nv = [], v = new T.Vector3();
+  const z0 = (at('1_Left_Limb_0').x - .03) * s, z1 = (at('0_Left_Limb_0').x + .03) * s, za = z0 - .05 * s, zb = z1 + .1 * s;
+  const A = at(c.neck), B = at(c.skull), nd = B.clone().sub(A).setZ(0), nl = nd.length(); nd.normalize();
+  for (let i = 0; i < P.count; i++) {
+    let b = 0; for (let k = 1; k < 4; k++) if (SW.getComponent ? 0 : SW.array[i * 4 + k] > SW.array[i * 4 + b]) b = k;
+    const n = J[SI.array[i * 4 + b]] || ''; v.fromBufferAttribute(P, i);
+    if (n === c.neck || n === c.skull || /^Head_[23]/.test(n)) { const q = v.clone().sub(A), t = q.dot(nd) / nl; if (t > c.nt - .13 && t < c.nt + .13) nv.push(q.addScaledVector(nd, -t * nl).clone()); }
+    if (n === c.neck || n === c.skull || /^Head_[23]/.test(n)) continue;
+    if (/Tail|Limb_[1-9]/.test(n) || (/Limb_0/.test(n) && v.y < at(n).y - .02)) continue;
+    up.push([v.x * s, v.y * s, v.z * s]);
+  }
+  let lo = 9, hi = 0; const zm = (z0 + z1) / 2; for (const q of up) if (Math.abs(q[0] - zm) < .06 * s) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
+  const y0 = (lo + hi) / 2;
+  for (const [z, y, x] of up) { const j = Math.round((z - za) / (zb - za) * (NZ - 1)); if (j < 0 || j >= NZ) continue; let th = Math.atan2(Math.abs(x), y0 - y); const e = Math.hypot(x, y - y0); for (const t of [th, 2 * PI - th]) { const k = Math.round(t / (2 * PI) * NA) % NA; tab[j * NA + k] = Math.max(tab[j * NA + k], e); } }
+  for (let pass = 0; pass < 8; pass++) { const o = tab.slice(); for (let j = 0; j < NZ; j++) for (let k = 0; k < NA; k++) if (!o[j * NA + k]) { let q = 0, n = 0; for (const [dj, dk] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const g = j + dj; if (g < 0 || g >= NZ) continue; const w = o[g * NA + (k + dk + NA) % NA]; if (w) { q += w; n++; } } if (n) tab[j * NA + k] = q / n; } }
+  { const o = tab.slice(); for (let j = 0; j < NZ; j++) for (let k = 0; k < NA; k++) { let q = 0, n = 0; for (let dj = -1; dj < 2; dj++) for (let dk = -1; dk < 2; dk++) { const g = clamp(j + dj, 0, NZ - 1), w = o[g * NA + (k + dk + NA) % NA]; q += w; n++; } tab[j * NA + k] = Math.max(q / n, o[j * NA + k] * .985); } }
+  // the ring of the neck: its true middle and size, across the line of the neck
+  const side = new T.Vector3(nd.y, -nd.x, 0), qa = nv.map(q => q.dot(side)).sort((x, y) => x - y), qb = nv.map(q => q.z).sort((x, y) => x - y), pc = (L, u) => L[Math.min(L.length - 1, L.length * u | 0)] || 0;
+  const ca = (pc(qa, .03) + pc(qa, .97)) / 2, cb = (pc(qb, .03) + pc(qb, .97)) / 2, nr = (pc(qa, .97) - pc(qa, .03) + pc(qb, .97) - pc(qb, .03)) / 4 * 1.02 * c.snug;
+  const mid = A.clone().addScaledVector(nd, nl * c.nt).addScaledVector(side, ca); mid.z = A.z + cb;
+  return D.fit = { real: true, y0, z0, z1, k: 1.02, d: a.dog ? .008 : .004, lean: Math.atan2(nd.x, nd.y), nk: [mid.y * s, mid.x * s, nd.y, nd.x, 0, nr * s, -mid.z * s], U: 0, r: 0, dog: a.dog,
+    rad: (z, th) => { const u = clamp((z - za) / (zb - za), 0, 1) * (NZ - 1), j = Math.min(NZ - 2, u | 0), w = ((th % (2 * PI)) + 2 * PI) % (2 * PI) / (2 * PI) * NA, k = w | 0, fu = u - j, fw = w - k, g = (q, e) => tab[q * NA + e % NA]; return lerp(lerp(g(j, k), g(j, k + 1), fw), lerp(g(j + 1, k), g(j + 1, k + 1), fw), fu); },
+    mid, nr };
+}
 function wearFit() {
+  if (P.a && P.a.real) return realFit(P.a);
   // the same ellipsoids the body is built from, for whichever breed you are: chest, barrel and rump
   const B = (P.a && P.a.breed) || breedOf(S.species, S.breed);
   if (S.species === 'dog') return { dog: true, y0: (B.chy + B.ruy) / 2 + (B.id === 'boxer' ? .018 : 0),
@@ -9136,6 +9359,7 @@ function wearFit() {
 }
 // How far the body reaches from its middle line, z along the back, in the direction th (0 is the belly, PI the spine).
 function wearRad(f, z, th) {
+  if (f.rad) return f.rad(z, th);
   const sn = Math.sin(th), cs = -Math.cos(th);
   let rad = .01;
   for (const [yc, zc, rx, ry, rz] of f.E) {
@@ -9231,12 +9455,15 @@ const wearPlain = hex => WEAR.tex['c' + hex] || (WEAR.tex['c' + hex] = std({ col
 const rimG = new T.TorusGeometry(1, .16, 5, 14);
 // a rolled collar round the base of the neck; t is how far up the neck it sits
 function wearNeck(f, hex, t, k, fat) {
-  const [by, bz, dy, dz, len, r] = f.nk, m = new T.Mesh(new T.TorusGeometry(r * (k || 1.1), r * (fat || .29), 6, 16), wearPlain(hex));
-  m.position.set(0, by + dy * len * t, bz + dz * len * t); m.rotation.x = f.lean - PI / 2;
+  if (f.real) { k = 1.03; fat = .13; }
+  const [by, bz, dy, dz, len, r, bx] = f.nk, m = new T.Mesh(new T.TorusGeometry(r * (k || 1.1), r * (fat || .29), 6, 16), wearPlain(hex));
+  if (f.real && !f.dog) m.visible = false;
+  m.position.set(bx || 0, by + dy * len * t, bz + dz * len * t); m.rotation.x = f.lean - PI / 2;
   return m;
 }
 // sleeves ride on the front legs, so they swing with them
 function wearSleeves(f, a, keep, hex, len, cuff) {
+  if (f.real) return;                                  // on the real body the sweater ends at the shoulder
   for (const L of a.legs) if (L.front) {
     const b = new Batch();
     b.c(hex, cylGeo(1, .8, 8), mtx(0, -f.U * len / 2, 0, f.r * 1.2, f.U * len, f.r * 1.45));
@@ -9309,7 +9536,16 @@ function dressPlayer() {
   const f = wearFit(), a = P.a, L = wearList();
   const keep = ms => { for (const m of [].concat(ms)) { WEAR.objs.push(m); m.castShadow = true; m.receiveShadow = true; } };
   const put = (par, m) => { par.add(m); keep(m); return m; };
-  for (const id of worn()) if (WEAR_BUILD[id] && L.some(w => w.id === id)) WEAR_BUILD[id](f, a, put, keep);
+  // on the real body a collar goes round its own neck, and glasses sit on its own eyes, each riding on that joint
+  const seat = (joint, M) => { const g = new T.Group(), F = a.real.F[joint], w = new T.Matrix4().compose(F.at, F.b.parent ? F.w.clone().multiply(F.q) : F.q, new T.Vector3(1, 1, 1)); g.matrixAutoUpdate = false; g.matrix.copy(w.invert().multiply(M)); g.geometry = { dispose() {} }; F.b.add(g); WEAR.objs.push(g); return g; };
+  const mk = (px, py, pz, ry, rl, k, ox, oy, oz) => new T.Matrix4().makeTranslation(px, py, pz).multiply(new T.Matrix4().makeRotationY(ry + PI / 2)).multiply(new T.Matrix4().makeRotationX(rl)).multiply(new T.Matrix4().makeScale(k, k, k)).multiply(new T.Matrix4().makeTranslation(-ox, -oy, -oz));
+  for (const id of worn()) if (WEAR_BUILD[id] && L.some(w => w.id === id)) {
+    const slot = L.find(w => w.id === id).slot, c = a.real && a.real.c;
+    let b = a;
+    if (a.real && slot === 'neck') b = Object.assign({}, a, { inner: seat(c.neck, mk(f.mid.x, f.mid.y, f.mid.z, 0, f.lean - .68, f.nr / .1, 0, .725, .385)) });
+    if (a.real && slot === 'head') { if (!c.eye) continue; b = Object.assign({}, a, { head: seat(c.skull, mk(...c.eye, c.turn || 0, 0, c.gap / .074, 0, .017, .066)) }); }
+    WEAR_BUILD[id](a.real && slot === 'neck' ? Object.assign({}, f, { lean: .68 }) : f, b, put, keep);
+  }
 }
 // The wardrobe on the shop's card: what you have earned, what you are wearing, and where each thing is in the real shop.
 function wardrobeFill() {
@@ -10830,7 +11066,7 @@ function makerDraw(dt) {
   const s = a.scale, d = (a.dog ? 3 : 2.6) * s;
   MAKER.cam.position.set(Math.sin(.4) * d, (a.dog ? .78 : .56) * s, Math.cos(.4) * d);
   MAKER.cam.lookAt(0, (a.dog ? .46 : .27) * s, 0);
-  MAKER.r.render(MAKER.scene, MAKER.cam);
+  realAll(); MAKER.r.render(MAKER.scene, MAKER.cam);
 }
 // The swatches and the breed buttons are drawn from the tables in breeds.js, so adding a breed adds a button.
 function makerFill() {
@@ -11895,7 +12131,7 @@ function onStreet() {                                                  // called
 }
 
 /* ---------- run ---------- */
-const render = () => renderer.render(scene, camera);
+const render = () => { realAll(); renderer.render(scene, camera); };
 let last = 0, fAcc = 0, fN = 0, pixelRatio = renderer.getPixelRatio();
 const PR = { max: pixelRatio, bad: Infinity, badT: -1e9, good: 0 };
 function setPR(v) { pixelRatio = v; renderer.setPixelRatio(v); renderer.setSize(VW, VH, false); }
@@ -12747,7 +12983,7 @@ const STORY = (() => {
 })();
 
 // For testing and tinkering from the console.
-window.porch = { SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
