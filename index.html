@@ -408,11 +408,23 @@ a.go{text-align:center;text-decoration:none;box-sizing:border-box}
 #ending{align-items:center;background:rgba(8,12,20,.72)}
 @media (min-width:760px){#setup{justify-content:flex-start;align-items:center;padding-left:6vw;background:linear-gradient(to right,rgba(8,12,20,.88) 20%,rgba(8,12,20,.1) 70%,rgba(8,12,20,0))}}
 </style>
-<section id="setup" class="sheet">
-  <div class="card">
+<section id="title">
+  <div class="tw">
+    <svg class="tpaw" viewBox="5 0 54 60" aria-hidden="true"><g fill="#f2c53d" stroke="#141c2a" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"><path d="M32 58C20 49 10 41 10 31c0-6 5-10 10-10 5 0 9 3 12 7 3-4 7-7 12-7 5 0 10 4 10 10 0 10-10 18-22 27z"/><ellipse cx="13" cy="15" rx="5" ry="6.5" transform="rotate(-20 13 15)"/><ellipse cx="25.5" cy="8.5" rx="5" ry="6.5" transform="rotate(-7 25.5 8.5)"/><ellipse cx="38.5" cy="8.5" rx="5" ry="6.5" transform="rotate(7 38.5 8.5)"/><ellipse cx="51" cy="15" rx="5" ry="6.5" transform="rotate(20 51 15)"/></g></svg>
     <p class="eyebrow">A stray's story</p>
     <h1>Rescue Ready</h1>
-    <p class="lede">You are a stray in a small town. Nobody knows you yet. How you look and what you do decides who feeds you, who chases you, and who takes you home.</p>
+    <p class="tl">The family moved away. You didn't.</p>
+    <button class="go" id="btnCont" type="button" hidden>Continue</button>
+    <button class="go" id="btnPlay" type="button">Play</button>
+    <p class="storeline">A game from <a class="storelink" href="https://rescueready.shop/" target="_blank" rel="noopener">Rescue Ready Pet Co.</a> $1 from every order goes to animal rescue.</p>
+  </div>
+</section>
+<div id="cut" hidden><div class="cb ct"></div><div class="cb cbm"></div><p id="cutCap" aria-live="polite"><b></b><span></span></p><p id="cutHint">Tap to move on</p><button id="cutSkip" type="button">Skip</button><div id="cutFade"></div></div>
+<section id="setup" class="sheet" hidden>
+  <div class="card">
+    <p class="eyebrow" id="suEye">A stray's story</p>
+    <h1 id="suH">Rescue Ready</h1>
+    <p class="lede" id="suLede">You are a stray in a small town. Nobody knows you yet. How you look and what you do decides who feeds you, who chases you, and who takes you home.</p>
     <p id="invite" hidden>A friend is waiting for you in town. Pick your animal and step out.</p>
     <div class="maker">
       <div class="prev"><canvas id="prevCv"></canvas><p id="prevName">Mack</p><span class="prevhint">drag to turn</span></div>
@@ -495,6 +507,31 @@ body.bigmap #bEmote,body:has(#panel:not([hidden])) #bEmote{visibility:hidden}
 @media (min-width:760px) and (min-height:521px){:root{--em:82px}#pad #bEmote{right:30px;top:calc(var(--mm) + 20px + env(safe-area-inset-top))}#pad #rail{top:calc(var(--mm) + var(--em) + 32px + env(safe-area-inset-top))}#emotes,#sayBox{right:124px}}
 @media (orientation:landscape) and (max-height:520px){:root{--em:58px}#pad #bEmote{right:calc(var(--mm) + 17px);top:calc(7px + env(safe-area-inset-top))}#pad #rail{top:0;right:calc(var(--mm) + var(--em) + 25px)}#hud{padding-right:calc(var(--mm) + var(--em) + 112px)}#side{padding-right:calc(var(--mm) + var(--em) + 26px)}#emotes{top:71px;right:calc(var(--mm) + 16px);max-height:calc(100% - 78px)}#sayBox{top:71px;right:calc(var(--mm) + 16px)}}
 </style>
+<style id="cutCss">
+#title{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:18px 18px calc(20px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(to top,rgba(8,12,20,.95) 0,rgba(8,12,20,.84) 24%,rgba(8,12,20,.22) 60%,rgba(8,12,20,0) 78%)}
+#title .tw{width:min(420px,100%)}
+#title .tpaw{display:block;width:52px;height:58px;margin:0 auto 12px;filter:drop-shadow(0 0 16px rgba(255,196,94,.45))}
+#title h1{font:800 clamp(50px,15.5vw,84px)/.88 var(--display);letter-spacing:-.03em;color:var(--lamp);text-shadow:0 0 34px rgba(255,196,94,.5);margin:0 0 12px;text-wrap:balance}
+#title .tl{font:500 17px/1.35 var(--body);color:var(--ink);margin-bottom:4px}
+#title .go{font-size:20px;padding:16px}#title .go2{margin-top:10px;padding:13px;font-size:16px}
+#title .storeline{margin-top:14px}
+@media (min-width:760px){#title{align-items:center;justify-content:flex-start;padding-left:7vw;text-align:left;background:linear-gradient(to right,rgba(8,12,20,.92) 16%,rgba(8,12,20,.14) 66%,rgba(8,12,20,0))}#title .tpaw{margin-left:0}}
+@media (orientation:landscape) and (max-height:520px){#title{align-items:center}#title .tpaw{width:34px;height:38px;margin-bottom:6px}#title h1{font-size:48px;margin-bottom:6px}#title .tl{font-size:15px}#title .go{margin-top:9px;padding:13px;font-size:18px}#title .go2{margin-top:7px;padding:9px}#title .storeline{margin-top:8px}}
+#cut{position:fixed;inset:0;z-index:50;touch-action:none;cursor:pointer;--ct:calc(max(52px,7.5vh) + env(safe-area-inset-top));--cbm:calc(clamp(128px,21vh,200px) + env(safe-area-inset-bottom))}
+#cut .cb{position:absolute;left:0;right:0;background:#05070b;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+#cut .ct{top:0;height:var(--ct);transform:translateY(-100%)}#cut .cbm{bottom:0;height:var(--cbm);transform:translateY(100%)}
+#cut.in .cb{transform:none}
+#cutCap{position:absolute;left:0;right:0;bottom:0;height:var(--cbm);margin:0;padding:0 20px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#cutCap.on{opacity:1}
+#cutCap b{font:700 11.5px/1 var(--body);letter-spacing:.17em;text-transform:uppercase;color:var(--lamp)}#cutCap b:empty{display:none}
+#cutCap span{font:600 clamp(19px,5.4vw,26px)/1.22 var(--display);letter-spacing:-.012em;color:var(--ink);max-width:23ch;text-wrap:balance}
+#cutHint{position:absolute;left:0;right:0;bottom:calc(9px + env(safe-area-inset-bottom));margin:0;text-align:center;font:600 10.5px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);opacity:.5;pointer-events:none}
+#cutSkip{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + (var(--ct) - env(safe-area-inset-top) - 38px)/2);height:38px;padding:0 17px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.09);color:var(--ink);font:700 13px/1 var(--body);letter-spacing:.02em}
+#cutFade{position:absolute;inset:0;background:#05070b;opacity:1;pointer-events:none}
+#cut.out{pointer-events:none}#cut.out #cutSkip,#cut.out #cutHint,#cut.out #cutCap{display:none}#cut.out #cutFade{transition:opacity .75s ease}
+@media (orientation:landscape){#cut{--ct:calc(max(42px,9vh) + env(safe-area-inset-top));--cbm:calc(max(74px,20vh) + env(safe-area-inset-bottom))}#cutCap{padding-bottom:calc(12px + env(safe-area-inset-bottom));gap:5px}#cutCap span{max-width:44ch;font-size:clamp(18px,2.6vw,27px)}#cutHint{bottom:calc(6px + env(safe-area-inset-bottom))}}
+@media (orientation:landscape) and (max-height:520px){#cutSkip{height:32px;padding:0 14px;top:calc(env(safe-area-inset-top) + (var(--ct) - env(safe-area-inset-top) - 32px)/2)}}
+</style>
 <section id="shop" class="sheet" hidden>
   <div class="card">
     <p class="eyebrow">This shop is real</p>
@@ -537,7 +574,7 @@ body.bigmap #bEmote,body:has(#panel:not([hidden])) #bEmote{visibility:hidden}
 'use strict';
 
 const $ = id => document.getElementById(id);
-const fatal = () => { $('fatal').hidden = false; $('setup').hidden = true; };
+const fatal = () => { $('fatal').hidden = false; $('setup').hidden = true; $('title').hidden = true; };
 if (!window.THREE) { fatal(); return; }
 const T = THREE, PI = Math.PI;
 
@@ -1744,7 +1781,7 @@ function houseExtra(i, bb, fb, hs, live) {                    // (the washing it
     if (lived) {                                                       // curtains, drawn back, under a pelmet
       for (const sx of [-1, 1]) inW(pm, cur, w * .2, 1.25, .016, sx * w * .4, 0, .068);
       inW(pm, tone(cur, .88), w, .17, .018, 0, .54, .07);
-    } else if (j === i % 2) for (const r of [-.45, .45]) inW(pm, wood, w + .5, .17, .03, 0, 0, .1, r);       // boarded up
+    } else if (j === i % 2) for (const r of [-.45, .45]) { if (i === 16) (CUTKIT.planks = CUTKIT.planks || []).push(pm.clone().multiply(mtx(0, 0, .1, w + .5, .17, .03, 0, 0, r))); else inW(pm, wood, w + .5, .17, .03, 0, 0, .1, r); }       // boarded up
   });
   if (lived && i % 3 === 0) for (const sx of [-1, 1]) {                // window boxes at the front
     fb.c(wood, boxG, mtx(sx * 3.45, 1.2, 4.14, 1.5, .18, .24));
@@ -1949,6 +1986,7 @@ function buildHouse(i) {
   houseExtra(i, bb, fb, hs, live);
   bb.build(g);
   fb.build(g, true);
+  if (i === 16 && CUTKIT.planks) { const ob = new Batch(); for (const m of CUTKIT.planks) ob.c(0x8a6a45, boxG, m); CUTKIT.boards = ob.build(g, true)[0]; }
 
   const h = {
     i, x, z, s, live, lightMat, glow, gate,
@@ -1994,11 +2032,14 @@ const GREEN_MESH = [];                 // switched off when far away: fog hides 
 // the house the player grew up in: the family moved out and left the pet behind
 LOTS.push([-58.5, 19, -1]); sidings.push(0xc9bfae); roofsC.push(0x57504a); accents.push(0x5a4a3c);
 fenced.push(0); occupied.push(0); carC.push(0);
+const CUTKIT = {}, CUT = { on: false, t: 0 };
 const OLDHOME = (() => {
   const sv = seed; buildHouse(16); seed = sv;            // keeps every later random placement where it was
   const h = houses[16], g = new T.Group();
   g.position.set(h.x, 0, h.z); g.rotation.y = PI;         // same local space as the house: +z is the street side
   scene.add(g);
+  const part = () => { const q = new T.Group(); g.add(q); return q; }, DK = h.decay = { papers: part(), keeps: part(), leaves: part(), weeds: part(), near: part() }, bn = new Batch();
+  h.boards = CUTKIT.boards;
   const b = new Batch(), rnd = (() => { let s = 77; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
   // newspapers nobody picked up: a pile at the steps, more thrown on the lawn, the older ones yellowed
   const paper = (x, z, r, age) => { b.c(age ? 0xc9b98a : 0xe6e0d0, cylGeo(1, 1, 8), mtx(x, .06, z, .06, .3, .06, PI / 2, r, 0));
@@ -2007,6 +2048,7 @@ const OLDHOME = (() => {
   for (let k = 0; k < 9; k++) paper(-5 + rnd() * 10, 7.6 + rnd() * 2.2, rnd() * 3, k > 2);
   // mail stuffed under the door, piling up
   for (let k = 0; k < 6; k++) b.c(k % 3 ? 0xf1ece2 : 0xd8c6a0, boxG, mtx(-.3 + rnd() * .7, .27 + k * .006, 4.35 + rnd() * .35, .24, .005, .15, 0, rnd(), 0));
+  b.build(DK.papers);
   // the pet's old bed by the door, flattened from months of being slept in, and the bowl knocked over and empty
   b.c(0x7a4b3a, cylGeo(1, 1, 18), mtx(1.35, .3, 4.95, .5, .08, .42));
   b.c(0x9a6a52, cylGeo(1, 1, 18), mtx(1.35, .35, 4.95, .4, .03, .32));
@@ -2014,16 +2056,18 @@ const OLDHOME = (() => {
   b.c(0x8d949b, cylGeo(1, .78, 14), mtx(-1.4, .36, 5.7, .21, .1, .21, 1.3, 0, .2));
   b.c(0xb84a3a, sphG, mtx(-4.2, .11, 8.1, .11, .11, .11));                     // a chewed ball in the long grass
   b.c(0x8a6a45, boxG, mtx(3.4, .05, 7.4, .7, .06, .06, 0, .7, 0));             // a stick, brought back and never thrown
+  b.build(DK.keeps);
   // a dead fern in its pot, dried leaves drifted into the corners of the porch
   b.c(0x9a5a3c, cylGeo(1, .75, 12), mtx(-1.95, .48, 4.4, .2, .45, .2));
   for (let k = 0; k < 6; k++) b.c(0x6b5a3c, boxG, mtx(-1.95 + (rnd() - .5) * .2, .82, 4.4 + (rnd() - .5) * .2, .02, .3, .02, (rnd() - .5) * 1.4, 0, (rnd() - .5) * 1.4));
   for (let k = 0; k < 46; k++) { const lx = -2.2 + rnd() * 4.4, lz = 4.1 + rnd() * 2.2;
     b.c([0x8a5a2c, 0x6b4a2a, 0xa0703a][k % 3], boxG, mtx(lx, .262, lz, .11, .006, .08, 0, rnd() * 6, 0)); }
+  b.build(DK.leaves);
   // weeds and seed heads standing up out of the lawn and through the steps
   for (let k = 0; k < 70; k++) { const lx = -9.4 + rnd() * 18.8, lz = 6.9 + rnd() * 3, hgt = .35 + rnd() * .5;
-    b.c(k % 4 ? 0x7f8f4a : 0xa59a5a, coneG, mtx(lx, hgt / 2, lz, .05, hgt, .05, (rnd() - .5) * .3, 0, (rnd() - .5) * .3)); }
-  for (let k = 0; k < 5; k++) b.c(0x6f7f3a, coneG, mtx(-1 + k * .5, .12, 6.62, .04, .22, .04));
-  b.build(g);
+    (lz < 9.2 && lx > -3.2 && lx < 1.2 ? bn : b).c(k % 4 ? 0x7f8f4a : 0xa59a5a, coneG, mtx(lx, hgt / 2, lz, .05, hgt, .05, (rnd() - .5) * .3, 0, (rnd() - .5) * .3)); }
+  for (let k = 0; k < 5; k++) bn.c(0x6f7f3a, coneG, mtx(-1 + k * .5, .12, 6.62, .04, .22, .04));
+  b.build(DK.weeds); bn.build(DK.near);
   h.oldHome = true; h.seen = false;
   return h;
 })();
@@ -2041,7 +2085,7 @@ const SALE_MAT = (() => {                                // one weathered realty
   const m = std({ map: new T.CanvasTexture(cv), roughness: .85 }); m.side = T.DoubleSide; return m;
 })(), SALE_GEO = new T.PlaneGeometry(1, .62);
 function saleSign(h, lx, lz) {
-  const g = new T.Group(); g.position.set(h.x, 0, h.z); g.rotation.y = h.s > 0 ? 0 : PI; scene.add(g);
+  const g = new T.Group(); g.position.set(h.x, 0, h.z); g.rotation.y = h.s > 0 ? 0 : PI; scene.add(g); h.sale = g;
   const b = new Batch();
   b.c(0xe9e4d8, boxG, mtx(lx, .95, lz, .09, 1.9, .09));
   b.c(0xe9e4d8, boxG, mtx(lx + .45, 1.8, lz, 1.05, .07, .07));
@@ -4960,6 +5004,7 @@ function folkWear(p) {
   const hang = ['L', 'R'].map((sd, i) => { const a = at('Arm_' + sd + '_0'), b = at('Arm_' + sd + '_2'); return Math.atan2(Math.abs(b[2] - a[2]), a[1] - b[1]) - .08; });
   p.g.add(R); p.real = { R, m, B, hang, legs: ['L', 'R'].map(q => [0, 1, 2].map(k => B[`Leg_${q}_${k}`])), arms: ['L', 'R'].map(q => [0, 1, 2].map(k => B[`Arm_${q}_${k}`])), last: [0, 0], bend: [0, 0], sink: at('Leg_L_0')[1] * s, at: 0 };
   if (p.d.seated) R.position.y = .9 - p.real.sink;
+  if (p.d.kid) { B.Head.scale.setScalar(1.22); B.Leg_L_0.scale.setScalar(.88); B.Leg_R_0.scale.setScalar(.88); R.position.y = -.11; }
   if (p.d.net) {                                        // the catch net, held where the figure's own hand is
     const b = new Batch(), n = new T.Group();
     b.c(0x8a6a45, cylGeo(1, 1, 8), mtx(0, -.6, .7, .018, 1.5, .018, PI / 2, 0, 0)); b.c(0x9aa0a7, torusG, mtx(0, -.6, 1.7, .27, .27, .27, PI / 2, 0, 0)); b.c(0xd8d8cf, coneG, mtx(0, -.82, 1.7, .25, .42, .25, PI, 0, 0));
@@ -5891,6 +5936,7 @@ const SND = (() => {
     paw: guard(() => notes([988, 1319, 1568, 1976], .07, .4, .1)),                        // a golden paw picked up
     ting: guard(vol => tn({ wave: 'sine', f0: 2093, f1: 2100, dur: .45, att: .004, vol: (vol || 1) * .05 })),   // one glinting close by
     home: guard(() => { notes([262, 330, 392, 523, 659], .16, 1.6, .11); notes([131, 196], .32, 2, .1, 'sine'); }),
+    lone: guard(() => { notes([440, 392, 330, 262], .46, 1.7, .1); notes([131], 0, 3, .08, 'sine'); }),
     // A few wordless syllables in the speaker's own pitch.
     talk: guard((p, angry, vol, pan) => {
       const n = 3 + (Math.random() * 3 | 0);
@@ -12079,6 +12125,7 @@ function sim(dt) {
 function tick(dt) {
   TG += dt;
   if (S.started) { if (!S.paused) sim(dt); netTick(dt); }
+  else if (CUT.on) cutTick(dt);                                 // the opening film
   else {                                                        // title screen: a slow pass over the street at dusk
     const a = TG * .05 + .6;
     if (camera.view && camera.view.enabled) { camera.clearViewOffset(); VIEW.off = 0; }
@@ -12254,6 +12301,7 @@ $('setup').addEventListener('click', e => {
 });
 
 function start(saved) {
+  cutStop();
   if (GAME) gameClear();
   configure();
   reset();
@@ -12276,7 +12324,7 @@ function start(saved) {
   if (window.__STORY) try { __STORY.sync(!saved || !saved.pl); } catch (e) { console.warn('story', e); }     // a story hiccup must never stop the game starting
   if (!saved || !saved.pl) onStreet();
   makerStop();
-  $('setup').hidden = true; $('ending').hidden = true;
+  $('setup').hidden = true; $('title').hidden = true; $('ending').hidden = true;
   $('hud').hidden = false; $('pad').hidden = false; $('pad').style.visibility = ''; $('side').hidden = false;
   $('stickZone').hidden = !coarse;
   drawHud();
@@ -12288,6 +12336,7 @@ $('btnStart').addEventListener('click', () => { SND.init(); clearLocal(); readCh
 $('btnKeep').addEventListener('click', () => { $('ending').hidden = true; S.paused = false; });
 $('btnAgain').addEventListener('click', () => {
   clearLocal();
+  if (!NET.room) { S.started = false; location.reload(); return; }
   if (GAME) gameQuit();
   $('friends').hidden = $('btnSay').hidden = $('sayBox').hidden = true;
   S.started = false; S.paused = false;
@@ -12296,7 +12345,7 @@ $('btnAgain').addEventListener('click', () => {
   $('sense').classList.remove('on');
   labels.querySelectorAll('.tag').forEach(t => { t.style.display = 'none'; });
   camera.fov = baseFov; camera.updateProjectionMatrix();
-  $('setup').hidden = false;
+  cutChooser(false);
   makerBuild();
   offerResume();
 });
@@ -13511,7 +13560,7 @@ const STORY = (() => {
   const NOTE = { x: DOOR0.x, z: DOOR0.z };                                    // where you stand to read it, on the porch
   const doorFace = { x: OLDHOME.x, z: OLDHOME.z + OLDHOME.s * 4.105 };         // the door's own face, in the front wall
   const note = plane(std({ map: noteT, roughness: .95 }), .25, .315, doorFace.x, 1.34, doorFace.z + OLDHOME.s * .006, OLDHOME.s < 0 ? PI : 0);
-  note.rotation.z = .04;
+  note.rotation.z = .04; CUTKIT.note = note;
 
   // ---- Lily's bench, on the far side of the pond: Bess's bench first ----
   const BENCH = { x: 34.3, z: -56 };
@@ -13654,7 +13703,7 @@ const STORY = (() => {
     const livT = tex(1024, 384, (g, w, h) => { g.fillStyle = '#2a5aa8'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2c14e'; g.fillRect(0, h - 46, w, 14);
       swift(g, 170, 150, 1.9, '#ffffff'); g.fillStyle = '#fff'; font(g, 'bold', 116); g.textAlign = 'left'; g.textBaseline = 'middle';
       g.fillText('SWIFT', 300, 118); g.fillText('MOVERS', 300, 228); g.fillStyle = '#dfe8f5'; font(g, 'italic bold', 36); g.fillText('We move you like family', 306, 312); });
-    const livM = std({ map: livT, roughness: .6 });
+    const livM = std({ map: livT, roughness: .6 }); CUTKIT.livM = livM;
     for (const s of [-1, 1]) plane(livM, 5.6, 2.1, 167.85, 2.3, TZ + s * 1.26, s > 0 ? 0 : PI);
     solid(163.6, 173.5, TZ - 1.3, TZ + 1.3, 3.65);
     const g = new T.Group(); b.build(g); scene.add(g); shadows(g);
@@ -13778,7 +13827,7 @@ const STORY = (() => {
     look: { h: .94, shirt: 0xd8cfc0, top: 'cardigan', jacket: 0x6f5a7a, pants: 0x4a4350, skirt: true, skin: 0xe8c9b0, hair: 0xd8d4cc, style: 'bun', glasses: true, acc: 'necklace', mood: -1 } });
   const LILY_AT = [298.9, -63.3], DAD_AT = [300.9, -63.85];
   const lily = npc({ name: 'Lily', x: LILY_AT[0], z: LILY_AT[1], face: 0, pitch: 430, vis: false, sp: 2.6,
-    look: { h: .7, shirt: 0xf2e6c8, top: 'jacket', jacket: 0xc8352d, pants: 0x35465c, skin: 0xe8c3a0, hair: 0x4a2c18, style: 'pony', mood: 1 } });
+    look: { h: .7, kid: true, shirt: 0xf2e6c8, top: 'jacket', jacket: 0xc8352d, pants: 0x35465c, skin: 0xe8c3a0, hair: 0x4a2c18, style: 'pony', mood: 1 } });
   const dad = npc({ name: 'Mr. Henderson', x: DAD_AT[0], z: DAD_AT[1], face: 0, pitch: 150, vis: false,
     look: { h: 1.02, shirt: 0xe8e4d8, top: 'jacket', jacket: 0x3f5f7a, pants: 0x2f3440, skin: 0xe8c3a0, hair: 0x4a2c18, style: 'short', mood: 0 } });
   const kow = people.find(p => p.name === 'Mr. Kowalski');
@@ -15654,7 +15703,248 @@ const NATURE = (() => {
   return { GR, herd, tick(dt) { if (S.pound || S.vet || S.jail) return; for (const f of tick) f(dt); } };
 })();
 propFinish();
-window.porch = { WHEEL, wheelOpen, wheelAt, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+/* ---------- the opening: a title card, then moving day as the pet on the porch saw it, then you choose who that was ---------- */
+// The film is worked out from its own clock: each place, pose, light and line is a function of CUT.t alone.
+// So a tap can jump ahead, a test can look at any moment, and nothing is ever left half done.
+const CUT_AT = [0, 4.8, 10.4, 18.4, 25.6, 30.2];                        // where each beat starts; the last number is the end
+const CUT_EYE = { x: OLDHOME.x - .5, y: .69, z: OLDHOME.z - 6.02 };   // sat at the top of the porch steps, at a pet's height
+const CUT_SAY = [                                                      // from, to, who, the line
+  [.7, 2.5, '', 'Maple Lane.'], [2.8, 4.55, '', 'Moving day.'],
+  [5.2, 7.5, 'Lily', 'They won\u2019t let me keep you at the new flat.'], [7.8, 10, 'Lily', 'I will come back. I promise.'],
+  [10.2, 11.5, 'Mr. Henderson', 'Lily. Time to go.'],
+  [18.7, 20.3, '', 'You waited.'], [20.6, 21.8, '', 'Days.'], [22.1, 23.3, '', 'Weeks.'], [23.6, 25.2, '', 'Months.'],
+  [26.3, 29.5, '', 'Nobody came back.'],
+];
+Object.assign(CUT, { look: new T.Vector3(), aim: new T.Vector3(), cap: -1, said: -1, fade: -1, shot: -1, bt: 0, bb: 0, v: [0, 0], kit: null, walt: true });
+const cutRing = (x, z) => { const dx = x + 52.6, r = Math.hypot(dx, z); return r > 7.6 && r < 9.8 && dx / r <= .44; };       // on the raised pavement round the turning circle
+function cutWalk(pts, t0, v) {                                         // along a line of points at one speed from a start time; a point is [x, z, height]
+  const seg = []; let L = 0;
+  for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push({ a, b, d, s0: L }); L += d; }
+  const on = s => { s = clamp(s, 0, L); let k = seg[seg.length - 1]; for (const q of seg) if (s <= q.s0 + q.d) { k = q; break; } const u = k.d ? (s - k.s0) / k.d : 0;
+    return [lerp(k.a[0], k.b[0], u), lerp(k.a[1], k.b[1], u), k.a[2] === undefined || k.b[2] === undefined ? null : lerp(k.a[2], k.b[2], u)]; };
+  return { t0, t1: t0 + L / v, at: t => { const s = clamp((t - t0) * v, 0, L), p = on(s), a = on(s - .3), b = on(s + .3);
+    return { x: p[0], z: p[1], y: p[2], s, mv: t > t0 && s < L, head: Math.atan2(b[0] - a[0], b[1] - a[1]) }; } };
+}
+function cutBuild() {
+  if (CUT.kit) return CUT.kit;
+  const H = OLDHOME, K = CUT.kit = {}, BLUE = 0x2a5aa8;
+  { // the Swift Movers truck: the one you find being loaded at the depot, later in the story. Its nose points along +x.
+    const g = new T.Group(), b = new Batch(), wheels = [], ramp = new T.Group(), doors = [];
+    b.c(BLUE, boxG, mtx(-1.2, 3.6, 0, 7, .08, 2.5)); b.c(0x3a3f46, boxG, mtx(-1.2, .9, 0, 7, .1, 2.5));
+    for (const s of [-1, 1]) { b.c(BLUE, boxG, mtx(-1.2, 2.25, s * 1.22, 7, 2.7, .06)); b.c(0x1b2f55, boxG, mtx(-1.2, 2.25, s * 1.185, 6.9, 2.6, .012)); }
+    b.c(BLUE, boxG, mtx(2.28, 2.25, 0, .06, 2.7, 2.5)); b.c(0x15171a, boxG, mtx(2.2, 2.25, 0, .02, 2.6, 2.4));
+    b.c(0x1f2124, boxG, mtx(0, .62, 0, 9.4, .3, 2.1));                                                            // chassis
+    b.c(0xe9ecef, boxG, mtx(3.7, 1.75, 0, 2.4, 2.1, 2.4)); b.c(0xe9ecef, boxG, mtx(4, 1, 0, 2, .6, 2.42));       // cab
+    b.c(0xe9ecef, boxG, mtx(3.05, 3.02, 0, 1.5, .5, 2.2, 0, 0, -.34));                                            // the wind deflector over it
+    b.add(M.carGlass, boxG, mtx(4.91, 2.2, 0, .06, .78, 2));
+    b.c(0x2b2d30, boxG, mtx(4.93, 1.2, 0, .05, .55, 1.6)); b.c(0x9aa0a7, boxG, mtx(5, .72, 0, .12, .22, 2.45));
+    b.c(0x9aa0a7, boxG, mtx(-4.76, .66, 0, .12, .14, 2.4));
+    for (const s of [-1, 1]) {
+      b.add(M.carGlass, boxG, mtx(4.1, 2.2, s * 1.205, 1.1, .7, .02));
+      b.add(M.headlight, boxG, mtx(4.96, 1.45, s * .95, .04, .16, .3));
+      b.c(0x2b2d30, boxG, mtx(4.62, 2.1, s * 1.4, .07, .36, .2)); b.c(0x2b2d30, boxG, mtx(4.62, 2.02, s * 1.28, .05, .05, .22));     // mirrors
+      b.add(M.red, boxG, mtx(-4.73, 1.12, s * 1.06, .04, .2, .22));
+      b.c(0x1f2124, boxG, mtx(-3.5, 1.02, s * 1.1, 1.3, .14, .34)); b.c(0x1f2124, boxG, mtx(.5, 1.02, s * 1.1, 1.3, .14, .34));    // guards over the back wheels
+    }
+    // what is already aboard: a wall of boxes right across, a mattress on its edge down one side, a rolled rug down the other
+    for (let k = 0; k < 16; k++) { const col = k % 4, row = Math.floor(k / 4); if (k === 14) continue;
+      b.c([0xb08d5e, 0x9a7a52, 0xc4a070, 0xa8855a][(k * 3 + row) % 4], boxG, mtx(-2.15 + ((k * 5) % 3) * .05, 1.2 + row * .5, -.87 + col * .58, .6, .47, .54, 0, ((k * 7) % 5 - 2) * .025, 0)); }
+    b.c(0xe6e0d0, boxG, mtx(-3.45, 1.9, 1.04, 1.9, 1.85, .2)); b.c(0xcfc8b4, boxG, mtx(-3.45, 1.9, .935, 1.7, 1.65, .012));
+    b.c(0x8a5a6b, cylGeo(1, 1, 10), mtx(-3.4, 1.13, -.96, .17, 2.2, .17, 0, 0, PI / 2));
+    b.build(g);
+    const livG = new T.PlaneGeometry(5.6, 2.1);
+    for (const s of [-1, 1]) { const p = new T.Mesh(livG, CUTKIT.livM); p.position.set(-.55, 2.3, s * 1.262); p.rotation.y = s > 0 ? 0 : PI; g.add(p); }
+    // the ramp hangs from the tail of the floor and slides away under it; each door is hung on its own back corner and swings right round against the side
+    b.c(0x9aa0a7, boxG, mtx(-1.4, 0, 0, 2.8, .05, 1.1)); for (const s of [-1, 1]) b.c(0x7d848b, boxG, mtx(-1.4, .05, s * .56, 2.8, .07, .04)); b.build(ramp); ramp.position.set(-4.68, .9, 0); g.add(ramp);
+    for (const s of [-1, 1]) { const d = new T.Group(); b.c(0x3566b4, boxG, mtx(0, 0, -s * .605, .05, 2.6, 1.21)); b.c(0x9aa0a7, boxG, mtx(-.04, -.4, -s * 1.08, .03, .5, .05)); b.build(d); d.position.set(-4.73, 2.25, s * 1.27); d.userData.s = s; g.add(d); doors.push(d); }
+    for (const wx of [-3.5, .5, 3.9]) for (const s of [-1, 1]) {
+      const w = new T.Group();
+      b.add(M.tire, cylGeo(1, 1, 16), mtx(0, 0, 0, .48, .3, .48, PI / 2, 0, 0)); b.c(0x9aa0a7, cylGeo(1, 1, 12), mtx(0, 0, s * .155, .25, .02, .25, PI / 2, 0, 0));
+      b.c(0x4a4f56, boxG, mtx(0, 0, s * .17, .42, .08, .012)); b.c(0x4a4f56, boxG, mtx(0, 0, s * .17, .08, .42, .012));       // a cross on the hub, so the turning shows
+      b.build(w); w.position.set(wx, .48, s * 1.05); g.add(w); wheels.push(w);
+    }
+    shadows(g); g.visible = false; scene.add(g);
+    K.truck = { g, wheels, ramp, doors };
+  }
+  { // the family car at the kerb, packed to the roof
+    const g = new T.Group(), b = new Batch(), hex = 0xcdbf9f;
+    carParts(b, mtx(0, 0, 0), std({ color: hex, roughness: .3, metalness: .6, env: 1 }));
+    const was = b.build(g); shadows(g); g.visible = false; scene.add(g);
+    const L = { kind: 'suv', g, m: mtx(0, 0, 0, 1, 1, 1, 0, PI, 0), hex, hide: was }; PROPS.live.push(L); propLive(L);
+    const pts = [[-52.6, 6.1], [-51.4, 6.05], [-50.2, 5.6], [-48.8, 4.5], [-47, 3.05], [-44.6, 2.15], [-41, 2], [-30, 2], [60, 2]].map(p => new T.Vector3(p[0], 0, p[1]));
+    const curve = new T.CatmullRomCurve3(pts, false, 'centripetal'), N = 260, sp = curve.getSpacedPoints(N), len = curve.getLength();
+    K.car = { g, live: L, at: s => { const f = clamp(s / len, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), u = f - i, a = sp[i], c = sp[i + 1], d = Math.hypot(c.x - a.x, c.z - a.z) || 1;
+      return { x: lerp(a.x, c.x, u), z: lerp(a.z, c.z, u), dx: (c.x - a.x) / d, dz: (c.z - a.z) / d }; } };
+  }
+  // the cast: Lily and her father as they are at the end of the story, and a mover in the depot's colours
+  const cast = (name, look) => { const m = buildPerson(Object.assign({ plain: true, name }, look)), g = new T.Group(); g.add(m.g); shadows(m.g); g.visible = false; scene.add(g); return { g, legs: m.legs, arms: m.arms, h: look.h || 1 }; };
+  K.lily = cast('Lily', { h: .7, kid: true, shirt: 0xf2e6c8, top: 'jacket', jacket: 0xc8352d, pants: 0x35465c, skin: 0xe8c3a0, hair: 0x4a2c18, style: 'pony', mood: -1 });
+  K.dad = cast('Mr. Henderson', { h: 1.02, shirt: 0xe8e4d8, top: 'jacket', jacket: 0x3f5f7a, pants: 0x2f3440, skin: 0xe8c3a0, hair: 0x4a2c18, style: 'short', mood: 0 });
+  K.mover = cast('Swift mover', { h: 1.04, shirt: 0x2f3a48, top: 'jacket', jacket: 0xd7e043, pants: 0x3a3f46, skin: 0xb98a63, hair: 0x2a1c14, style: 'cap', capC: 0x2a5aa8, wide: 1.06, mood: 0 });
+  const boxM = std({ color: 0xb08d5e, roughness: .9 });
+  for (const a of [K.dad, K.mover]) { a.box = new T.Mesh(boxG, boxM); a.box.scale.set(.46, .36, .4); a.box.position.set(0, 1.31 * a.h, .45); a.box.castShadow = true; a.g.add(a.box); }
+  const L0 = [H.x + .55, H.z - 7.25];
+  K.walks = { lily0: L0,
+    lilyIn: cutWalk([[-55, 8.4], [-56.6, 10.6], L0], .3, 1.2),
+    lilyRun: cutWalk([L0, [-56.2, 9.9], [-53.3, 7.85]], 10.85, 3.4),
+    dadA: cutWalk([[H.x + .25, H.z - 7.5], [-57.2, 9.2], [-55.9, 7.6], [-55.45, 6.35]], -.5, 1.5),
+    dadB: cutWalk([[-55.45, 6.35], [-55.3, 5], [-54.2, 4.75], [-53.2, 4.75]], 11.3, 1.9),
+    movA: cutWalk([[-51.6, 5.4], [-49.4, 2.6], [-48.9, 2, 0], [-46.3, 2, .9], [-44.6, 2, .9]], -2.2, 1.7),
+    movB: cutWalk([[-44.6, 2, .9], [-46.3, 2, .9], [-48.9, 2, 0], [-49.5, 1.2], [-49.4, 0]], 3.6, 1.8),
+    movC: cutWalk([[-49.4, 0], [-47.5, -.3], [-45, -.2]], 7.5, 2) };
+  return K;
+}
+function cutPose(a, o) {                                               // put one of the cast where the film has them
+  a.g.visible = o.vis !== false;
+  if (!a.g.visible) return;
+  a.g.position.set(o.x, o.y === null || o.y === undefined ? (cutRing(o.x, o.z) ? .1 : floorAt(o.x, o.z, .6)) : o.y, o.z); a.g.rotation.y = o.head;
+  const sw = o.mv ? Math.sin(o.s * (o.run ? 3.1 : 4.4)) * (o.run ? .82 : .55) : 0;
+  a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw;
+  let a0 = -sw * .7, a1 = sw * .7;
+  if (o.carry) a0 = a1 = -1.25;
+  if (o.wave) a0 = -2.6 + Math.sin(CUT.t * 10) * .35;
+  if (o.reach) a1 = lerp(a1, -.62, o.reach);
+  if (o.beckon) a0 = lerp(a0, -1.55 + Math.sin(CUT.t * 7.5) * .32, o.beckon);
+  a.arms[0].rotation.x = a0; a.arms[1].rotation.x = a1;
+  if (a.box) a.box.visible = !!o.carry;
+}
+function cutApply(t, dt) {
+  const K = cutBuild(), H = OLDHOME, B = CUT_AT, E = CUT_EYE, W = K.walks, tall = VW < VH;
+  const sm = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  const turn = (a, b, u) => a + ((((b - a) % (2 * PI)) + 3 * PI) % (2 * PI) - PI) * u, face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+  // -- the light: one morning, then three days and nights run past, and it settles on the dusk the menus sit in
+  const lu = clamp((t - B[3]) / (B[4] - B[3]), 0, 1), le = lu * lu * lu * (lu * (lu * 6 - 15) + 10), clock = 62 + (3 * DAY.len + DAY.dusk + 45 - 62) * le;
+  updSky(clock, true); sunAim(-52, 8, S.dusk);
+  // -- what those months did to the house: papers nobody picked up, then leaves, weeds all the while, and at last the board
+  const D = H.decay, n1 = clock > DAY.night + 150, n2 = clock > DAY.len + DAY.night + 150, n3 = clock > 2 * DAY.len + DAY.night + 150;
+  D.papers.visible = n1; D.leaves.visible = n2; D.weeds.visible = le > .004; D.weeds.scale.y = Math.max(.001, Math.pow(le, .7)); D.near.visible = t >= B[4];
+  if (H.sale) H.sale.visible = n3; if (H.boards) H.boards.visible = n3; if (CUTKIT.note) CUTKIT.note.visible = n1;
+  // -- the truck pulls out first, and the car goes after it
+  const gone = t >= B[3] + 1.2, tr = K.truck, tg = Math.max(0, t - 11.9), ts = tg < 4.6 ? 1.15 * tg * tg : 24.334 + 10.58 * (tg - 4.6);
+  tr.g.position.set(-41.3 + ts, 0, 2); tr.g.visible = !gone;
+  for (const w of tr.wheels) w.rotation.z = -ts / .48;
+  tr.ramp.rotation.z = .33 * (1 - sm(6.2, 6.6, t)); tr.ramp.position.x = -4.68 + 2.76 * sm(6.6, 7.05, t);
+  for (const d of tr.doors) d.rotation.y = d.userData.s * 1.5 * PI * (1 - sm(7, 7.5, t));
+  const cg = Math.max(0, t - 14.6), cs = cg < 3.2 ? 1.7 * cg * cg : 17.408 + 10.88 * (cg - 3.2), cp = K.car.at(cs);
+  K.car.g.position.set(cp.x, 0, cp.z); K.car.g.rotation.y = Math.atan2(-cp.dx, -cp.dz); K.car.g.visible = !gone;
+  CUT.v[0] = Math.min(10.58, 2.3 * tg); CUT.v[1] = Math.min(10.88, 3.4 * cg);
+  // -- Lily: at the foot of the steps with you, then away to the car, one last wave, and in
+  { const L0 = W.lily0, I = W.lilyIn, R = W.lilyRun, run = R.at(t), fe = face(L0[0], L0[1], E.x, E.z); let o;
+    if (t < I.t1) o = I.at(t);
+    else if (t < 10.4) o = { x: L0[0], z: L0[1], head: turn(I.at(t).head, fe, sm(I.t1, I.t1 + .5, t)) + Math.sin(t * .9) * .03, reach: sm(7.7, 8.4, t) * (1 - sm(9.6, 10.3, t)) };
+    else if (t < R.t0) o = { x: L0[0], z: L0[1], head: turn(fe, run.head, sm(10.4, R.t0, t)) };
+    else if (t < R.t1) o = Object.assign(run, { run: true });
+    else { const inn = sm(14.05, 14.35, t), back = face(run.x, run.z, E.x, E.z);
+      o = { x: run.x + .25 * inn, z: run.z - .8 * inn, head: turn(run.head, back, sm(R.t1, R.t1 + .45, t) * (1 - inn)), wave: t > R.t1 + .4 && t < 13.95, vis: t < 14.35 }; }
+    cutPose(K.lily, o); }
+  // -- her father: a last box into the boot, a wait, a word, and round to the driver's door
+  { const A = W.dadA, Bw = W.dadB, a = A.at(t), b = Bw.at(t), fe = face(a.x, a.z, W.lily0[0], W.lily0[1]); let o;
+    if (t < A.t1) o = Object.assign(a, { carry: true });
+    else if (t < Bw.t0) o = { x: a.x, z: a.z, head: turn(a.head, fe, sm(A.t1 + .5, A.t1 + 1.2, t)), carry: t < A.t1 + .5, beckon: sm(10.1, 10.4, t) * (1 - sm(11, Bw.t0, t)) };
+    else if (t < Bw.t1) o = b;
+    else { const inn = sm(Bw.t1, Bw.t1 + .3, t); o = { x: b.x, z: b.z + .7 * inn, head: b.head, vis: inn < 1 }; }
+    cutPose(K.dad, o); }
+  // -- the mover: the last box up the ramp, out again, the doors, and round to the cab
+  { const A = W.movA, Bw = W.movB, Cw = W.movC;
+    const o = t < Bw.t0 ? Object.assign(A.at(t), { carry: t < A.t1 + .2 }) : t < Cw.t0 ? Bw.at(t) : Cw.at(t);
+    o.vis = t < Cw.t1; cutPose(K.mover, o); }
+  // -- the camera: over the roof, then from where you sat, then back on the street months later
+  const shot = t < B[1] ? 0 : t < B[4] ? 1 : 2, A = CUT.aim; let fov;
+  if (shot === 0) { const e = sm(0, B[1], t);
+    camera.position.set(lerp(-62.8, -61.8, e), lerp(8.4, 7.6, e), lerp(17.5, 16, e)); A.set(lerp(-51.6, -50.4, e), 1.1, lerp(6.3, 5, e)); fov = tall ? 62 : 44;
+  } else if (shot === 1) { const lp = K.lily.g.position;
+    if (t < 10.4) A.set(lp.x, .92, lp.z);
+    else if (t < 14.4) A.set(lp.x, .8, lp.z);
+    else A.set(E.x + 13.9, E.y + 1.7, E.z - 14.4);                                  // then it only sits and looks at the street they went down
+    camera.position.set(E.x, E.y + Math.sin(t * 1.25) * .007, E.z); fov = tall ? 70 : 58;
+  } else { const u = (t - B[4]) / (B[5] - B[4]);
+    camera.position.set(lerp(-63.5, -63.3, u), 1.2, lerp(3.8, 4.7, u)); A.set(-61.3, 1.9, 12); fov = tall ? 54 : 38; }
+  if (CUT.snap || !dt || shot !== CUT.shot) CUT.look.copy(A); else CUT.look.lerp(A, 1 - Math.exp(-3.4 * dt));
+  CUT.snap = false; CUT.shot = shot;
+  camera.fov = fov; camera.setViewOffset(VW, VH, 0, (CUT.bb - CUT.bt) / 2, VW, VH); camera.lookAt(CUT.look);
+  // -- the words, and the black the film comes out of, blinks through at each cut, and goes back into
+  let ci = -1; for (let i = 0; i < CUT_SAY.length; i++) if (t >= CUT_SAY[i][0] && t < CUT_SAY[i][1]) ci = i;
+  if (ci !== CUT.cap) { const el = $('cutCap'); if (ci >= 0) { el.firstChild.textContent = CUT_SAY[ci][2]; el.lastChild.textContent = CUT_SAY[ci][3]; CUT.said = ci; } el.classList.toggle('on', ci >= 0); CUT.cap = ci; }
+  const fd = clamp(Math.max(1 - t / .9, (t - (B[5] - .75)) / .65, 1 - Math.abs(t - B[1]) / .24, 1 - Math.abs(t - B[4]) / .3), 0, 1);
+  if (fd !== CUT.fade) { CUT.fade = fd; $('cutFade').style.opacity = fd.toFixed(3); }
+}
+function cutBars() { const el = $('cut'); CUT.bt = el.querySelector('.ct').offsetHeight; CUT.bb = el.querySelector('.cbm').offsetHeight; }
+function cutStart() {
+  cutBuild();
+  $('title').hidden = true; $('setup').hidden = true;
+  const el = $('cut'); el.hidden = false; el.classList.remove('out'); $('cutFade').style.opacity = 1; void el.offsetWidth; el.classList.add('in');
+  Object.assign(CUT, { on: true, t: 0, cap: -1, said: -1, fade: -1, shot: -1, snap: true });
+  $('cutCap').classList.remove('on');
+  SEE.on.value = 0; P.x = -52; P.z = 8; if (P.a) P.a.g.visible = false;
+  CUT.walt = walt.g.visible; walt.g.visible = false;                 // he stands just where the car is parked
+  cutBars(); cutApply(0, 0);
+}
+function cutSeek(t) { if (!CUT.on) cutStart(); CUT.t = t; CUT.snap = true; cutApply(t, 0); }
+function cutTick(dt) {
+  const t0 = CUT.t, B = CUT_AT, K = CUT.kit, t = CUT.t = Math.min(B[5], t0 + dt);
+  cutApply(t, dt);
+  const hit = (at, fn) => { if (t0 < at && t >= at && t - t0 < .3) fn(); }, far = g => Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z);
+  SND.ambience(dt, S.n);
+  const e1 = t > 11.2 && K.truck.g.visible ? clamp(1 - far(K.truck.g) / 75, 0, 1) * (CUT.v[0] > .2 ? 1 : .5) : 0, e2 = t > 14.4 && K.car.g.visible ? clamp(1 - far(K.car.g) / 60, 0, 1) * .75 : 0;
+  SND.engine(Math.max(e1, e2), e1 >= e2 ? CUT.v[0] : CUT.v[1]);
+  if (CUT.said >= 0) { const who = CUT_SAY[CUT.said][2]; if (who) SND.talk(who === 'Lily' ? 430 : 150, false, who === 'Lily' ? .7 : .45, who === 'Lily' ? .1 : -.3); CUT.said = -1; }
+  hit(3.2, () => SND.clonk(.3, .4)); hit(7.48, () => SND.thump()); hit(13.3, () => SND.clonk(.25, -.2)); hit(14.35, () => SND.clonk(.3, .1)); hit(B[4] + .6, () => SND.lone());
+  if (t >= B[5]) cutEnd();
+}
+function cutNext() { const n = CUT_AT.find(x => x > CUT.t + .05); if (n === undefined || n >= CUT_AT[CUT_AT.length - 1]) cutEnd(); else { CUT.t = n; CUT.snap = true; } }
+function cutClear() {                                                  // the street as the game itself has it: the months gone by, nobody about
+  CUT.on = false;
+  const K = CUT.kit, H = OLDHOME;
+  if (K) for (const o of [K.truck.g, K.car.g, K.lily.g, K.dad.g, K.mover.g]) o.visible = false;
+  for (const k in H.decay) H.decay[k].visible = true;
+  H.decay.weeds.scale.y = 1;
+  if (H.sale) H.sale.visible = true; if (H.boards) H.boards.visible = true; if (CUTKIT.note) CUTKIT.note.visible = true;
+  walt.g.visible = CUT.walt;
+  SND.engine(0, 0);
+  camera.fov = baseFov; camera.clearViewOffset(); camera.updateProjectionMatrix();
+}
+function cutChooser(after) {                                           // the screen where you pick your animal; after the film it asks its question
+  $('suEye').textContent = after ? 'Left behind on Maple Lane' : 'A stray\u2019s story';
+  $('suH').textContent = after ? 'Who got left behind?' : 'Rescue Ready';
+  $('suLede').textContent = (after ? 'Pick who was waiting on that porch. ' : 'You are a stray in a small town. Nobody knows you yet. ') + 'How you look and what you do decides who feeds you, who chases you, and who takes you home.';
+  if (after) { $('btnResume').hidden = true; $('btnWipe').hidden = true; }
+  $('title').hidden = true; $('setup').hidden = false;
+  const card = $('setup').querySelector('.card'); if (card) card.scrollTop = 0;
+  if (!MAKER.a) makerBuild();
+}
+function cutEnd() {                                                    // the film is over, or was skipped: on to choosing
+  if (!CUT.on) return;
+  cutClear();
+  const el = $('cut'), fd = $('cutFade');
+  el.classList.remove('in'); fd.style.opacity = 1; CUT.fade = 1;
+  cutChooser(true);
+  void el.offsetWidth; el.classList.add('out'); fd.style.opacity = 0;
+  setTimeout(() => { if (!CUT.on) { el.hidden = true; el.classList.remove('out'); } }, 800);
+}
+function cutStop() {                                                   // a game is starting some other way: clear everything away at once
+  if (CUT.on) cutClear();
+  const el = $('cut'); if (el) { el.hidden = true; el.classList.remove('in', 'out'); }
+}
+function titleShow() {
+  const r = $('btnResume'), c = $('btnCont'), p = $('btnPlay'), has = !r.hidden;
+  c.hidden = !has; if (has) c.textContent = r.textContent;
+  p.textContent = has ? 'New game' : 'Play'; p.className = has ? 'go2' : 'go';
+  $('setup').hidden = true; $('title').hidden = false;
+}
+$('btnPlay').addEventListener('click', () => { SND.init(); cutStart(); });
+$('btnCont').addEventListener('click', () => { $('btnResume').click(); if (!S.started) titleShow(); });
+$('cut').addEventListener('pointerdown', e => { if (!CUT.on || (e.target.closest && e.target.closest('#cutSkip'))) return; e.preventDefault(); cutNext(); });
+$('cutSkip').addEventListener('click', e => { e.stopPropagation(); cutEnd(); });
+addEventListener('keydown', e => {
+  if (!CUT.on) return;
+  if (e.key === 'Escape') cutEnd(); else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') cutNext(); else return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+addEventListener('resize', () => { if (CUT.on) cutBars(); });
+if (S.started) $('title').hidden = true;                               // picked up straight into a run
+else if (NET.invited) cutChooser(false);                               // a friend is waiting: straight to choosing
+else { titleShow(); if (typeof folkLoad === 'function') for (const k of ['woman', 'man', 'capman']) folkLoad(k); setTimeout(() => { if (!S.started && !CUT.kit) cutBuild(); }, 900); }
+window.porch = { CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
