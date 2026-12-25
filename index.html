@@ -614,7 +614,7 @@ sun.shadow.mapSize.set(shadowSize, shadowSize);
   const sc = sun.shadow.camera;
   sc.left = -27; sc.right = 27; sc.top = 27; sc.bottom = -27; sc.near = 1; sc.far = 120;   // centred ahead of the animal (sunAim)
   sc.updateProjectionMatrix();
-  sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; sun.shadow.radius = 1;
 }
 scene.add(sun, sun.target);
 // Aim the sun's shadow square at (x, z), snapped to whole shadow-map texels so shadow edges don't crawl.
@@ -1147,6 +1147,361 @@ function hookShader(m, key, fn) {
   m.customProgramCacheKey = () => pk + '|' + key;
   return m;
 }
+/* ---------- the light, done properly (Justin's list, 24 Dec): softer shadows, fog that lies low and glows toward the sun,
+   relief on every surface (which way each grain faces, how shiny it is, where it sits in shade), light through leaves, a lit edge on fur and skin.
+   Everything here is made in the game from its own drawings and from noise: nothing more to download. ---------- */
+const GFX = { fogUp: new Float32Array(4), fogS: new Float32Array(4), fogX: new Float32Array(4), fogC: new Float32Array(3), rim: { value: new T.Color(0, 0, 0) }, day: { value: 1 }, K: new Map(), lvl: 2, bad: 0, badT: -1e9, good: 0, act: { refl: 0, bloom: 0 }, calls: { refl: 0, main: 0 }, phone: false };
+try { GFX.phone = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) {}
+{
+  const SC = T.ShaderChunk;
+  // ---- the sun's shadow: sharp where a thing stands on the ground and softer the further the shadow has fallen, as a real one is.
+  // Eight looks find how far above the ground whatever blocks the sun is; sixteen more, spread that wide, give the edge.
+  // Where nothing blocks the sun the eight are all it costs. The ground's own slope toward the sun is allowed for, so a wide look never shades itself
+  // (that needs screen-space slopes, which the older WebGL 1 only switches on for the standard material: any other material there goes without, and still works).
+  { const s = SC.shadowmap_pars_fragment, a = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )');
+    if (a > 0 && b > a && s.indexOf('bvec4 inFrustumVec') > 0) SC.shadowmap_pars_fragment = (s.slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+			{
+				float rrA = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+				float rrC = cos( rrA ), rrS = sin( rrA );
+				mat2 rrM = mat2( rrC, rrS, -rrS, rrC );
+				float rrZ = shadowCoord.z, rrSum = 0.0, rrN = 0.0, rrD, rrZc; vec2 rrO;
+				#define RR_BLK( x, y ) rrO = rrM * vec2( x, y ) * 0.0062; rrD = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + rrO ) ); rrZc = rrZ + dot( rrG, rrO ); if ( rrD < rrZc ) { rrSum += rrZc - rrD; rrN += 1.0; }
+				RR_BLK( 0.0, 0.0 ) RR_BLK( -0.613, 0.354 ) RR_BLK( 0.307, -0.871 ) RR_BLK( 0.706, 0.528 )
+				RR_BLK( -0.354, -0.384 ) RR_BLK( -0.117, 0.921 ) RR_BLK( 0.862, -0.243 ) RR_BLK( -0.911, -0.297 )
+				if ( rrN > 0.5 ) {
+					float rrW = clamp( rrSum / rrN * 0.055 * shadowRadius, 1.25 / shadowMapSize.x, 0.0062 );
+					shadow = 0.0;
+					#define RR_TAP( x, y ) rrO = rrM * vec2( x, y ) * rrW; shadow += step( rrZ + dot( rrG, rrO ), unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + rrO ) ) );
+					RR_TAP( -0.942, -0.399 ) RR_TAP( 0.946, -0.769 ) RR_TAP( -0.094, -0.929 ) RR_TAP( 0.345, 0.294 )
+					RR_TAP( -0.916, 0.458 ) RR_TAP( -0.815, -0.879 ) RR_TAP( -0.383, 0.277 ) RR_TAP( 0.975, 0.756 )
+					RR_TAP( 0.443, -0.975 ) RR_TAP( 0.537, -0.474 ) RR_TAP( -0.265, -0.419 ) RR_TAP( 0.792, 0.191 )
+					RR_TAP( -0.242, 0.997 ) RR_TAP( -0.814, 0.914 ) RR_TAP( 0.200, 0.786 ) RR_TAP( 0.144, -0.141 )
+					shadow *= 0.0625;
+				}
+			}
+		` + s.slice(b)).replace('bvec4 inFrustumVec', `#if defined( SHADOWMAP_TYPE_PCF_SOFT )
+		vec2 rrG = vec2( 0.0 );
+		#if defined( STANDARD ) || __VERSION__ >= 300
+		{ vec3 rrDx = dFdx( shadowCoord.xyz ), rrDy = dFdy( shadowCoord.xyz ); float rrDet = rrDx.x * rrDy.y - rrDx.y * rrDy.x;
+			if ( abs( rrDet ) > 1.0e-13 ) rrG = clamp( vec2( rrDy.y * rrDx.z - rrDx.y * rrDy.z, rrDx.x * rrDy.z - rrDy.x * rrDx.z ) / rrDet, -4.0, 4.0 ); }
+		#endif
+		#endif
+		bvec4 inFrustumVec`); }
+  // ---- fog: as before with distance, plus a haze that lies low over the ground and thickens with distance, and all of it glowing toward the sun.
+  // The extra terms are driven by four shared numbers; a material that never hears of them gets plain fog.
+  SC.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float fogDepth;\n\tvarying vec4 vFogP;\n\tuniform vec4 uFogUp;\n#endif';
+  SC.fog_vertex = '#ifdef USE_FOG\n\tfogDepth = - mvPosition.z;\n\tvFogP = vec4( mvPosition.xyz, dot( mvPosition.xyz, uFogUp.xyz ) + uFogUp.w );\n#endif';
+  SC.fog_pars_fragment = '#ifdef USE_FOG\n\tuniform vec3 fogColor;\n\tvarying float fogDepth;\n\tvarying vec4 vFogP;\n\tuniform vec4 uFogX;\n\tuniform vec4 uFogS;\n\tuniform vec3 uFogC;\n\t#ifdef FOG_EXP2\n\t\tuniform float fogDensity;\n\t#else\n\t\tuniform float fogNear;\n\t\tuniform float fogFar;\n\t#endif\n#endif';
+  SC.fog_fragment = `#ifdef USE_FOG
+	#ifdef FOG_EXP2
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogDepth * fogDepth );
+	#else
+		float fogFactor = smoothstep( fogNear, fogFar, fogDepth );
+	#endif
+	float rrFd = fogDepth * uFogX.y, rrFh = max( vFogP.w - uFogX.w, 0.0 ) * uFogX.z;                 // 1 / ( 1 + x + x x / 2 ) stands in for exp( -x ): the same curve to within a few parts in a hundred
+	float rrLow = uFogX.x * ( 1.0 - 1.0 / ( 1.0 + rrFd + 0.5 * rrFd * rrFd ) ) / ( 1.0 + rrFh + 0.5 * rrFh * rrFh );
+	fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - clamp( rrLow, 0.0, 1.0 ) );
+	float rrSun = max( dot( normalize( vFogP.xyz ), uFogS.xyz ), 0.0 ); float rrS2 = rrSun * rrSun, rrS4 = rrS2 * rrS2;
+	vec3 rrFogC = fogColor + uFogC * ( uFogS.w * ( 0.2 * rrS2 + 0.8 * rrS4 * rrS4 * rrS4 ) );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, rrFogC, fogFactor );
+#endif`;
+  for (const k of Object.keys(T.ShaderLib)) { const u = T.ShaderLib[k].uniforms; if (u && u.fogColor) { u.uFogUp = { value: GFX.fogUp }; u.uFogS = { value: GFX.fogS }; u.uFogX = { value: GFX.fogX }; u.uFogC = { value: GFX.fogC }; } }
+}
+// ---- relief: one more drawing for each surface, made from the first. Red and green say which way the grain leans, blue how rough it is, alpha how deep in a crevice.
+const RELIEF = (() => {
+  const by = new Map(), one = new Uint8Array([128, 128, 128, 255]);
+  const blur = (a, b, n, r) => { const t = new Float32Array(a.length), k = 1 / (2 * r + 1);
+    for (let y = 0; y < n; y++) { const row = y * n; let s = 0; for (let j = -r; j <= r; j++) s += a[row + ((j + n) % n)]; for (let x = 0; x < n; x++) { t[row + x] = s * k; s += a[row + ((x + r + 1) % n)] - a[row + ((x - r + n) % n)]; } }
+    for (let x = 0; x < n; x++) { let s = 0; for (let j = -r; j <= r; j++) s += t[((j + n) % n) * n + x]; for (let y = 0; y < n; y++) { b[y * n + x] = s * k; s += t[((y + r + 1) % n) * n + x] - t[((y - r + n) % n) * n + x]; } } };
+  const build = (src, t, o) => { const im = src.image, n = o.n || 512; if (!im || !(im.width > 2)) return false;
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.drawImage(im, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data, N = n * n, h = new Float32Array(N), hb = new Float32Array(N), hw = new Float32Array(N), out = new Uint8Array(N * 4);
+    for (let i = 0, p = 0; i < N; i++, p += 4) { const l = (d[p] * .3 + d[p + 1] * .59 + d[p + 2] * .11) / 255; h[i] = o.inv ? 1 - l : l; }
+    if (o.extra) o.extra(h, n);
+    blur(h, hb, n, 1); blur(h, hw, n, o.wide || 5);
+    let pn = null; { const di = DETAIL.image; if (o.patch && di && di.width > 2) pn = di.getContext('2d').getImageData(0, 0, di.width, di.height); }
+    const kn = (o.k || 1) * n / 512 * 3;
+    for (let y = 0; y < n; y++) { const ym = ((y - 1 + n) % n) * n, yp = ((y + 1) % n) * n, row = y * n, orow = (n - 1 - y) * n;      // the top row of the picture is the top of the texture
+      for (let x = 0; x < n; x++) { const i = row + x, dx = (hb[row + ((x + 1) % n)] - hb[row + ((x - 1 + n) % n)]) * kn, dy = (hb[ym + x] - hb[yp + x]) * kn, q = (orow + x) * 4;
+        let r = (hb[i] - .5) * (o.r || 0); if (pn) { const v = pn.data[(((y * pn.height / n) | 0) * pn.width + ((x * pn.width / n) | 0)) * 4 + 1] / 255; r -= Math.max(0, v - .56) * o.patch; }
+        out[q] = clamp(128 - dx * 127, 0, 255); out[q + 1] = clamp(128 - dy * 127, 0, 255); out[q + 2] = clamp(128 + r * 255, 0, 255); out[q + 3] = 255 * (1 - clamp((hw[i] - hb[i]) * (o.ao || 0), 0, .75)); } }
+    t.image = { data: out, width: n, height: n }; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = Math.min(2, ANISO); t.needsUpdate = true; return true; };
+  // o: k how strong the slopes are, ao how dark the crevices, r how much rougher the high ground is than the low, patch how smooth the worn patches get, inv if light means low, n the size
+  const add = (src, o) => { if (by.has(src)) return by.get(src); const t = new T.DataTexture(one, 1, 1, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; by.set(src, t); t.userData = o;
+    DETAIL.rrJobs.push(() => { try { build(src, t, o); } catch (e) {} }); return t; };
+  return { add, of: m => by.get(m) || null, by };
+})();
+RELIEF.add(brickT, { k: 2.2, ao: 2.4, r: .3 }); RELIEF.add(plankT, { k: 1.8, ao: 2.2, r: .3 }); RELIEF.add(asphT, { k: 1.1, ao: 1, r: .25 }); RELIEF.add(concT, { k: .8, ao: 1.2, r: .2 });
+RELIEF.add(gravT, { k: 1.8, ao: 1.8, r: .2 }); RELIEF.add(grassT, { k: .8, ao: 1.2, n: 256 }); RELIEF.add(lawnT, { k: .7, ao: 1, n: 256 }); RELIEF.add(wildT, { k: .9, ao: 1.3, n: 256 });
+RELIEF.add(barkT, { k: 2.4, ao: 2.6, r: .2 }); RELIEF.add(leafT, { k: 1.2, ao: 1.5, r: .3 }); RELIEF.add(roofT, { k: 1.7, ao: 1.8, r: .3 }); RELIEF.add(sideT, { k: 1.5, ao: 1.6, r: .2 });
+// nk how much the light follows the relief, rk how far the roughness swings, ak how much shade sits in the crevices,
+// pk how smooth the worn patches are on ground that has them (they are laid out over the town, not over the drawing, so they never show a join)
+function relief(m, nk, rk, ak, pk) {
+  const R = m && m.map && RELIEF.of(m.map); if (!R || m.userData.rel) return m; m.userData.rel = 1;
+  return hookShader(m, 'rel', sh => { sh.uniforms.uRel = { value: R }; sh.uniforms.uRelK = { value: new T.Vector4(nk === undefined ? 1 : nk, rk === undefined ? .5 : rk, ak === undefined ? .8 : ak, pk || 0) }; const worn = sh.fragmentShader.includes('vDetW') ? ' - max( texture2D( uDet, vDetW.xz * 0.021 + 0.4 ).g - 0.56, 0.0 ) * uRelK.w' : '';
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normalmap_pars_fragment>', `#include <normalmap_pars_fragment>
+uniform sampler2D uRel; uniform vec4 uRelK; vec4 rrRel;
+vec3 rrBump( vec3 eye, vec3 N, vec2 d, float fd ) {
+	vec3 q0 = dFdx( eye ), q1 = dFdy( eye ); vec2 st0 = dFdx( vUv ), st1 = dFdy( vUv );
+	vec3 q1p = cross( q1, N ), q0p = cross( N, q0 ); vec3 Tn = q1p * st0.x + q0p * st1.x, Bn = q1p * st0.y + q0p * st1.y;
+	float det = max( dot( Tn, Tn ), dot( Bn, Bn ) ); float sc = det == 0.0 ? 0.0 : fd * inversesqrt( det );
+	return normalize( Tn * ( d.x * sc ) + Bn * ( d.y * sc ) + N );
+}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+rrRel = texture2D( uRel, vUv );
+roughnessFactor = clamp( roughnessFactor + ( rrRel.b - 0.5 ) * uRelK.y${worn}, 0.06, 1.0 );
+diffuseColor.rgb *= mix( 1.0, rrRel.a, uRelK.z );`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+normal = rrBump( -vViewPosition, normal, ( rrRel.rg * 2.0 - 1.0 ) * uRelK.x, faceDirection );`); });
+}
+// a lit edge on fur and skin from the sky behind (more on what faces up than on a belly), the sun wrapping a little way round into the shade,
+// and a warm glow through thin edges (ears, tails, fingers) when the sun is behind them
+function rimLit(m, k, wrap, thin) {
+  if (!m || m.userData.rim) return m; m.userData.rim = 1;
+  return hookShader(m, 'rim', sh => { sh.uniforms.uRim = GFX.rim; sh.uniforms.uRimUp = { value: GFX.fogUp }; sh.uniforms.uRimK = { value: new T.Vector3(k === undefined ? 1 : k, wrap === undefined ? .25 : wrap, thin === undefined ? .7 : thin) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform vec3 uRimK; uniform vec4 uRimUp;')
+      .replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometry.normal, directLight.direction ) + uRimK.y ) / ( 1.0 + uRimK.y ) );'))
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ float rrT = pow( saturate( dot( geometry.viewDir, -directionalLights[ 0 ].direction ) ), 3.0 ) * pow( 1.0 - saturate( dot( geometry.normal, geometry.viewDir ) ), 2.0 );
+  reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 1.0, 0.44, 0.3 ) * ( rrT * uRimK.z ); }
+#endif`)
+      .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', '{ float rrF = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ); float rrU = 0.3 + 0.7 * saturate( 0.5 + 0.5 * dot( normal, uRimUp.xyz ) ); outgoingLight += uRim * ( diffuseColor.rgb * 0.75 + 0.25 ) * ( rrF * rrF * rrF * rrU * uRimK.x ); }\n\tgl_FragColor = vec4( outgoingLight, diffuseColor.a );'); });
+}
+// leaves let the sun through: the side of a crown turned away from the sun is not dark but lit yellow-green from behind, most of all when you look toward the sun
+function leafLit(m, k) {
+  if (!m || m.userData.leaf) return m; m.userData.leaf = 1;
+  return hookShader(m, 'leaf', sh => { sh.uniforms.uLeaf = { value: k === undefined ? .7 : k };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLeaf;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ vec3 rrL = directionalLights[ 0 ].direction; float rrB = saturate( dot( -normal, rrL ) ) * ( 0.4 + 0.6 * pow( saturate( dot( normalize( vViewPosition ), -rrL ) ), 3.0 ) );
+  reflectedLight.directDiffuse += directionalLights[ 0 ].color * diffuseColor.rgb * vec3( 0.95, 1.0, 0.42 ) * ( rrB * uLeaf ); }
+#endif`); });
+}
+// the numbers that depend on which camera is looking (the mirror in the water has its own): which way is up, where the sun is
+const _gv = new T.Vector3(), _gm = new T.Matrix4();
+function gfxCam(cam) {
+  cam.updateMatrixWorld(); _gm.copy(cam.matrixWorld).invert(); const e = _gm.elements;
+  GFX.fogUp[0] = e[4]; GFX.fogUp[1] = e[5]; GFX.fogUp[2] = e[6]; GFX.fogUp[3] = cam.matrixWorld.elements[13];
+  _gv.copy(sun.position).sub(sun.target.position).normalize().transformDirection(_gm); GFX.fogS[0] = _gv.x; GFX.fogS[1] = _gv.y; GFX.fogS[2] = _gv.z;
+}
+// every frame: how much haze, how warm the glow toward the sun, what colour the sky lends to an edge
+function gfxFrame() {
+  const n = S.n || 0, w = S.dusk || 0;
+  gfxCam(camera); GFX.fogS[3] = (1 - n) * (.05 + .2 * w);
+  GFX.fogX[0] = .14 + .5 * w + .24 * n; GFX.fogX[1] = 1 / 32; GFX.fogX[2] = .13; GFX.fogX[3] = .4;            // how thick the low haze gets, how soon with distance, how fast it thins with height, where it starts
+  GFX.fogC[0] = sun.color.r * .9; GFX.fogC[1] = sun.color.g * .78; GFX.fogC[2] = sun.color.b * .55;
+  GFX.rim.value.copy(hemi.color).multiplyScalar(hemi.intensity * (.55 + .5 * w));
+  GFX.day.value = 1 - .8 * n;
+  if (!GFX.swept) { GFX.swept = 1; gfxSweep(scene); }
+}
+// anything built with one of the known drawings gets its relief, wherever in the code it was made
+for (const [tx, k] of [[brickT, [1, .5, .85]], [plankT, [1, .5, .8]], [asphT, [1, .9, .7, .55]], [concT, [.9, .7, .7, .3]], [gravT, [1, .4, .8]], [grassT, [.8, 0, .7]], [lawnT, [.7, 0, .6]], [wildT, [.9, 0, .7]], [barkT, [1, .4, .9]], [leafT, [.8, .5, .8]], [roofT, [1, .5, .8]], [sideT, [1, .4, .8]]]) GFX.K.set(tx, k);
+function gfxSweep(root) {
+  root.traverse(o => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m || !m.isMeshStandardMaterial || !m.map || m.userData.rel) continue; const k = GFX.K.get(m.map); if (k && RELIEF.of(m.map)) { relief(m, k[0], k[1], k[2], k[3]); m.needsUpdate = true; } } });
+}
+// the sky glows toward the sun by the same amount as the haze in front of it, so far roofs never stand out brighter than the sky behind them
+function skyGlow(m) {
+  return hookShader(m, 'skyglow', sh => { sh.uniforms.uFogS = { value: GFX.fogS }; sh.uniforms.uFogC = { value: GFX.fogC };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkyP;').replace('#include <project_vertex>', '#include <project_vertex>\nvSkyP = mvPosition.xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSkyP; uniform vec4 uFogS; uniform vec3 uFogC;')
+      .replace('#include <fog_fragment>', '{ float rrSun = max( dot( normalize( vSkyP ), uFogS.xyz ), 0.0 ); float rrS2 = rrSun * rrSun, rrS4 = rrS2 * rrS2; gl_FragColor.rgb += uFogC * ( uFogS.w * ( 0.2 * rrS2 + 0.8 * rrS4 * rrS4 * rrS4 ) ); }\n#include <fog_fragment>'); });
+}
+/* ---------- the three heavier things on the list: the water mirrors what stands over it, the shallows show their sandy bottom with the sun's
+   net of light moving on it, and after dark whatever shines throws a glow.
+   The mirror and the glow are the only parts that cost a phone anything much, so they run only when there is water in view or the light is going,
+   and the frame-rate governor drops them (GFX.lvl 2 -> 1 -> 0) before it gives up any sharpness. ---------- */
+const _g2 = new T.Vector2(), _gfr = new T.Frustum(), _gpm = new T.Matrix4();
+
+// ---- how deep the water is near a beach: a small map, 0 at the edge of the wet sand and 1 where it is deep. Where there is no beach it reads deep.
+const SHAL = (() => {
+  const one = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat); one.needsUpdate = true;
+  const U = { tex: { value: one }, rect: { value: new T.Vector4(0, 0, 1, 1) } };
+  // d(x, z): metres of water between this spot and the sand (0 or less on the sand); `deep` metres or more counts as deep
+  function set(x0, z0, x1, z1, step, deep, d) {
+    const w = Math.ceil((x1 - x0) / step), h = Math.ceil((z1 - z0) / step), a = new Uint8Array(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const rim = clamp(Math.min(i, j, w - 1 - i, h - 1 - j) / 6, 0, 1), v = Math.max(clamp(d(x0 + (i + .5) * step, z0 + (j + .5) * step) / deep, 0, 1), 1 - rim) * 255, q = (j * w + i) * 4;
+      a[q] = a[q + 1] = a[q + 2] = v; a[q + 3] = 255; }
+    const t = new T.DataTexture(a, w, h, T.RGBAFormat); t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    U.tex.value = t; U.rect.value.set(x0, z0, 1 / (w * step), 1 / (h * step));
+  }
+  return { U, set };
+})();
+
+// ---- the mirror: the town drawn once more from under the water, small, and laid on the surface by how flat you are looking at it
+const REFL = (() => {
+  const Y = .05, cam = new T.PerspectiveCamera(), n = new T.Vector3(0, 1, 0), p0 = new T.Vector3(0, Y, 0), cp = new T.Vector3(), view = new T.Vector3(), look = new T.Vector3(), tgt = new T.Vector3(),
+    rot = new T.Matrix4(), plane = new T.Plane(), clip = new T.Vector4(), q = new T.Vector4();
+  const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat); blank.needsUpdate = true;
+  const U = { tex: { value: blank }, mat: { value: new T.Matrix4() }, k: { value: 0 } };
+  let rt = null, boxes = null, bt = -99, turn = 0, drawn = false;
+  // A phone's mirror shows only what is big in the view: the sky, the ground, buildings, trees and boats near by. A bench, a gull, or a roof three streets off
+  // is not worth drawing twice. Every sizeable thing is listed once (cands); before each mirror the list is gone through and each is switched in or out by how large it looms.
+  const cands = [], gr = new WeakMap(), _bb = new T.Box3(), _bv = new T.Vector3(), _bm = new T.Matrix4(), _bc = new T.Vector3();
+  const modelR = g => { const a = g.attributes.position; let r = gr.get(a); if (r === undefined) { r = _bb.setFromBufferAttribute(a).getSize(_bv).length() / 2; gr.set(a, r); } return r; };
+  const big = () => { scene.traverse(o => { if (o.userData.rrL) return; o.userData.rrL = 1;
+    if (o.isLight || o.isPoints) { o.layers.enable(1); return; } if (o.isSprite) { if (Math.max(o.scale.x, o.scale.y) > 6) o.layers.enable(1); return; } if (!o.isMesh || o.isSkinnedMesh) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.updateWorldMatrix(true, false);
+    if (o.isInstancedMesh) { if (!o.frustumCulled || !o.count) return; o.getMatrixAt(0, _bm); if (modelR(g) * _bm.getMaxScaleOnAxis() < 2.2) return; }
+    else if (g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 2.6) return;
+    cands.push(o); }); };
+  const pick = () => { for (const o of cands) { const s = o.geometry.boundingSphere, r = s.radius * o.matrixWorld.getMaxScaleOnAxis(), d = _bc.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(cp);
+    if (d - r < 90 && r > .06 * d) o.layers.enable(1); else o.layers.disable(1); } };
+  const waters = () => { if (GFX.phone) big(); boxes = []; scene.traverse(o => { if (o.isMesh && o.material === M.water) { o.updateWorldMatrix(true, false); const b = new T.Box3().setFromObject(o); if (b.max.y < .6) boxes.push({ o, b }); } }); };
+  // How much of the view is water? Each sheet of water is cut to the edges of the picture and what is left of it is measured, as a share of the screen
+  // (not counting what stands in front of it). A creek glimpsed sixty metres off is a sliver and gets no mirror; the river from the quay fills a fifth of the screen and does.
+  // Returns 0 (no mirror), 1 (full), or between the two so it never pops in.
+  const pA = [...Array(16)].map(() => new T.Vector3()), pB = [...Array(16)].map(() => new T.Vector3());
+  function share(b) {
+    let n = 4, A = pA, B = pB; const y = Math.min(b.max.y, Y + .03);
+    A[0].set(b.min.x, y, b.min.z); A[1].set(b.max.x, y, b.min.z); A[2].set(b.max.x, y, b.max.z); A[3].set(b.min.x, y, b.max.z);
+    for (const pl of _gfr.planes) { let m = 0;
+      for (let i = 0; i < n; i++) { const p = A[i], q = A[(i + 1) % n], dp = pl.distanceToPoint(p), dq = pl.distanceToPoint(q); if (dp >= 0) B[m++].copy(p); if ((dp >= 0) !== (dq >= 0)) B[m++].copy(p).lerp(q, dp / (dp - dq)); }
+      n = m; if (n < 3) return 0; const s = A; A = B; B = s; }
+    let s = 0; for (let i = 0; i < n; i++) A[i].applyMatrix4(_gpm); for (let i = 0; i < n; i++) { const p = A[i], q = A[(i + 1) % n]; s += p.x * q.y - q.x * p.y; }
+    return Math.abs(s) / 8;
+  }
+  function seen() {
+    if (!boxes || TG - bt > 8 || TG < bt) { waters(); bt = TG; }
+    camera.updateMatrixWorld(); _gpm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _gfr.setFromProjectionMatrix(_gpm);
+    cp.setFromMatrixPosition(camera.matrixWorld); if (cp.y - Y < .03) return 0;
+    let tot = 0;
+    for (const w of boxes) { let o = w.o, vis = true; while (o) { if (!o.visible) { vis = false; break; } o = o.parent; } if (vis && _gfr.intersectsBox(w.b)) tot += share(w.b); }
+    return smoothstep(.006, .016, tot);
+  }
+  function pass() {
+    const v = renderer.getDrawingBufferSize(_g2), sc = GFX.phone ? .34 : .5, w = Math.max(64, Math.round(v.x * sc)), h = Math.max(64, Math.round(v.y * sc));
+    if (!rt || rt.width !== w || rt.height !== h) { if (rt) rt.dispose();
+      rt = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, encoding: T.sRGBEncoding, stencilBuffer: false }); U.tex.value = rt.texture; turn = 0; drawn = false; }
+    if (GFX.phone && drawn && (turn++ & 1)) return;                // a phone redraws the mirror every other frame
+    cp.setFromMatrixPosition(camera.matrixWorld);
+    view.subVectors(p0, cp).reflect(n).negate().add(p0);           // where the camera would be, seen in the mirror
+    rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cp);
+    tgt.subVectors(p0, look).reflect(n).negate().add(p0);
+    cam.position.copy(view); cam.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); cam.lookAt(tgt); cam.updateMatrixWorld(); if (GFX.phone) { cam.layers.set(1); pick(); } else cam.layers.mask = camera.layers.mask;
+    const e = cam.projectionMatrix.copy(camera.projectionMatrix).elements; e[8] = -e[8];        // a view shifted sideways is shifted the other way in a mirror
+    U.mat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    // tilt the near plane onto the water, so nothing below the surface gets into the picture
+    plane.setFromNormalAndCoplanarPoint(n, p0).applyMatrix4(cam.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    q.x = (Math.sign(clip.x) + e[8]) / e[0]; q.y = (Math.sign(clip.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14];
+    clip.multiplyScalar(2 / clip.dot(q)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - .003; e[14] = clip.w;
+    const prt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, so = SEE.on.value, wv = M.water.visible;
+    renderer.shadowMap.autoUpdate = false; SEE.on.value = 0; M.water.visible = false; gfxCam(cam);
+    try { renderer.setRenderTarget(rt); renderer.render(scene, cam); drawn = true; }
+    finally { renderer.setRenderTarget(prt); renderer.shadowMap.autoUpdate = au; SEE.on.value = so; M.water.visible = wv; gfxCam(camera); }
+  }
+  return { U, seen, pass, ok: () => drawn, cam, Y, cands, get rt() { return rt; } };
+})();
+
+// ---- the look of the water itself: clear over the sand and deepening, a line of foam where it meets the beach, and the mirror
+function waterLook(m) {
+  return hookShader(m, 'look', sh => {
+    sh.uniforms.uRefl = REFL.U.tex; sh.uniforms.uReflM = REFL.U.mat; sh.uniforms.uReflK = REFL.U.k; sh.uniforms.uShal = SHAL.U.tex; sh.uniforms.uShalR = SHAL.U.rect; sh.uniforms.uDayK = GFX.day;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRefl; uniform mat4 uReflM; uniform float uReflK; uniform sampler2D uShal; uniform vec4 uShalR; uniform float uDayK; float rrShal = 1.0;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+if ( vRipN.y > 0.5 ) { rrShal = texture2D( uShal, ( vRipW.xz - uShalR.xy ) * uShalR.zw ).r;
+	float rrDp = smoothstep( 0.0, 1.0, rrShal ); diffuseColor.a *= mix( 0.1, 1.0, rrDp ); diffuseColor.rgb = mix( vec3( 0.13, 0.42, 0.40 ), diffuseColor.rgb, rrDp ); }`)
+      .replace('#include <fog_fragment>', `if ( vRipN.y > 0.5 && abs( vRipW.y - 0.055 ) < 0.03 ) {
+	vec3 rrV = normalize( cameraPosition - vRipW ); float rrF = 0.03 + 0.8 * pow( 1.0 - saturate( rrV.y ), 5.0 );
+	if ( uReflK > 0.0 ) { vec4 rrC = uReflM * vec4( vRipW.x + rrRip.x * 7.0, 0.05, vRipW.z + rrRip.y * 7.0, 1.0 ); vec2 rrU = rrC.xy / max( rrC.w, 0.0001 );
+		float rrE = smoothstep( 0.0, 0.03, rrU.x ) * smoothstep( 1.0, 0.97, rrU.x ) * smoothstep( 0.0, 0.03, rrU.y ) * smoothstep( 1.0, 0.97, rrU.y ) * step( 0.0, rrC.w );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, texture2D( uRefl, rrU ).rgb * vec3( 0.8, 0.89, 0.93 ), rrF * uReflK * rrE ); }
+	gl_FragColor.a = max( gl_FragColor.a, rrF );
+	float rrFo = smoothstep( 0.085, 0.0, rrShal + ( texture2D( uRip, vRipW.xz * 0.31 + uRipT * 0.02 ).x - 0.5 ) * 0.08 + sin( uRipT * 0.9 + vRipW.x * 0.35 + vRipW.z * 0.2 ) * 0.022 );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( 0.93, 0.96, 0.95 ) * uDayK, rrFo * 0.8 ); gl_FragColor.a = max( gl_FragColor.a, rrFo * 0.85 );
+}
+#include <fog_fragment>`);
+  });
+}
+
+// ---- the bottom of the shallows: sand, darker as it goes down, with the light a rippled surface throws on it.
+// Rays bunch up where the surface curves: for a sheet of crossing ripples that is one over how much a small patch of light is squeezed on its way down,
+// so the bright lines fall out of the arithmetic and move as the ripples do. Shallower water focuses less, so the net is fainter by the shore.
+function causticFloor(m) {
+  return hookShader(m, 'caus', sh => {
+    sh.uniforms.uCauT = WATER.t; sh.uniforms.uShal = SHAL.U.tex; sh.uniforms.uShalR = SHAL.U.rect; sh.uniforms.uCauN = { value: WATER.rip };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCauW;').replace('#include <project_vertex>', '#include <project_vertex>\nvCauW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uCauT; uniform sampler2D uShal; uniform vec4 uShalR; uniform sampler2D uCauN; varying vec3 vCauW; float rrCauD = 1.0;
+float rrCaus( vec2 p, float t, float f ) {
+	float hxx = 0.0, hyy = 0.0, hxy = 0.0, s;
+	#define RR_W( dx, dy, k, a, w ) s = a * f * sin( ( p.x * dx + p.y * dy ) * k + t * w ); hxx -= s * dx * dx; hyy -= s * dy * dy; hxy -= s * dx * dy;
+	RR_W( 0.80, 0.60, 2.3, 0.34, 1.10 ) RR_W( -0.52, 0.85, 3.1, 0.38, -1.43 ) RR_W( 0.26, -0.97, 4.3, 0.42, 1.87 ) RR_W( -0.94, -0.34, 5.7, 0.40, -2.21 ) RR_W( 0.64, -0.77, 7.9, 0.30, 2.9 )
+	return 1.0 / ( abs( ( 1.0 + hxx ) * ( 1.0 + hyy ) - hxy * hxy ) + 0.2 );
+}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+rrCauD = texture2D( uShal, ( vCauW.xz - uShalR.xy ) * uShalR.zw ).r; diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.30, 0.50, 0.52 ), smoothstep( 0.0, 1.0, rrCauD ) );`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+{ vec2 rrP = vCauW.xz * 2.1 + ( texture2D( uCauN, vCauW.xz * 0.06 ).xy - 0.5 ) * 2.4;
+	float rrL = max( rrCaus( rrP, uCauT * 1.25, mix( 0.9, 1.1, rrCauD ) ) - 0.88, 0.0 );
+	reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * ( min( rrL, 3.0 ) * mix( 0.62, 0.4, rrCauD ) ); }
+#endif`);
+  });
+}
+
+// ---- the glow: at dusk and after dark, a copy of the finished picture is shrunk, what is bright in it is kept and blurred twice over, and that is laid back on top.
+// Nothing is drawn differently until then, so if any step of it fails on some phone the worst that happens is no glow.
+const BLOOM = (() => {
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new T.Scene(), geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); geo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+  const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+  const mk = (fs, u, x) => new T.ShaderMaterial(Object.assign({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false, fog: false }, x));
+  const uB = { t: { value: null }, px: { value: new T.Vector2() }, th: { value: new T.Vector2(.7, .98) } }, uG = { t: { value: null }, d: { value: new T.Vector2() } }, uD = { t: { value: null } },
+    uC = { a: { value: null }, b: { value: null }, k: { value: new T.Vector2() } };
+  const mB = mk('uniform sampler2D t; uniform vec2 px; uniform vec2 th; varying vec2 vUv; void main() { vec3 c = ( texture2D( t, vUv + px * vec2( -1.0, -1.0 ) ).rgb + texture2D( t, vUv + px * vec2( 1.0, -1.0 ) ).rgb + texture2D( t, vUv + px * vec2( -1.0, 1.0 ) ).rgb + texture2D( t, vUv + px ).rgb ) * 0.25; float l = max( c.r, max( c.g, c.b ) ); gl_FragColor = vec4( c * smoothstep( th.x, th.y, l ), 1.0 ); }', uB),
+    mG = mk('uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main() { vec3 c = texture2D( t, vUv ).rgb * 0.227027; c += ( texture2D( t, vUv + d * 1.384615 ).rgb + texture2D( t, vUv - d * 1.384615 ).rgb ) * 0.316216; c += ( texture2D( t, vUv + d * 3.230769 ).rgb + texture2D( t, vUv - d * 3.230769 ).rgb ) * 0.070270; gl_FragColor = vec4( c, 1.0 ); }', uG),
+    mD = mk('uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( t, vUv ).rgb, 1.0 ); }', uD),
+    mC = mk('uniform sampler2D a; uniform sampler2D b; uniform vec2 k; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( a, vUv ).rgb * k.x + texture2D( b, vUv ).rgb * k.y, 1.0 ); }', uC, { blending: T.AdditiveBlending, transparent: true });
+  const quad = new T.Mesh(geo, mB); quad.frustumCulled = false; sc.add(quad);
+  let copy = null, A = null, B = null, C = null, D = null, W = 0, H = 0;
+  const rtm = (w, h) => new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat, depthBuffer: false, stencilBuffer: false });
+  function size() { const v = renderer.getDrawingBufferSize(_g2); if (v.x === W && v.y === H) return; W = v.x; H = v.y;
+    for (const o of [copy, A, B, C, D]) if (o) o.dispose();
+    copy = new T.DataTexture(null, W, H, T.RGBFormat); copy.minFilter = copy.magFilter = T.LinearFilter; copy.generateMipmaps = false; copy.needsUpdate = true;
+    const w4 = Math.max(8, W >> 2), h4 = Math.max(8, H >> 2), w8 = Math.max(4, W >> 3), h8 = Math.max(4, H >> 3); A = rtm(w4, h4); B = rtm(w4, h4); C = rtm(w8, h8); D = rtm(w8, h8); }
+  const draw = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); };
+  // how much glow the hour calls for: none by day
+  // How much glow the hour calls for: none by day. Only what is brighter than the sky is kept, so the sky itself never smears over the roofs;
+  // the sky's brightness on screen is worked out the way the picture is (the film curve, then the screen's), from the colour it is given.
+  const strength = () => { const c = scene.fog.color, x = Math.max(c.r, c.g, c.b) * renderer.toneMappingExposure / .6, f = clamp((x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081), 0, 1), sky = Math.pow(f, 1 / 2.2);
+    uB.th.value.set(Math.max(.72, sky + .12), Math.max(.98, sky + .28)); return smoothstep(.1, .6, S.n || 0) * (1 - smoothstep(.55, .75, sky)); };
+  function pass(k) {
+    size(); const prt = renderer.getRenderTarget(), ac = renderer.autoClear;
+    try {
+      renderer.copyFramebufferToTexture(_g2.set(0, 0), copy);
+      uB.t.value = copy; uB.px.value.set(1 / W, 1 / H); draw(mB, A);
+      uG.t.value = A.texture; uG.d.value.set(1 / A.width, 0); draw(mG, B); uG.t.value = B.texture; uG.d.value.set(0, 1 / A.height); draw(mG, A);
+      uD.t.value = A.texture; draw(mD, C);
+      uG.t.value = C.texture; uG.d.value.set(1 / C.width, 0); draw(mG, D); uG.t.value = D.texture; uG.d.value.set(0, 1 / C.height); draw(mG, C);
+      uC.a.value = A.texture; uC.b.value = C.texture; uC.k.value.set(.55 * k, .75 * k); renderer.autoClear = false; draw(mC, prt);
+    } finally { renderer.autoClear = ac; renderer.setRenderTarget(prt); }
+  }
+  return { strength, pass, th: uB.th };
+})();
+function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+// ---- one frame: the mirror if there is water to see, the town, then the glow if the hour calls for it
+function gfxRender() {
+  const inf = renderer.info; inf.autoReset = false; inf.reset();
+  gfxFrame();
+  const kR = GFX.lvl >= 2 ? REFL.seen() : 0;
+  if (kR > 0) { REFL.pass(); GFX.act.refl = 1; }
+  REFL.U.k.value = kR > 0 && REFL.ok() ? kR : 0;
+  const c0 = inf.render.calls; GFX.calls.refl = c0;
+  renderer.render(scene, camera); GFX.calls.main = inf.render.calls - c0;
+  const kb = GFX.lvl >= 1 ? BLOOM.strength() : 0;
+  if (kb > .02) { BLOOM.pass(kb); GFX.act.bloom = 1; }
+}
+// the governor's two new steps: if a frame is too slow while the mirror is running, the mirror goes; if still too slow with the glow on, the glow goes
+function gfxSlow(now) {
+  let did = false;
+  if (GFX.lvl >= 2 && GFX.act.refl) { GFX.lvl = 1; did = true; } else if (GFX.lvl >= 1 && GFX.act.bloom) { GFX.lvl = 0; did = true; }
+  if (did) { GFX.badT = now; GFX.good = 0; }
+  return did;
+}
+function gfxFast(now) { if (GFX.lvl < 2 && now - GFX.badT > 90000 && ++GFX.good >= 4) { GFX.good = 0; GFX.lvl++; } }
+skyGlow(dome.material);
 // Darken a material toward the ground: by k at y = 0, fading out by height h.
 function baseShade(m, h, k) {
   return hookShader(m, 'base', sh => {
@@ -1229,12 +1584,12 @@ function waterRipples(m) {
     sh.uniforms.uRip = { value: WATER.rip }; sh.uniforms.uRipT = WATER.t;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRipW; varying vec3 vRipN;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRipW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRipN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRip; uniform float uRipT; varying vec3 vRipW; varying vec3 vRipN;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRip; uniform float uRipT; varying vec3 vRipW; varying vec3 vRipN; vec2 rrRip = vec2( 0.0 );')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if (vRipN.y > .5) {                    // the open surface: ripples; the fountain's sides stay as they are
   vec2 a = texture2D(uRip, vRipW.xz * .43 + uRipT * vec2(.021, .013)).xy * 2. - 1.;
   vec2 b = texture2D(uRip, vRipW.xz * .79 + uRipT * vec2(-.016, .023)).xy * 2. - 1.;
-  vec2 s = (a + b) * .055;
+  vec2 s = (a + b) * .055; rrRip = s;
   normal = normalize((viewMatrix * vec4(normalize(vec3(s.x, 1., s.y)), 0.)).xyz);
 }`);
   });
@@ -1294,9 +1649,10 @@ sphZ.rotateX(PI / 2);
 const coneG = new T.ConeGeometry(1, 1, 8);
 const torusG = new T.TorusGeometry(1, .07, 6, 18);
 M.vc = std({ color: 0xffffff, vertexColors: true, roughness: .85 });
-waterRipples(M.water);
+waterRipples(M.water); waterLook(M.water);
 for (const k of ['brick', 'fence', 'gate', 'shed']) baseShade(M[k], .8, .26);
 baseShade(M.hedge, .7, .38); baseShade(M.bark, 1.1, .34); M.bark.userData.trunk = true;
+for (const m of [...M.leaf, M.hedge, M.wall]) leafLit(m, .6);
 const VC = new Map();                               // plain materials that can share the vertex-colored mesh
 // One skinned mesh per material for everything that moves with a set of joints (see rigUp).
 const RIG = { mats: new Map(), hide: 31, inv: new T.Matrix4(), m: new T.Matrix4(), nm: new T.Matrix3(), v: new T.Vector3(), on: true, n: 0 };
@@ -2818,6 +3174,7 @@ for (const [x0, x1] of [[-62, -5], [5, 62]]) {      // between the back yards an
 }
 const WHARF = { x0: 236, x1: 372.7, z0: 92.6, z1: 138.6, rz: 108, px: 358, pier: { a: 372.7, b: 403, c: 105, d: 111, y: .7 }, rock: { a: 403, b: 416, c: 101.5, d: 114.5, x: 409.5, z: 108 },
   fh: { a: 276, b: 296, c: 116, d: 128 }, yard: { a: 298, b: 318, c: 116, d: 136 }, po: { a: 242, b: 256, c: 116, d: 126 } };      // the Waterfront, south of the old edge of town
+const SANDY = { x0: 236, x1: 372.7, z0: 139.4, z1: 198, bx0: 322, bz0: 147.2, deep: 9, bw: { a: 322, b: 372.4, c: 141.2, d: 146.8 }, pz: { a: 296, b: 322, c: 140.4, d: 149.8 }, hedge: [[235, 335.4], [340.6, 366.7]] };      // Sandy Point, south of the Waterfront
 {
   const eb = new Batch();                            // tall hedge around the edge of the town
   hedge(eb, -70, -73, -70, 93, 3.2, 1.6, M.wall);
@@ -2829,8 +3186,8 @@ const WHARF = { x0: 236, x1: 372.7, z0: 92.6, z1: 138.6, rz: 108, px: 358, pier:
   { const sv = new Batch(); hedge(sv, 372.4, -100, 372.4, 93, 3.2, 1.6, M.wall); }
   { const sv = seed, dump = new Batch(); hedge(dump, 235, 92.6, 373, 92.6, 3.2, 1.6, M.wall); const after = seed; seed = sv;      // the south side of the city: open where the avenues go through, and along the river bank
     hedge(eb, 235, 92.6, 255.4, 92.6, 3.2, 1.6, M.wall); hedge(eb, 268.6, 92.6, 323.4, 92.6, 3.2, 1.6, M.wall); hedge(eb, 336.6, 92.6, 368.6, 92.6, 3.2, 1.6, M.wall);
-    hedge(eb, 235.6, 93.4, 235.6, WHARF.z1, 3.2, 1.6, M.wall); hedge(eb, 235, WHARF.z1 + .4, 373.4, WHARF.z1 + .4, 3.2, 1.6, M.wall); seed = after;
-    for (const [a, b] of [[235, 255.4], [268.6, 323.4], [336.6, 368.6]]) solid(a, b, 91.8, 93.4, 2.75); solid(234.8, 236.4, 93.4, WHARF.z1 + 1.2, 2.75); solid(235, 373.4, WHARF.z1 - .4, WHARF.z1 + 1.2, 2.75); }      // the old edge of town was only ever a line you could not cross; now that you can, the hedge has to be solid
+    hedge(eb, 235.6, 93.4, 235.6, WHARF.z1, 3.2, 1.6, M.wall); for (const [a, b] of SANDY.hedge) hedge(eb, a, WHARF.z1 + .4, b, WHARF.z1 + .4, 3.2, 1.6, M.wall); hedge(eb, 235.6, WHARF.z1 + 1.2, 235.6, SANDY.z1 + 3.4, 3.2, 1.6, M.wall); seed = after;
+    for (const [a, b] of [[235, 255.4], [268.6, 323.4], [336.6, 368.6]]) solid(a, b, 91.8, 93.4, 2.75); solid(234.8, 236.4, 93.4, WHARF.z1 + 1.2, 2.75); for (const [a, b] of SANDY.hedge) solid(a, b, WHARF.z1 - .4, WHARF.z1 + 1.2, 2.75); solid(234.8, 236.4, WHARF.z1 + 1.2, SANDY.z1 + 3.4, 2.75); }      // the old edge of town was only ever a line you could not cross; now that you can, the hedge has to be solid
   eb.build(scene, true);
 }
 for (const [x0, x1] of [[-70, -4], [4, 64]]) wb.box(M.fence, x1 - x0, 2.3, .1, (x0 + x1) / 2, 1.15, 39.4, (x1 - x0) / 1.3, 1);   // tall fence behind the alley, open at the cross street
@@ -3093,6 +3450,10 @@ const FAC = (() => {
   };
 })();
 // the town's own glass gets the reflected sky too
+{ const coursed = (rows, per, joint, face, grain) => (h, n) => { const q = n / 256, bh = n / rows, bw = n / per;
+    for (let y = 0; y < n; y++) { const r = Math.floor(y / bh), ox = (r % 2) * bw / 2, fy = y - r * bh; for (let x = 0; x < n; x++) { const fx = (((x - ox) % bw) + bw) % bw, e = Math.min(fx, bw - fx, fy, bh - fy) / q, i = y * n + x, t = clamp((e - joint * .5 + .5) / 2.4, 0, 1); h[i] = t * t * (3 - 2 * t) * face + (h[i] - .7) * grain; } } };
+  RELIEF.add(FAC.brick.map, { k: 1.6, ao: 2.2, r: .3, extra: coursed(10, 8, 3, .5, .35) }); GFX.K.set(FAC.brick.map, [1, .5, .85]);
+  RELIEF.add(FAC.stone.map, { k: 1.2, ao: 1.8, r: .25, extra: coursed(2, 2, 2.4, .4, .3) }); GFX.K.set(FAC.stone.map, [.9, .5, .8]); }
 M.glass.map = FAC.pane; M.glass.color = C(0xc8d6e2); M.glass.needsUpdate = true;
 M.glassDead.map = FAC.pane; M.glassDead.color = C(0x8f9aa3); M.glassDead.needsUpdate = true;
 const FLOWG = new T.OctahedronGeometry(1, 0);              // a flower head: eight faces is plenty at this size
@@ -4796,7 +5157,7 @@ function realMat(D, c, rough, fur, eye) {
           diffuseColor.rgb = mix(diffuseColor.rgb, e, uEye.a * iris); }`);
     });
   }
-  return D.mats[key] = m;
+  return D.mats[key] = rimLit(m, 1, .25);
 }
 function realParse(buf) {                              // a small reader for the plain GLB files the build makes
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), b0 = 20 + jl + 8;
@@ -5019,7 +5380,7 @@ function folkLoad(id) {
 function folkMat(D, d) {                               // one body, any clothes: the map says what is shirt, trousers, hair and skin
   const m = std({ color: 0xffffff, map: D.tex, roughness: .85 }), v = c => { const q = C(c); return new T.Vector3(q.r, q.g, q.b); }, R = D.ref; m.skinning = true;
   const U = { uMask: { value: D.map }, uShirt: { value: v(d.top === 'jacket' || d.top === 'cardigan' ? (d.jacket || d.shirt) : d.shirt) }, uPants: { value: v(d.pants || 0x39404d) }, uHair: { value: v(d.hair) }, uSkin: { value: v(d.skin) }, uSkinL: { value: new T.Vector4(...R.skin, R.skin[0] * .2126 + R.skin[1] * .7152 + R.skin[2] * .0722) }, uL: { value: new T.Vector3(R.shirt, R.pants, R.hair) } };
-  return hookShader(m, 'folk', sh => {
+  return rimLit(hookShader(m, 'folk', sh => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; uniform vec4 uSkinL; uniform vec3 uShirt, uPants, uHair, uSkin, uL;')
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -5027,7 +5388,7 @@ function folkMat(D, d) {                               // one body, any clothes:
         vec3 q = pow(vec3(l) / uL, vec3(.8)); q = clamp(q, .25, 1.6);
         vec3 c = c0 * max(0., 1. - k.r - k.g - k.b - s) + uShirt * q.r * k.r + uPants * q.g * k.g + uHair * q.b * k.b + mix(uSkin * clamp(pow(l / uSkinL.a, .85), .12, 1.35), min(c0 * uSkin / uSkinL.rgb, vec3(1.)), .22) * s;
         diffuseColor.rgb = c; }`);
-  });
+  }), .9, .25);
 }
 const _fv = new T.Vector3(), _fq = new T.Quaternion(), _fr = new T.Quaternion();
 function folkWear(p) {
@@ -5098,6 +5459,7 @@ function objMat(kind, tex) {
   const car = ['sedan', 'suv', 'pickup'].includes(kind), tree = kind === 'oak' || kind === 'maple', tint = car || kind === 'newsbox' || kind === 'boat' || kind === 'stall';
   let m = std(car || kind === 'van' ? { map: tex, roughness: .42, metalness: .25, env: .55 } : { map: tex, roughness: tree ? 1 : .8 });
   if (tree) { m = seeThrough(m); m.color.setRGB(1.25, 1.3, 1.1); }
+  if (tree || ['shrub', 'roses', 'wildflowers', 'tulips', 'cattails', 'fern', 'ivy'].includes(kind)) leafLit(m, tree ? .55 : .45);
   if (tint) hookShader(m, 'paint', sh => {               // made in plain green paint: green becomes this car's own colour, everything else stays
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
       #ifdef USE_COLOR
@@ -7554,13 +7916,13 @@ function drawObjective() {
 const MK = 132 / 298, mapBase = document.createElement('canvas');
 const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
 {
-  mapBase.width = 642; mapBase.height = 354; $('map').width = 396; $('map').height = 258;
+  mapBase.width = 642; mapBase.height = 399; $('map').width = 396; $('map').height = 258;
   const g = mapBase.getContext('2d'); g.scale(3, 3);
   const R = (c, x0, z0, x1, z1) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * MK, (z1 - z0) * MK); };
-  R('#38502f', -70, -100, 422, 168); R('#456f3d', -70, -100, 372, 92); R('#456f3d', WHARF.x0, 92, WHARF.x1, WHARF.z1);
+  R('#38502f', -70, -100, 422, 202); R('#456f3d', -70, -100, 372, 92); R('#456f3d', WHARF.x0, 92, WHARF.x1, WHARF.z1);
   R('#3c3f44', 236, -54, 370, 54);                                   // the city reads as grey, not field
   R('#37603a', -62, -72, 62, -36);                                   // park
-  R('#4c86a3', 236.6, -57.8, 372, -49.4); R('#4c86a3', 370.6, -100, 422, 92); R('#4c86a3', WHARF.x1, 92, 422, 168); R('#4c86a3', -70, 77, 234, 92);                                    // creek
+  R('#4c86a3', 236.6, -57.8, 372, -49.4); R('#4c86a3', 370.6, -100, 422, 92); R('#4c86a3', WHARF.x1, 92, 422, 202); R('#4c86a3', -70, 77, 234, 92);                                    // creek
   g.fillStyle = '#4c86a3'; g.beginPath(); g.arc(mx(24), mz(-56), 7 * MK, 0, 7); g.fill();
   R('#a8574a', 207, -60, 235, -9); R('#a9a59b', 207, 9, 235, 39); R('#7a5a3c', 207, 43, 235, 61); R('#5b8f8a', 150, -45, 180, -28); R('#8a6a48', 72, -72, 92, -52); R('#8c8676', 270, 49, 324, 85); R('#77736a', 337, 48, 369, 88); R('#3f6f8c', 238, 48, 256, 76); R('#6d665c', 66, 10, 98, 56); R('#8c8676', 68, -38, 96, -10); R('#9aa0a7', 160, -70, 180, -46);
   g.strokeStyle = '#2e3033'; g.lineWidth = 3.4; g.lineCap = 'butt';
@@ -7570,11 +7932,14 @@ const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
   for (const h of houses) R(h.live ? '#e9dfc8' : '#8f8a80', h.x - 5, h.z - 4, h.x + 5, h.z + 4);
   for (const t of TOWERS) R('#6d7278', t.x0, t.z0, t.x1, t.z1);      // city blocks, drawn over the grey
   { const W = WHARF; R('#a9a59b', W.px, 96, W.x1, 122); R('#8c8676', W.fh.b, W.yard.c, W.yard.b, W.yard.d); R('#b5523f', W.fh.a, W.fh.c, W.fh.b, W.fh.d); R('#c9b28f', W.po.a, W.po.c, W.po.b, W.po.d);
+    { const Y = SANDY; R('#456f3d', Y.x0, Y.z0 - 1, Y.x1, Y.z1 + 2); g.fillStyle = '#e3d0a0'; g.beginPath(); g.moveTo(mx(Y.bx0), mz(Y.bz0)); for (let z = Y.bz0; z <= Y.z1 + 2; z += 2) g.lineTo(mx(Y.x1 + 2.1 + Math.sin(z * .21) * 1.3 + Math.sin(z * .083 + 1.7) * .9), mz(z)); g.lineTo(mx(Y.bx0), mz(Y.z1 + 2)); g.fill();
+      R('#9a7b55', Y.bw.a, Y.bw.c, Y.bw.b, Y.bw.d); R('#a9a59b', Y.pz.a, Y.pz.c, Y.pz.b, Y.pz.d); R('#a9a59b', 336.8, WHARF.z1 - 8, 339.2, Y.z0 + 2); R('#a9a59b', 368.2, 122, WHARF.x1, Y.z0 + 2);
+      g.strokeStyle = '#f3efe6'; g.lineWidth = .9; for (const z of [153, 166, 179, 192]) { g.beginPath(); g.moveTo(mx(256), mz(z)); g.lineTo(mx(294), mz(z)); g.stroke(); } for (const [x, z, r, a0, a1] of [[256, 159.5, 6.5, PI / 2, 3 * PI / 2], [294, 172.5, 6.5, -PI / 2, PI / 2], [256, 185.5, 6.5, PI / 2, 3 * PI / 2], [294, 172.5, 19.5, -PI / 2, PI / 2]]) { g.beginPath(); g.arc(mx(x), mz(z), r * MK, a0, a1); g.stroke(); } }
     R('#9a7b55', W.pier.a, W.pier.c, W.rock.a, W.pier.d); R('#a6a29a', W.rock.a, W.rock.c, W.rock.b, W.rock.d); g.fillStyle = '#f3efe6'; g.beginPath(); g.arc(mx(W.rock.x), mz(W.rock.z), 1.3, 0, 7); g.fill(); }
 }
 // How far the map has slid east, in map pixels. The window is 132 wide and the
 // drawn world is 194, so it only ever moves sideways.
-const mapPan = () => clamp(mx(P.x) - 66, 0, 214 - 132), mapPanZ = () => clamp(mz(P.z) - 43, 0, 118 - 86);
+const mapPan = () => clamp(mx(P.x) - 66, 0, 214 - 132), mapPanZ = () => clamp(mz(P.z) - 43, 0, 133 - 86);
 function drawMap() {
   if (S.vet) {
     if (!mapOn) return;
@@ -7633,7 +7998,7 @@ function drawMini() {
 }
 function mapPaint(g) {
   g.save();
-  g.drawImage(mapBase, 0, 0, 214, 118);
+  g.drawImage(mapBase, 0, 0, 214, 133);
   const m = currentMission(), mk = m && m.mark && m.mark();
   if (mk) {                                                          // where the current objective is
     g.strokeStyle = '#ffc45e'; g.lineWidth = 2;
@@ -11709,7 +12074,7 @@ function movePlayer1(dt) {
   }
   if (S.vet) { P.x = clamp(P.x, 154, 195); P.z = clamp(P.z, -299, -281); }
   else if (S.pound) { P.x = clamp(P.x, 272, 344); P.z = clamp(P.z, -331, -282); }
-  else { const wf = P.x > WHARF.x0 + .6; P.x = clamp(P.x, wf && P.z > WHARF.z0 + .8 ? WHARF.x0 + .9 : -68.6, wf && P.z > WHARF.z0 ? WHARF.rock.b + .5 : 372); P.z = clamp(P.z, P.z < -72 && Math.abs(P.x) < 37 ? -117 : -98.5, wf ? WHARF.z1 - .6 : 90.5); }
+  else { const wf = P.x > WHARF.x0 + .6; P.x = clamp(P.x, wf && P.z > WHARF.z0 + .8 ? WHARF.x0 + .9 : -68.6, wf && P.z > WHARF.z0 ? WHARF.rock.b + .5 : 372); P.z = clamp(P.z, P.z < -72 && Math.abs(P.x) < 37 ? -117 : -98.5, wf ? SANDY.z1 - .6 : 90.5); }
 
   if (P.gather > 0) { P.gather -= dt; if (P.gather <= 0 || !P.grounded) { P.gather = 0; P.vy = P.jumpV * (P.spring > 0 ? 1.18 : 1); P.grounded = false; SND.jump(); } }
   P.vy -= 22 * dt;
@@ -12190,7 +12555,7 @@ function sim(dt) {
   } else if (S.vet) {
     camGoal.x = clamp(camGoal.x, VET.a + .3, VET.b - .3); camGoal.z = clamp(camGoal.z, VET.c + .3, VET.d - .3); camGoal.y = Math.min(camGoal.y, 3.2);
   }
-  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal);
+  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal);
   if (camSnap) camera.position.copy(camGoal); else camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
   camLook.lerp(lookGoal, 1 - Math.exp(-12 * dt));
   camera.lookAt(camLook);
@@ -12833,6 +13198,17 @@ const ACH = [
   ['post', 'First class', 'Finish the parcel round five times', () => S.ev.post >= 5, () => [S.ev.post || 0, 5]],
   ['gulls', 'Scatter!', 'Send the gulls up off Pier 9 five times', () => S.ev.gulls >= 5, () => [S.ev.gulls || 0, 5]],
   ['swim', 'Soaked', 'End up in the river', () => S.ev.swim > 0],
+  ['coaster', 'Sea legs', 'Ride the Sea Dog at Sandy Point', () => S.ev.coaster > 0],
+  ['coaster5', 'Front seat regular', 'Ride the Sea Dog five times', () => S.ev.coaster >= 5, () => [S.ev.coaster || 0, 5]],
+  ['paddle', 'Paddler', 'Wade into the river off the dog beach', () => S.ev.paddle > 0],
+  ['shells', 'Beachcomber', 'Dig up five shells at Sandy Point', () => S.ev.shells >= 5, () => [S.ev.shells || 0, 5]],
+  ['castles', 'Wrecking ball', 'Flatten ten sandcastles', () => S.ev.castles >= 10, () => [S.ev.castles || 0, 10]],
+  ['crab', 'Crab wrangler', 'Catch five crabs on the beach before they dig in', () => S.ev.crab >= 5, () => [S.ev.crab || 0, 5]],
+  ['seal', 'Small talk', 'Get an answer out of Pearl the seal', () => S.ev.seal > 0],
+  ['bpals', 'Beach bum', 'Play with all three beach dogs', () => S.ev.bpals === 7, () => [[1, 2, 4].filter(k => (S.ev.bpals || 0) & k).length, 3]],
+  ['dolphins', 'Thar she blows', 'See the dolphins out in the bay', () => S.ev.dolphins > 0 && !!S.found.dolphins],
+  ['dive', 'Dock dog', 'Jump off the end of the Splash Dock', () => S.ev.dives > 0],
+  ['dive2', 'Top dog', 'Out-jump Moose at the Splash Dock', () => S.ev.dive > 45],
   ['under', 'Under and out', 'As a dog, dig under a fence with an officer right behind you', () => S.ev.underlaw > 0],
   ['finds', 'The nose knows', 'As a dog, dig up ten buried things', () => S.ev.finds >= 10, () => [S.ev.finds || 0, 10]],
   ['ducks', 'Make way', 'Bring all five ducklings home', () => S.ev.ducks > 0],
@@ -12858,6 +13234,7 @@ const ACH = [
   ['ready', 'Rescue Ready', 'Get cleaned up and tagged by June', () => !!S.ready],
   ['loved', 'Loved', 'Reach 80 standing', () => S.rep >= 80, () => [Math.round(S.rep || 0), 80]],
   ['home', 'Home', 'Get adopted', () => !!S.home],
+  ['crew', 'One of the crew', 'Find Sparks and finish Lost and Found', () => !!(S.story && S.story.end2)],
   ['pack', 'Better together', 'Play in the same town as a friend', () => NET.peers.size > 0],
   ['mpwin', 'Winner\'s bowl', 'Win a game with friends', () => S.ev.mpwin > 0],
   ['mpall', 'Game night', 'Play all four games with friends', () => Object.keys(S.ev.mpk || {}).length >= 4, () => [Object.keys(S.ev.mpk || {}).length, 4]],
@@ -12884,7 +13261,7 @@ let jtab = 'missions';
 const BASICS = [
   'Left thumb moves. Push it all the way to run.', 'Drag anywhere on the view to turn the camera, drag up or down to tilt it, pinch to zoom.',
   'Tap the objective at the top of the screen to open the map.', 'The wide button changes with what is in front of you: eat, dig, talk, pick up.',
-  'Sit near people to settle them. Noise and running unsettle them.', 'Trouble people see earns you nets, up to three. Lie low or get up high to lose them. At three, the trucks come for you anywhere.', 'Dogs can hide in the big green bushes, marked on the mini map. Go in before an officer is close enough to see.', 'Take dropped things back to their owners to build your standing.', 'The Waterfront is south of downtown: follow Fifth or Eighth Avenue past Dock Street to Wharf Road, the firehouse, the post office and Pier 9.', 'The ring round the mini map is the day: gold for daylight, blue for dark. Gold suns and blue moons mark things you can only do by day or by night.', 'Sleep on your old porch, or in your own rescue, to skip ahead to dark or to morning.', 'Dogs can dig under fences, and can smell what is buried. Follow the pink paw prints. Cats cannot.', 'A ! over someone\'s head means they have a mission for you.', 'Tap the Emotes button for the full list. Hold it for the quick wheel: slide onto an emote and let go, or let go and tap one. Arrange the wheel from the bottom of the list.',
+  'Sit near people to settle them. Noise and running unsettle them.', 'Trouble people see earns you nets, up to three. Lie low or get up high to lose them. At three, the trucks come for you anywhere.', 'Dogs can hide in the big green bushes, marked on the mini map. Go in before an officer is close enough to see.', 'Take dropped things back to their owners to build your standing.', 'Sandy Point is past the Waterfront: through the gate on Wharf Green to the boardwalk, the dog beach and the Sea Dog roller coaster.', 'The Waterfront is south of downtown: follow Fifth or Eighth Avenue past Dock Street to Wharf Road, the firehouse, the post office and Pier 9.', 'The ring round the mini map is the day: gold for daylight, blue for dark. Gold suns and blue moons mark things you can only do by day or by night.', 'Sleep on your old porch, or in your own rescue, to skip ahead to dark or to morning.', 'Dogs can dig under fences, and can smell what is buried. Follow the pink paw prints. Cats cannot.', 'A ! over someone\'s head means they have a mission for you.', 'Tap the Emotes button for the full list. Hold it for the quick wheel: slide onto an emote and let go, or let go and tap one. Arrange the wheel from the bottom of the list.',
 ];
 const jli = (ul, cls, text, sub) => { const li = document.createElement('li'); li.className = cls; const b = document.createElement('b'); b.textContent = text; li.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; li.append(s); } ul.append(li); return li; };
 const jlist = (box, head) => { if (head) { const h = document.createElement('h3'); h.textContent = head; box.append(h); } const ul = document.createElement('ul'); ul.className = 'jl'; box.append(ul); return ul; };
@@ -12964,7 +13341,7 @@ function renderPanel() {
     const m = jlist(box, `Around town: ${MISSIONS.filter(m => S.done[m.id]).length} of ${MISSIONS.length}`);
     for (const x of MISSIONS) jli(m, S.done[x.id] ? 'yes' : 'no', x.title());
     const pl = jlist(box, 'Places');
-    for (const [k, l] of [['oldhome', 'Your old house'], ['bench', 'Lily\'s bench'], ['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'], ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['vet', 'The animal hospital'], ['depot', 'Swift Movers depot'], ['pound', 'The town pound'], ['city', 'The city'], ['lock', 'Heron Lock'], ['lofts', 'The Wharf Lofts'], ['creek', 'The creek'], ['sp_fair', 'The Lantern Fair'], ['sp_skate', 'The skate park'], ['sp_garden', 'The community garden'], ['sp_play', 'The playground'], ['sp_camp', 'Camp Hollow'], ['sp_rail', 'The rail yard'], ['sp_movie', 'The drive-in'], ['sp_court', 'The ball court'], ['sp_river', 'The river'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']])
+    for (const [k, l] of [['oldhome', 'Your old house'], ['bench', 'Lily\'s bench'], ['park', 'The park'], ['pond', 'The pond'], ['alley', 'The back alley'], ['main', 'Main Street'], ['market', 'The farmers market'], ['junk', 'The junkyard'], ['rescue', 'Second Chance Rescue'], ['shop', 'Rescue Ready Pet Co.'], ['vet', 'The animal hospital'], ['depot', 'Swift Movers depot'], ['pound', 'The town pound'], ['city', 'The city'], ['lock', 'Heron Lock'], ['lofts', 'The Wharf Lofts'], ['wharf', 'The Waterfront'], ['sandy', 'Sandy Point'], ['creek', 'The creek'], ['sp_fair', 'The Lantern Fair'], ['sp_skate', 'The skate park'], ['sp_garden', 'The community garden'], ['sp_play', 'The playground'], ['sp_camp', 'Camp Hollow'], ['sp_rail', 'The rail yard'], ['sp_movie', 'The drive-in'], ['sp_court', 'The ball court'], ['sp_river', 'The river'], ['special', dog ? 'The feed shed' : 'The rooftops'], ['friend', dog ? 'Tank, on your side' : 'The alley cats, on your side']])
       jli(pl, S.found[k] ? 'yes' : 'no', l);
     const lines = playLines();
     if (lines.length || S.ev.mess) { const r = jlist(box, 'Your records'); for (const t of lines) jli(r, 'rec', t); if (S.ev.mess) jli(r, 'rec', 'Things knocked over: ' + S.ev.mess); }
@@ -13492,7 +13869,7 @@ function onStreet() {                                                  // called
 }
 
 /* ---------- run ---------- */
-const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); renderer.render(scene, camera); };
+const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); gfxRender(); };
 let last = 0, fAcc = 0, fN = 0, pixelRatio = renderer.getPixelRatio();
 const PR = { max: pixelRatio, bad: Infinity, badT: -1e9, good: 0 };
 function setPR(v) { pixelRatio = v; renderer.setPixelRatio(v); renderer.setSize(VW, VH, false); }
@@ -13508,13 +13885,15 @@ function loop(now) {
     const ft = fAcc / fN;
     if (ft > 1 / 28) {                                                 // too slow: a quarter step down, then smaller shadows
       PR.good = 0;
-      if (pixelRatio > 1) { PR.bad = pixelRatio; PR.badT = now; setPR(Math.max(1, Math.round((pixelRatio - .25) * 4) / 4)); }
+      if (gfxSlow(now)) { /* the mirror in the water, then the glow at night, are given up before any sharpness */ }
+      else if (pixelRatio > 1) { PR.bad = pixelRatio; PR.badT = now; setPR(Math.max(1, Math.round((pixelRatio - .25) * 4) / 4)); }
       else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     } else if (ft < 1 / 50) {                                          // plenty in hand: a quarter step back up, but not
       const up = Math.min(PR.max, Math.round((pixelRatio + .25) * 4) / 4);                    // straight back to a level that was too slow
       if (up > pixelRatio && (up < PR.bad || now - PR.badT > 60000) && ++PR.good >= 3) { PR.good = 0; setPR(up); }
+      else if (up <= pixelRatio) gfxFast(now);
     } else PR.good = 0;
-    fAcc = 0; fN = 0;
+    fAcc = 0; fN = 0; GFX.act.refl = GFX.act.bloom = 0;
   }
 }
 readChoices(); drawSetup();
@@ -14021,6 +14400,7 @@ const STORY = (() => {
   #stChap{position:fixed;left:50%;top:30%;transform:translate(-50%,8px);text-align:center;color:#fff;pointer-events:none;opacity:0;
     transition:opacity .9s ease,transform .9s ease;text-shadow:0 2px 14px rgba(0,0,0,.65);width:max-content;max-width:92vw}
   #stChap.on{opacity:1;transform:translate(-50%,0)}
+  body.stChapOn #tgCard{opacity:0 !important;pointer-events:none}
   #stChap small{display:block;font:800 12px Figtree,sans-serif;letter-spacing:4px;text-transform:uppercase;color:#ffc45e}
   #stChap b{display:block;font:800 34px/1.1 'Bricolage Grotesque',Figtree,sans-serif;margin-top:4px}`;
   document.head.appendChild(css);
@@ -14069,7 +14449,7 @@ const STORY = (() => {
   box.querySelector('button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (cur) next(); });
   function flush() { const h = held; held = []; h.forEach(([m, d], i) => setTimeout(() => toast(m, d), 300 + i * 2400)); }
   window.__stalkHold = (msg, dur) => { if (!cur) return false; held.push([msg, dur]); if (held.length > 3) held.shift(); return true; };
-  const CHAPS = ['Left Behind', 'The Moving Truck', 'Rescue Ready', 'The City', 'No Pets', 'Home'];
+  const CHAPS = ['Left Behind', 'The Moving Truck', 'Rescue Ready', 'The City', 'No Pets', 'Home', 'A Day Out', 'The Lighthouse', 'Sandy Point', 'The Front Seat'];
   const RECAP = [
     'Lily left a note, a promise, and a red ribbon on Bess\'s bench.',
     'The truck was Swift Movers. The job sheet said the Wharf Lofts, and a new home without Lily.',
@@ -14077,11 +14457,15 @@ const STORY = (() => {
     'Sable sent you to Old Tom at Heron Lock, and Old Tom knew the green door.',
     'Lily was there. Mrs. Pruitt said no pets, until you brought Duchess home.',
     'You went inside with Lily.',
+    'Lily took you to the Waterfront, where Captain Reyes had lost Sparks, the station pup.',
+    'Ned sent you up Pier 9 Light, and from the top you saw him: a white speck on the beach at Sandy Point.',
+    'The beach dogs knew. You coaxed Sparks out from under the Splash Dock and walked him home to Engine 7.',
+    'You rode the Sea Dog with Lily.',
   ];
   function chapter(i) {
     chapEl.querySelector('small').textContent = 'Chapter ' + (i + 1);
     chapEl.querySelector('b').textContent = CHAPS[i];
-    chapEl.classList.add('on'); chapT = 3.6; SND.cue();
+    chapEl.classList.add('on'); document.body.classList.add('stChapOn'); chapT = 3.6; SND.cue();
   }
 
   /* ===== the story itself ===== */
@@ -14104,6 +14488,23 @@ const STORY = (() => {
       drawObjective();
     });
     drawObjective();
+  }
+
+  /* ===== part two: Lost and Found. The Waterfront and Sandy Point ===== */
+  const P2 = 16, ANCHOR = { x: 338, z: 127 }, LILY_W = [335.9, 128.3], DAD_W = [334.5, 129.9], LILY_R = [303.4, 146.4], DAD_R = [307.2, 145.4], SPK_AT = [373.7, 161.05], SPK_H = [304.6, 119.6];
+  const sparks = mkFollower({ name: 'Sparks', him: 'him', cry: true, small: true, a: buildAnimal({ species: 'dog', size: 'small', coat: 'clean', color: 0xf6f3ec, collar: true }), sc: .56, x: SPK_AT[0], z: SPK_AT[1], speed: 6.6, pitch: 520, vis: false });
+  const yip = e => { const sp = spat(e); if (sp.vol > .02) SND.bark(520, sp.vol * .8, sp.pan); };
+  // who stands where at each point of part two (asked for on loading a save, and whenever the story moves somebody)
+  function place2() {
+    const s = st(), i = s.done ? 99 : s.i, f = s.f;
+    if (i < P2) { sparks.vis = false; return; }
+    const put = (n, at, face) => { Object.assign(n, { vis: true, x: at[0], z: at[1], face, goal: null, path: [], busy: false }); n.y = floorAt(n.x, n.z, .3); n.head = face; };
+    if (i === P2 + 9) { put(lily, LILY_R, -2.2); put(dad, DAD_R, -2.2); }
+    else if (i < P2 + 9 && (i > P2 || f.in7)) { put(lily, LILY_W, 2.4); put(dad, DAD_W, 2.4); }
+    if (i < P2 + 7) sparks.vis = false;                                     // nobody knows where he is yet
+    else if (i === P2 + 7 || (i === P2 + 8 && !f.spFollow)) Object.assign(sparks, { vis: true, st: 'wait', x: SPK_AT[0], z: SPK_AT[1], hx: SPK_AT[0], hz: SPK_AT[1], mark: true, cry: true });
+    else if (i === P2 + 8) Object.assign(sparks, { vis: true, st: 'follow', x: P.x - Math.sin(P.head) * 1.4, z: P.z - Math.cos(P.head) * 1.4, hx: SPK_AT[0], hz: SPK_AT[1], mark: true });
+    else Object.assign(sparks, { vis: true, st: 'home', x: SPK_H[0], z: SPK_H[1], hx: SPK_H[0], hz: SPK_H[1], mark: false, cry: false });
   }
   const ctxNear = (pt, r, label, low) => low && near(pt, r) ? { t: 'story', label } : null;
   const STEPS = [
@@ -14246,6 +14647,104 @@ const STORY = (() => {
     // ---------- 6. Home ----------
     { id: 'home', ch: 5, title: 'Go inside with Lily', hint: () => 'Lily is holding the green door open for you.',
       mark: () => [DOOR.x, DOOR.z], ctx: (d, low) => ctxNear(DOOR, 2.7, 'Go inside with Lily', low), use: () => finale() },
+    // ---------- 7. A Day Out ----------
+    { id: 'wharf', ch: 6, title: 'Meet Lily at the anchor on Wharf Green', hint: () => 'South through the city, down either avenue, to the Waterfront. The big anchor is on the green by the quay.',
+      mark: () => [ANCHOR.x, ANCHOR.z],
+      tick: () => { const f = st().f;
+        if (!f.in7) { f.in7 = 1; chapter(6); const here = near(lily, 30);
+          talk([N('Morning. You wake on ' + W('a basket under the window', 'a blanket by the radiator') + ', and for once nobody is telling you to move along.'),
+            ...(here ? [] : [N('Before you slipped out this morning, Lily told you the plan.')]),
+            H('Lily', lily, 'Dad says we can have a DAY OUT. The Waterfront! There is a lighthouse, and a beach, and a roller coaster.'),
+            H('Lily', lily, 'We are going on the bus, and they do not let ' + W('cats', 'dogs') + ' on the bus. So you will have to walk. Meet us at the big anchor on Wharf Green!'),
+            H('Mr. Henderson', dad, 'South down the avenue, as far as the water. ' + NAME() + ' found the Wharf Lofts from Maple Lane. I think the anchor is safe.')],
+            () => { if (here) { lily.path = [[DOOR.x, DOOR.z + .1, () => place2()]]; dad.path = [[DOOR.x + .1, DOOR.z + .25]]; } else place2(); drawObjective(); });
+          return; }
+        if (cur || !near(ANCHOR, 7.5) || P.y > 2) return;
+        place2(); finish([
+          H('Lily', lily, NAME() + '! You beat the bus!'),
+          N('The Waterfront smells of salt and tar and frying. Lily has never been allowed this far. Neither have you.'),
+          N('Somebody is shouting, over by the firehouse.'),
+          H('Captain Reyes', WF7.cap, 'SPARKS! Sparks! Here, boy!'),
+          H('Lily', lily, 'That lady has lost somebody. Go and see, ' + NAME() + '. You are good at finding people.')]); } },
+    { id: 'reyes', ch: 6, title: 'See what is wrong at Firehouse No. 7', hint: () => 'The red brick firehouse on Wharf Road, west of the green. Captain Reyes is out front by the board. Go up to her.',
+      mark: () => [WF7.cap.x, WF7.cap.z],
+      tick: () => { if (!cur && near(WF7.cap, 3.6) && P.y < 1.5) finish([
+        H('Captain Reyes', WF7.cap, 'Not now, ' + W('puss', 'pup') + '. I have lost our Sparks.'),
+        H('Captain Reyes', WF7.cap, 'Eight weeks old. A ship sounded its horn at first light, and he was out of the bay doors like a shot.'),
+        H('Captain Reyes', WF7.cap, '...Hold on. That tag. You are the one June told the whole town about. Walked here from Maple Lane.'),
+        H('Captain Reyes', WF7.cap, 'If anything can find a lost pup, it is something that has been lost. His bed is inside, beside the engine. Get his scent.')]); } },
+    { id: 'scent', ch: 6, title: 'Get the scent from Sparks\'s bed', hint: () => 'Inside the firehouse, through the open bay doors. His bed is at the back, beside Engine 7.',
+      mark: () => [WF7.bed.x, WF7.bed.z], ctx: (d, low) => ctxNear(WF7.bed, 2.1, 'Sniff the bed', low || P.y < 1.2),
+      use: () => { act('nod', .5); finish([
+        N('A folded blanket, a chewed hose nozzle, and a brass hook where a small red neckerchief hangs at night. The neckerchief is gone. He is wearing it.'),
+        N(W('Even a cat can follow this much puppy: milk, smoke and boot polish.', 'Puppy. Milk, smoke and boot polish.')),
+        N('And over the top of it, fresh this morning: fish. Bait.'),
+        N('Ned fishes off Pier 9, at the end of Wharf Road, every morning there is.')]); } },
+    // ---------- 8. The Lighthouse ----------
+    { id: 'ned', ch: 7, title: 'Ask Ned on Pier 9', hint: () => 'Pier 9 runs out from the end of Wharf Road to the lighthouse. Ned is the fisherman half way along. Sit by him and wait.',
+      mark: () => [WF.ned.x, WF.ned.z],
+      tick: dt => { if (sitBy([WF.ned], 3.4, 2.2, dt)) finish([
+        H('Ned', WF.ned, 'Morning. You are not after my bait as well, are you?'),
+        H('Ned', WF.ned, 'Little white pup in a red neckerchief. Had his whole head in my bucket at first light.'),
+        H('Ned', WF.ned, 'Then that pelican yawned at him, and he was away down the pier after the gulls, yapping fit to burst.'),
+        H('Ned', WF.ned, 'Never came back this way that I saw. If I wanted to find something small on this coast, I would go up the light and look down.')]); } },
+    { id: 'light', ch: 7, rep: 3, title: 'Climb Pier 9 Light and look for Sparks', hint: () => 'The stair winds round the outside of the lighthouse at the end of the pier. Go right to the top.',
+      mark: () => [WF.light.x, WF.light.z],
+      tick: () => { if (!cur && P.y > WF.light.top - .3 && near(WF.light, 3.8)) finish([
+        N('From the gallery you can see everything. The canal, like a dropped ribbon. The green door, somewhere under all those roofs.'),
+        N('South, past the hedge: a wooden roller coaster, a long pale beach, and dunes running out to a point.'),
+        N('And on the sand, a long way off: three dogs, and something very small and white going flat out behind them.'),
+        N('Sandy Point. The way in is the gate on Wharf Green, by the anchor.')]); } },
+    // ---------- 9. Sandy Point ----------
+    { id: 'tilly', ch: 8, title: 'Ask at the Sea Dog', hint: () => 'Through the gate on Wharf Green to Sandy Point. Tilly runs the roller coaster: she stands by the way in. Sit by her and wait.',
+      mark: () => [SP.tilly.x, SP.tilly.z],
+      tick: dt => { if (sitBy([SP.tilly], 3.6, 2, dt)) finish([
+        H('Tilly', SP.tilly, 'A white pup in a red neckerchief? HIM. He has been round the Sea Dog twice.'),
+        H('Tilly', SP.tilly, 'Sat in the front car like he had paid. I had to lift him out.'),
+        H('Tilly', SP.tilly, 'He went off down the beach with Sandy and that lot. Ask them. You will have to play first, mind: they never tell anybody anything until they have had a run.')]); } },
+    { id: 'pals', ch: 8, title: 'Play with the beach dogs, then ask them',
+      hint: () => 'Sandy, Skipper and Moose are down on the beach. ' + (dog() ? 'Bark' : 'Meow') + ' near them (Speak) and they tear round you. Keep it up for a moment and they will talk.',
+      mark: () => { const d = SPA.dogs[0]; return [d.x, d.z]; },
+      tick: dt => { const f = st().f, D = SPA.dogs; if (D.some(d => d.st === 'zoom')) f.zt = (f.zt || 0) + dt; if (f.zt > 2.2 && !cur) finish([
+        A('Sandy', D[0], e => e.voice('arf'), '*pant, pant* The little one? Sparks? He ran with us ALL morning. He is fast, for something with no legs.'),
+        A('Skipper', D[1], e => e.voice('arf'), 'Then the terns went up off the point. All of them. Screaming.'),
+        A('Moose', D[2], e => e.voice('arf'), 'He went under the dock. He will not come out. We asked nicely. I asked nicely twice.'),
+        N('The Splash Dock: the boards that run out over the water, half way down the beach. Underneath, where it is dark.')], () => place2()); } },
+    { id: 'sparks', ch: 8, rep: 3, title: 'Coax Sparks out from under the Splash Dock', hint: () => 'He is under the boards, where the dock leaves the sand. He is frightened: walk, do not run, and sit near him until he comes.',
+      mark: () => [sparks.x, sparks.z], enter: () => { place2(); },
+      tick: dt => { const f = st().f; if (near(sparks, 6) && P.speed > 4.5 && !P.sitting && !(f.sc > TG)) { f.sc = TG + 4; sitT = 0; say(sparks, '*whimper*', 1.6); }
+        if (sitBy([sparks], 3.7, 2.4, dt)) { sparks.st = 'follow'; f.spFollow = 1; finish([
+          A('Sparks', sparks, yip, '*sniff* ...The birds shouted at me. And then I did not know which way was the engine.'),
+          A('Sparks', sparks, yip, 'Are you a fire ' + W('cat', 'dog') + '?'),
+          N('You are not. But you know all about not knowing which way is home.'),
+          N('Sparks follows you. Take him back up the beach, through the gate, to Firehouse No. 7.')]); } } },
+    { id: 'engine', ch: 8, rep: 10, title: 'Take Sparks home to Firehouse No. 7',
+      hint: () => sparks.st === 'follow' ? 'Back up the beach, through the gate to Wharf Green, and along Wharf Road to the firehouse yard. Keep him close.' : 'Sparks has stopped. Go back for him.',
+      mark: () => sparks.st === 'follow' ? [WF7.cap.x, WF7.cap.z] : [sparks.x, sparks.z], enter: () => { sparks.mark = true; },
+      tick: () => { const cap = WF7.cap, f = st().f;
+        if (sparks.st === 'wait' && near(sparks, 2.3) && P.y < 1.2) { sparks.st = 'follow'; say(sparks, 'Yip!', 1.2); }
+        f.spFollow = sparks.st === 'follow' ? 1 : 0;
+        if (sparks.st === 'follow' && Math.hypot(sparks.x - cap.x, sparks.z - cap.z) < 7) finish([
+          H('Captain Reyes', cap, 'SPARKS! You daft little article, where have you BEEN?'),
+          { fn: () => { Object.assign(sparks, { st: 'home', hx: SPK_H[0], hz: SPK_H[1], mark: false, cry: false }); cap.up = 2.4; WF7.bell.t = 1.2; SND.clonk(1, 0); lily.goal = dad.goal = null; lily.path = [[332, 113], [306.6, 113], [cap.x + 2.5, cap.z + 1.7]]; dad.path = [[331, 114.2], [308, 114.2], [cap.x + 3.9, cap.z + 2.3]]; lily.sp = 3.6; dad.sp = 2.6; lily.wave = 2.5; } },      // round by the yard gate, not through the fence
+          N('Somebody starts ringing the bell on the firehouse wall, and does not stop.'),
+          H('Lily', lily, 'You found him! Dad, ' + NAME() + ' FOUND him!'),
+          H('Captain Reyes', cap, 'Is this one yours? Engine 7 has not had a proper station ' + W('cat', 'dog') + ' since before my time.'),
+          H('Captain Reyes', cap, 'Bring him down on Saturdays. He can show Sparks how it is done.'),
+          H('Mr. Henderson', dad, 'I think he would like that. I think he has been looking for a job.'),
+          H('Lily', lily, 'A RESCUE ' + W('CAT', 'DOG') + '! A real one! Does he get a hat?'),
+          H('Captain Reyes', cap, 'No hat.'),
+          H('Lily', lily, '...Dad. You said ONE ride on the roller coaster. You promised. Front seat.')],
+          () => { lily.goal = dad.goal = null; lily.path = [[306.6, 113], [332, 113], [337.4, 130], [338, 137.5, () => place2()]]; dad.path = [[308, 114.2], [331, 114.2], [336.2, 129]]; lily.sp = 3.6; dad.sp = 2.6; }); } },
+    // ---------- 10. The Front Seat ----------
+    { id: 'ride', ch: 9, title: 'Ride the Sea Dog with Lily', hint: () => 'Through the gate to Sandy Point. Lily is by the way in. Go up the ramp and press Use beside the train: she gets in behind you.',
+      mark: () => [coasterAct.x, coasterAct.z], enter: () => { st().f.c0 = S.ev.coaster || 0; },
+      tick: () => { const f = st().f, CO = COASTER, on = !!(P.ride && P.ride.id === 'coaster'); if (f.c0 === undefined) f.c0 = S.ev.coaster || 0;
+        if (lily.goal && !on && Math.hypot(P.x - lily.x, P.z - lily.z) > 22) place2();                      // she is at the way in before you are, once you have left her behind
+        if (on && !CO.guest && CO.st === 'load' && lily.vis && !lily.goal && Math.hypot(lily.x - coasterAct.x, lily.z - coasterAct.z) < 40) { lily.busy = true; f.lily = 1; say(lily, 'FRONT SEAT! ...Nearly.', 2.4);
+          CO.guest = fr => { lily.x = fr.p.x + fr.up.x * .3; lily.y = fr.p.y + fr.up.y * .3; lily.z = fr.p.z + fr.up.z * .3; lily.face = lily.head = Math.atan2(fr.t.x, fr.t.z); lily.g.rotation.y = lily.face; lily.wave = CO.st === 'run' && fr.t.y < -.12 ? .4 : 0; if (lily.wave && !(f.wh > TG)) { f.wh = TG + 5; say(lily, 'WHEEEEEEE!', 2); } }; }
+        if (!on && CO.guest) { CO.guest = null; lily.busy = false; Object.assign(lily, { x: 290.6, z: 151.2, y: 1, face: PI, head: PI }); }
+        if (!on && (S.ev.coaster || 0) > f.c0) { if (f.lily) finale2(); else { f.c0 = S.ev.coaster; toast('Lily was not on board. She is by the way in: once she is there, go round again.', 4.5); } } } },
   ];
   function alleyLines() { return [
     ...(dog() ? [N('Soot answers from the top of the fence, well out of reach of any dog.')] : []),
@@ -14259,10 +14758,11 @@ const STORY = (() => {
   for (const s of STEPS) s.obj = { title: () => s.title, hint: () => s.hint(), mark: () => s.mark() };
 
   function finale() {
-    const s = st(); if (s.done) return;
-    s.i = STEPS.length; s.done = true;
+    const s = st(); if (s.done || s.i >= P2) return;
+    s.i = P2; s.f = { t: 0 }; drawObjective();                    // chapter 7 starts when the card is put away
     addRep(10);
     S.home = 'Lily'; S.paused = true;
+    document.querySelector('#ending .eyebrow').textContent = 'A door stays open';
     const mins = Math.max(1, Math.round((S.play || 0) / 60));
     $('endTitle').textContent = 'Home.';
     $('endBody').textContent = 'You left Maple Lane a stray, with a crayon note and a promise. You crossed the town, talked your way past Duke and Sable, read a mover\'s paperwork, ' +
@@ -14274,11 +14774,25 @@ const STORY = (() => {
     SND.home();
   }
 
+
+  function finale2() {
+    const s = st(); if (s.done) return;
+    s.i = STEPS.length; s.done = true; s.end2 = true; addRep(10); S.paused = true;
+    COASTER.guest = null; lily.busy = false; lily.sp = 2.6; dad.sp = 1.4;
+    for (const [n, at] of [[lily, LILY_AT], [dad, DAD_AT]]) { Object.assign(n, { x: at[0], z: at[1], face: 0, head: 0, goal: null, path: [] }); n.y = floorAt(n.x, n.z, .3); }
+    document.querySelector('#ending .eyebrow').textContent = 'Engine 7 has a new crew member';
+    $('endTitle').textContent = 'Found.';
+    $('endBody').textContent = 'You came to the city to be found. Then a pup in a red neckerchief went missing, and it turned out you knew exactly how to look: ask the ones who watch, climb high, and be patient with the frightened. ' +
+      'Sparks is asleep across Captain Reyes\'s boots. On Saturdays you are on the crew at Firehouse No. 7. And Lily got her ride: arms in the air, screaming all the way down the first drop, right behind the best ' + W('cat', 'dog') + ' in the front seat.';
+    try { storeBed(); } catch (e) {}
+    $('ending').hidden = false; SND.home(); saveSoon();
+  }
+
   // ---------- what the rest of the game asks of the story ----------
   function update(dt) {
     if (!S.started) return;
     if (cur && !S.paused) { curT -= dt; if (curT <= 0) next(); }
-    if (chapT > 0 && (chapT -= dt) <= 0) chapEl.classList.remove('on');
+    if (chapT > 0 && (chapT -= dt) <= 0) { chapEl.classList.remove('on'); document.body.classList.remove('stChapOn'); }
     for (const n of NPCS) updNPC(n, dt);
     updTom(dt); updGil(dt);
     if (S.paused || S.vet || S.pound) return;
@@ -14297,6 +14811,7 @@ const STORY = (() => {
   function sync(fresh) {
     Q.length = 0; cur = null; held = []; box.style.display = 'none'; chapEl.classList.remove('on'); chapT = 0; sitT = 0;
     const s = st(); if (typeof s.i !== 'number') s.i = 0; s.f = s.f || {};
+    if (s.done && !s.end2) { s.done = false; s.i = P2; s.f = {}; }      // finished before there was more: there is more
     if (S.found && typeof S.found === 'object') S.found.oldhome = true;
     drawNote();
     toyCat.visible = !dog(); toyDog.visible = dog();
@@ -14309,6 +14824,7 @@ const STORY = (() => {
     duch.vis = true;
     Object.assign(gil, { x: GW.post[0], z: GW.post[1], goal: null, path: [], k: 2, t: 4, carry: false, faceTo: undefined }); gil.box.visible = false;
     if (i === 0) setTimeout(() => { if (S.started && st().i === 0) chapter(0); }, fresh ? 1400 : 900);     // a new game, or an old save meeting the story
+    sparks.vis = false; lily.busy = false; lily.sp = 2.6; dad.sp = 1.4; place2();
   }
   PLAY_RESET.push(() => { S.story = { i: 0, f: {} }; S.qPick = null; });
   const api = {
@@ -14328,7 +14844,7 @@ const STORY = (() => {
     pets: () => P.x > 150 ? [tom] : [],
     journal: (bx, jlist, jli) => {
       const s = st(), i = Math.min(s.i, STEPS.length), done = s.done || i >= STEPS.length;
-      const l = jlist(bx, done ? 'Your story: Left Behind (the end)' : 'Your story: chapter ' + (STEPS[i].ch + 1) + ' of ' + CHAPS.length);
+      const l = jlist(bx, done ? 'Your story: Left Behind, and Lost and Found (the end)' : 'Your story: chapter ' + (STEPS[i].ch + 1) + ' of ' + CHAPS.length);
       for (let c = 0; c < CHAPS.length; c++) {
         const last = STEPS.filter(x => x.ch === c).pop(), lastI = STEPS.indexOf(last);
         if (done || i > lastI) jli(l, 'yes', 'Chapter ' + (c + 1) + ': ' + CHAPS[c], RECAP[c]);
@@ -14340,7 +14856,7 @@ const STORY = (() => {
       }
     },
     talk: (lines, then) => talk(lines, then), skip: () => { if (cur) next(); }, get talking() { return !!cur; },
-    gil, ava, pruitt, lily, dad, tom, duch, BENCH, BOX, CLIP, DOOR, NOTE, LOCK, DEP,
+    gil, ava, pruitt, lily, dad, tom, duch, BENCH, BOX, CLIP, DOOR, NOTE, LOCK, DEP, sparks, P2, place2, ANCHOR,
   };
   window.__STORY = api;
   return api;
@@ -15808,14 +16324,422 @@ function wfTick(dt) {
   if (off) return;
   if (P.x > W.x0 && P.z > W.z0 + 1.5 && P.z < W.z1) discover('wharf', 'Found: the Waterfront. Wharf Road, Pier 9 and the light.');
   if (P.y > WF.light.top - .3 && Math.hypot(P.x - WF.light.x, P.z - WF.light.z) < 3.7 && !S.ev.light) { S.ev.light = 1; addRep(3); SND.found(); toast('The gallery of Pier 9 Light. The whole town is laid out below you.', 5.5); saveSoon(); }
-  if (P.x > W.x1 + .5 && P.y < .3 && P.grounded && !wfOnPier(P.x, P.z)) {            // off the pier or over the quay rail: nobody drowns, they just get wet
+  const beach = P.z > SANDY.bz0; if (P.x > W.x1 + .5 && P.y < .3 && P.grounded && !wfOnPier(P.x, P.z) && !(beach && P.x < spShore(P.z) + SANDY.deep) && !(SP.dv && (SP.dv.air || SP.dv.back > 0))) {            // off the pier or over the quay rail: nobody drowns, they just get wet
     for (let k = 0; k < 22; k++) bit(P.x + (Math.random() - .5) * .8, .1, P.z + (Math.random() - .5) * .8, (Math.random() - .5) * 3, 2.5 + Math.random() * 3.5, (Math.random() - .5) * 3, .05, 0xbfe3ee, .9, 0);
-    SND.plip(); SND.whoosh(); Object.assign(P, { x: W.x1 - 3, z: W.rz, y: 0, vy: 0, px: 0, pz: 0, rail: null }); P.head = camYaw = -PI / 2; S.flash = .35; toast(`Splash! You ${S.species === 'dog' ? 'paddle' : 'scrabble'} back to the quay and shake it off.`, 3.4); S.ev.swim = (S.ev.swim || 0) + 1;
+    SND.plip(); SND.whoosh(); Object.assign(P, { x: beach ? spShore(P.z) - 1.5 : W.x1 - 3, z: beach ? P.z : W.rz, y: 0, vy: 0, px: 0, pz: 0, rail: null }); P.head = camYaw = -PI / 2; S.flash = .35; toast(`Splash! You ${S.species === 'dog' ? 'paddle' : 'scrabble'} back to the quay and shake it off.`, 3.4); S.ev.swim = (S.ev.swim || 0) + 1;
   }
 }
 PLAY_UPD.push(wfTick);
 // the maps: the Waterfront's two jobs show as every other job does; this only adds the light
 PLAY_MAPS.push(g => { g.fillStyle = '#fff1c4'; g.strokeStyle = '#101826'; g.lineWidth = .8; g.beginPath(); g.arc(mx(WF.light.x), mz(WF.light.z), 1.6, 0, 7); g.fill(); g.stroke(); });
+/* ---------- SANDY POINT: south of the Waterfront. A boardwalk, a dog beach on the river, and a wooden roller coaster ---------- */
+// Everything here hangs off SP and is drawn with the Waterfront's own group, so it is put away with it.
+const SP = { g: new T.Group(), d: 999, wade: 0, castles: [], digs: [], digT: 0, dig: null }, SP_ACTS = [];
+WF.g.add(SP.g);
+const SPM = (() => {                                    // sand, dry and wet
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); c.fillStyle = '#d8ba82'; c.fillRect(0, 0, N, N);
+  let r = 99; const R = () => (r = r * 16807 % 2147483647) / 2147483647;
+  const blot = (x, y, rr, col) => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { if (x + ox + rr < 0 || x + ox - rr > N || y + oy + rr < 0 || y + oy - rr > N) continue; const gr = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = gr; c.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } };      // soft patches that wrap round the edges, so the sheet never shows a seam
+  for (let k = 0; k < 26; k++) blot(R() * N, R() * N, 60 + R() * 90, k % 2 ? 'rgba(232,206,152,.42)' : 'rgba(190,158,104,.36)');
+  for (let k = 0; k < 90; k++) blot(R() * N, R() * N, 10 + R() * 26, k % 3 ? 'rgba(226,200,146,.3)' : 'rgba(176,146,96,.3)');
+  for (let k = 0; k < 9000; k++) { const v = R(); c.fillStyle = v < .5 ? 'rgba(250,236,200,.3)' : v < .9 ? 'rgba(160,128,80,.24)' : 'rgba(110,86,54,.3)'; c.fillRect(R() * N, R() * N, 1 + R() * 1.6, 1 + R() * 1.6); }
+  for (let k = 0; k < 14; k++) { c.strokeStyle = 'rgba(176,148,100,.14)'; c.lineWidth = 2 + R() * 4; c.beginPath(); const y = R() * N; c.moveTo(0, y); c.bezierCurveTo(N * .3, y + R() * 30 - 15, N * .7, y + R() * 30 - 15, N, y); c.stroke(); }
+  const t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO;
+  return { sand: std({ map: t, roughness: 1 }), wet: std({ map: t, color: 0xb7a587, roughness: .45 }), dune: std({ map: t, color: 0xfff2d2, roughness: 1 }) };
+})();
+// where the water starts at a given point along the beach: the sand runs out into the river in tongues
+const spShore = z => SANDY.x1 + 2.1 + Math.sin(z * .21) * 1.3 + Math.sin(z * .083 + 1.7) * .9;
+const spInWater = (x, z) => z > SANDY.bz0 && x > spShore(z);
+// south of the dunes the river has become the bay: where the sea starts, going west along the back of the point
+const spSouth = x => SANDY.z1 + 5.8 + Math.sin(x * .13) * .8 + Math.sin(x * .047 + 1) * .7;
+// the top of the dune ridge that closes off the south side
+const spDune = (x, z) => { const zc = SANDY.z1 + 2.9 + Math.sin(x * .09) * .5, v = (z - zc) / 2.7; if (Math.abs(v) >= 1) return 0; const tp = clamp((SANDY.x1 - 5 - x) / 9, 0, 1), H = clamp(1.25 + Math.sin(x * .31) * .5 + Math.sin(x * .113 + 2) * .4 + Math.sin(x * .71 + 1) * .22, .55, 2.3); return H * tp * Math.pow(Math.cos(v * PI / 2), 1.6); };
+{
+  const S0 = SANDY, W = WHARF, b = new Batch(), seedKeep = seed, flat = (m, y) => { m.userData.flat = true; m.receiveShadow = true; SP.g.add(m); return m; };
+  const put = m => { SP.g.add(m); return m; };
+  // ---- the beach: one sheet of sand with a wandering edge laid over the river's straight one, and a wet rim outside it
+  const edge = (out, y, mat) => { const sh = new T.Shape(), z0 = S0.bz0, zc = S0.z1 - 2, cx = S0.x1 - 4, rE = spShore(zc) - cx + out, rS = spSouth(cx) - zc + out, XW = -330; sh.moveTo(S0.bx0, -z0);
+    for (let z = z0; z < zc; z += 1) sh.lineTo(spShore(z) + out, -z);                                  // down the river side
+    for (let k = 0; k <= 12; k++) { const a = k / 12 * PI / 2; sh.lineTo(cx + Math.cos(a) * rE, -(zc + Math.sin(a) * rS)); }      // round the point
+    for (let x = cx - 2; x > XW; x -= x > 190 ? 2 : 40) sh.lineTo(x, -(spSouth(x) + out));              // and west along the bay
+    sh.lineTo(XW, -(spSouth(XW) + out)); sh.lineTo(XW, -(S0.z1 + .9)); sh.lineTo(S0.bx0, -(S0.z1 + .9)); sh.closePath();
+    const g = new T.ShapeGeometry(sh); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 8, uv.getY(i) / 8); g.rotateX(-PI / 2); const m = new T.Mesh(g, mat); m.position.y = y; return flat(m); };
+  edge(1.6, .056, SPM.wet); edge(0, .063, SPM.sand);
+  // ---- the water past the end of the river: the bay, all the way round the point, and a strand where the far bank ends
+  { const w1 = F(267.3, 29.5, M.water, 506.35, 184.75, .05, 33, 3.6), w2 = F(970, 280.5, M.water, 155, 339.75, .05, 120, 34.6); for (const m of [w1, w2]) { m.castShadow = false; put(m); }
+    put(F(214, 5, SPM.sand, 536.7, 168.1, .058, 27, .6)); put(F(214, 1.6, SPM.wet, 536.7, 171.2, .055, 27, .2)); }
+  // ---- the ways in: a path from the anchor on Wharf Green, and the quay carried on south past the hedge
+  put(F(2.4, 10.4, M.conc, 338, 135.9, .041, 1, 4)); put(F(4.3, 19.6, M.conc, 370.3, 131.7, .043, 2, 8));
+  for (const [x, w] of [[338, 5], [370.1, 6.6]]) { for (const q of [-1, 1]) { b.c(0x4a3d30, boxG, mtx(x + q * w / 2, 1.6, W.z1 + .4, .22, 3.2, .22)); } b.c(0x4a3d30, boxG, mtx(x, 3.25, W.z1 + .4, w + .5, .2, .24)); }
+  wfBoard('SANDY POINT', 'dog beach · boardwalk · the Sea Dog', 4.4, .95, 338, 3.95, W.z1 + .28, PI, '#1f3f4a', '#f2ecdc', SP.g); wfBoard('SANDY POINT', 'dog beach · boardwalk · the Sea Dog', 4.4, .95, 338, 3.95, W.z1 + .52, 0, '#1f3f4a', '#f2ecdc', SP.g);
+  wfBoard('TO THE BEACH', '', 3.4, .7, 370.1, 3.8, W.z1 + .28, PI, '#1f3f4a', '#f2ecdc', SP.g);
+  // ---- the boardwalk along the top of the beach, and the concrete in front of the coaster
+  const BW = S0.bw; b.add(WFM.deck, boxG, mtx((BW.a + BW.b) / 2, .09, (BW.c + BW.d) / 2, BW.b - BW.a, .18, BW.d - BW.c), 22, 3); plat(BW.a, BW.b, BW.c, BW.d, .18);
+  b.c(0x6b5137, boxG, mtx((BW.a + BW.b) / 2, .1, BW.d + .06, BW.b - BW.a, .2, .12)); b.c(0x6b5137, boxG, mtx((BW.a + BW.b) / 2, .1, BW.c - .06, BW.b - BW.a, .2, .12));
+  put(F(S0.pz.b - S0.pz.a, S0.pz.d - S0.pz.c, M.conc, (S0.pz.a + S0.pz.b) / 2, (S0.pz.c + S0.pz.d) / 2, .042, 8, 3));
+  // the quay's rail carries on to where the sand begins
+  { const x = W.x1, z0 = W.z1, z1 = S0.bz0 + .2; b.c(0x9c968c, boxG, mtx(x, .2, (z0 + z1) / 2, .6, .4, z1 - z0)); for (const y of [1.18, .75]) b.c(0x1f2124, boxG, mtx(x, y, (z0 + z1) / 2, .06, .06, z1 - z0)); for (let z = z0 + .5; z < z1; z += 2) b.c(0x1f2124, boxG, mtx(x, .78, z, .06, .8, .06)); solid(x - .2, x + .3, z0 - .2, z1, 1.25); }
+  for (const x of [330, 346, 362]) { wfLamp(b, x, BW.c + .5, 3.5); prop('bench', pmtx(x + 5, .18, BW.c + .75, 0, 1.8, 1, .64)); solid(x + 4.1, x + 5.9, BW.c + .4, BW.c + 1.1, .7); propOld('bench', x + 5, BW.c + .75).c(0x6b4f33, boxG, mtx(x + 5, .66, BW.c + .75, 1.7, .08, .45)); }
+  // ---- the lawn north of the coaster: somewhere to watch it from
+  for (const [x, z, s] of [[252, 144.6, 1], [263.5, 142.6, .8], [276, 145.2, .95], [288, 142.4, .75]]) tree(x, z, s);
+  for (const [x, z, r] of [[258, 146.4, .2], [270, 143.2, -.3], [283, 146.2, .1]]) { prop('picnic', pmtx(x, 0, z, r, 1.9, .78, 1.55)); solid(x - .9, x + .9, z - .8, z + .8, .78); propOld('picnic', x, z).c(0x7a5a3a, boxG, mtx(x, .74, z, 1.8, .08, .8, 0, r, 0)); }
+  // ---- the dunes that close off the south side: one long ridge with marram grass on it and a rope fence along its foot
+  let rs = 5150; const R = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  { const xa = S0.x0 - 3, xb = S0.x1 - 3, NX = Math.round((xb - xa) / 1.4), NZ = 8, za = S0.z1 - .2, zb = S0.z1 + 6.2, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) { const x = lerp(xa, xb, i / NX), z = lerp(za, zb, j / NZ); pos.push(x, Math.max(.05, spDune(x, z) + .05), z); uv.push(x / 8, -z / 8); }
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = i * (NZ + 1) + j, c2 = a + NZ + 1; idx.push(a, a + 1, c2, a + 1, c2 + 1, c2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new T.Mesh(g, SPM.dune); m.receiveShadow = true; m.castShadow = false; SP.dunes = put(m);
+    for (let x = xa + 2; x < xb - 6; x += 2.2 + R() * 2.6) { const z = S0.z1 + 1.6 + R() * 3, y = spDune(x, z); if (y > .45) prop('cattails', pmtx(x, y - .08, z, R() * 6, .75 + R() * .55)); } }
+  for (let x = S0.x0 + .5; x < S0.x1 - 4.4; x += 3) { b.c(0x8a7354, cylGeo(.8, 1, 6), mtx(x, .5, S0.z1 - .3, .07, 1, .07)); if (x + 3 < S0.x1 - 4.4) { wfBar(b, 0xcdbf9f, x, .86, S0.z1 - .3, x + 3, .86, S0.z1 - .3, .035); wfBar(b, 0xcdbf9f, x, .5, S0.z1 - .3, x + 3, .5, S0.z1 - .3, .03); } }
+  // humps of blown sand out on the beach: low enough to run straight over
+  SP.humps = [[327.5, 181.5, 3.4, 2.5, .62], [332, 191, 4, 2.8, .8], [345.5, 193, 3, 2.2, .55], [362.5, 181.4, 3.6, 2.4, .6], [330.5, 156.5, 2.6, 2, .42]];
+  { for (const [x, z, rx, rz, h] of SP.humps) { const hg = new T.SphereGeometry(1, 18, 6, 0, PI * 2, 0, PI / 2), hp = hg.attributes.position, hu = hg.attributes.uv; for (let i = 0; i < hp.count; i++) hu.setXY(i, (x + hp.getX(i) * rx) / 8, -(z + hp.getZ(i) * rz) / 8);      // the sand's own grain, laid flat, not wrapped round the hump
+      const m = new T.Mesh(hg, SPM.dune); m.scale.set(rx, h, rz); m.position.set(x, .05, z); m.receiveShadow = true; m.castShadow = false; put(m);
+      plat(x - rx, x + rx, z - rz, z + rz, h + .05, (px, pz) => { const q = 1 - ((px - x) / rx) ** 2 - ((pz - z) / rz) ** 2; return q > 0 ? .05 + h * Math.sqrt(q) : 0; }); prop('cattails', pmtx(x + rx * .3, h * .8, z - rz * .2, x, .7)); } }
+  b.build(SP.g); shadows(SP.g); seed = seedKeep;
+}
+/* ---------- THE SEA DOG: a wooden roller coaster you can ride. Four lanes of hills, three hairpins and one long sweep home ---------- */
+const COASTER = (() => {
+  const LZ = [153, 166, 179, 192], XW = 256, XE = 294, RR = 6.5, RB = 19.5, STEP = .5, G = 9.8, HOME = 6;
+  // ---- the plan, as straight lines and arcs, sampled every half metre
+  const Q = [];
+  const line = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / STEP); for (let i = 0; i < n; i++) Q.push([lerp(x0, x1, i / n), lerp(z0, z1, i / n)]); };
+  const arc = (cx, cz, r, a0, a1) => { const n = Math.round(Math.abs(a1 - a0) * r / STEP); for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n); Q.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); } };
+  line(XE, LZ[0], XW, LZ[0]); arc(XW, LZ[0] + RR, RR, -PI / 2, -3 * PI / 2); line(XW, LZ[1], XE, LZ[1]); arc(XE, LZ[1] + RR, RR, -PI / 2, PI / 2);
+  line(XE, LZ[2], XW, LZ[2]); arc(XW, LZ[2] + RR, RR, -PI / 2, -3 * PI / 2); line(XW, LZ[3], XE, LZ[3]); arc(XE, (LZ[0] + LZ[3]) / 2, RB, PI / 2, -PI / 2);
+  const N = Q.length, SS = [0]; for (let i = 1; i <= N; i++) SS.push(SS[i - 1] + Math.hypot(Q[i % N][0] - Q[i - 1][0], Q[i % N][1] - Q[i - 1][1])); const L = SS[N];
+  // ---- how high the rails are, all the way round: the lift, the big drop, then smaller and smaller hills until the brakes
+  const KEY = [[0, 1.2], [9, 1.2], [13, 2.7], [35, 15.2], [39, 15.9], [44, 16], [52, 15.7], [58.4, 15.1], [78, 1.6], [89, 8], [97, 3.4], [106, 5], [117, 3.4], [123, 1.7], [132, 6.6], [141, 1.7], [149, 5], [155, 4], [165, 4.4], [175, 3.2], [181, 1.6], [190, 4.8], [199, 1.6], [207, 3.4], [213, 2.8], [240, 3.4], [258, 1.2], [L, 1.2]];
+  const SL = KEY.map((k, i) => { if (i === 0 || i === KEY.length - 1) return 0; const h0 = k[0] - KEY[i - 1][0], h1 = KEY[i + 1][0] - k[0], d0 = (k[1] - KEY[i - 1][1]) / h0, d1 = (KEY[i + 1][1] - k[1]) / h1; if (d0 * d1 <= 0) return 0; const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; return (w1 + w2) / (w1 / d0 + w2 / d1); });
+  const HY = s => { let i = 0; while (i < KEY.length - 2 && s > KEY[i + 1][0]) i++; const a = KEY[i], c = KEY[i + 1], h = c[0] - a[0], u = clamp((s - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[1] + (u3 - 2 * u2 + u) * h * SL[i] + (-2 * u3 + 3 * u2) * c[1] + (u3 - u2) * h * SL[i + 1]; };
+  // ---- a frame at every sample: where it is, which way it runs, which way is up once the track is banked into its turns
+  const V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0), FR = [];
+  for (let i = 0; i < N; i++) FR.push({ p: V(Q[i][0], HY(SS[i]), Q[i][1]) });
+  for (let i = 0; i < N; i++) { const a = FR[(i + N - 1) % N].p, c = FR[(i + 1) % N].p, f = FR[i]; f.t = c.clone().sub(a).normalize(); f.yaw = Math.atan2(f.t.x, f.t.z); }
+  const bank = []; for (let i = 0; i < N; i++) { const k = angDiff(FR[(i + 1) % N].yaw, FR[(i + N - 1) % N].yaw) / (2 * STEP), v2 = Math.max(16, 2 * G * (16.6 - FR[i].p.y) * .78); bank.push(clamp(Math.atan(v2 * k / G), -.85, .85) * .8); }
+  for (let pass = 0; pass < 2; pass++) { const src = bank.slice(); for (let i = 0; i < N; i++) { let s = 0; for (let k = -9; k <= 9; k++) s += src[(i + k + N) % N]; bank[i] = s / 19; } }
+  for (let i = 0; i < N; i++) { const f = FR[i]; f.r0 = f.t.clone().cross(UP).normalize(); const n0 = f.r0.clone().cross(f.t).normalize(), ph = bank[i]; f.ph = ph; f.up = n0.clone().multiplyScalar(Math.cos(ph)).addScaledVector(f.r0, -Math.sin(ph)); f.rt = f.r0.clone().multiplyScalar(Math.cos(ph)).addScaledVector(n0, Math.sin(ph)); }
+  const at = (s, o) => { s = ((s % L) + L) % L; const u = s / L * N, i = Math.floor(u) % N, j = (i + 1) % N, k = u - Math.floor(u), a = FR[i], c = FR[j]; o = o || {}; o.p = a.p.clone().lerp(c.p, k); o.t = a.t.clone().lerp(c.t, k).normalize(); o.up = a.up.clone().lerp(c.up, k).normalize(); o.rt = o.t.clone().cross(o.up).normalize(); o.ph = lerp(a.ph, c.ph, k); return o; };
+  // ---- the timber: two rails on ties, a pair of posts every two and a half metres, girts and braces between them
+  const g = new T.Group(), b = new Batch(), WOOD = 0xefe9dc, WOOD2 = 0xddd5c4, RAIL = 0xa9352b, TIE = 0x8a6a45, bar = (hex, a, c, t, t2) => wfBar(b, hex, a.x, a.y, a.z, c.x, c.y, c.z, t, t2);
+  SP.g.add(g);
+  for (let i = 0; i < N; i++) { const a = FR[i], c = FR[(i + 1) % N]; for (const q of [-.55, .55]) bar(RAIL, a.p.clone().addScaledVector(a.rt, q), c.p.clone().addScaledVector(c.rt, q), .1, .12); if (i % 2 === 0) bar(TIE, a.p.clone().addScaledVector(a.rt, -.78).addScaledVector(a.up, -.1), a.p.clone().addScaledVector(a.rt, .78).addScaledVector(a.up, -.1), .16, .08); }
+  for (let i = 18; i < 80; i += 1) { const a = FR[i], c = FR[i + 1]; bar(0x2b2d30, a.p.clone().addScaledVector(a.up, -.06), c.p.clone().addScaledVector(c.up, -.06), .1, .05); }      // the lift chain
+  const BENT = 5, bents = []; for (let i = 0; i < N; i += BENT) { const f = FR[i], W2 = .98, base = f.p.clone().addScaledVector(f.up, -.2), tops = [-1, 1].map(q => base.clone().addScaledVector(f.rt, q * W2)); bents.push({ f, tops, feet: tops.map(t => V(t.x, 0, t.z)) }); }
+  bents.forEach((B, n) => { const [tl, tr] = B.tops, [fl, fr] = B.feet, h = Math.min(tl.y, tr.y);
+    bar(WOOD, fl, tl, .16); bar(WOOD, fr, tr, .16); bar(WOOD2, tl, tr, .18, .14);
+    for (let y = 3, k = 0; y < h - .7; y += 3, k++) { const a = V(fl.x, y, fl.z), c = V(fr.x, y, fr.z); bar(WOOD2, a, c, .1, .13); const lo = y - 3; bar(WOOD, k % 2 ? V(fl.x, lo + .15, fl.z) : V(fr.x, lo + .15, fr.z), k % 2 ? c : a, .08, .1); }
+    const C = bents[(n + 1) % bents.length]; for (const q of [0, 1]) { const a0 = B.feet[q], c0 = C.feet[q], top = Math.min(B.tops[q].y, C.tops[q].y);
+      for (let y = 3, k = 0; y < top - .5; y += 3, k++) { bar(WOOD2, V(a0.x, y, a0.z), V(c0.x, y, c0.z), .09, .12); if ((n + k + q) % 2 === 0) bar(WOOD, V(a0.x, y - 2.85, a0.z), V(c0.x, y, c0.z), .07, .09); }
+      if (top > 1.2) bar(WOOD2, V(a0.x, Math.min(top - .25, 1.1), a0.z), V(c0.x, Math.min(top - .25, 1.1), c0.z), .09, .12); } });
+  // ---- the station: a deck beside the track, a ramp up to it, a roof and a name
+  const ST = { a: 281.8, b: 296, c: 150.3, d: 152.2, y: 1, rx: 301 };
+  b.add(WFM.deck, boxG, mtx((ST.a + ST.b) / 2, ST.y / 2, (ST.c + ST.d) / 2, ST.b - ST.a, ST.y, ST.d - ST.c), 7, 1); plat(ST.a, ST.b, ST.c, ST.d, ST.y);
+  { const len = Math.hypot(ST.rx - ST.b, ST.y); b.add(WFM.deck, boxG, mtx((ST.b + ST.rx) / 2, ST.y / 2 - .04, (ST.c + ST.d) / 2, len, .08, ST.d - ST.c, 0, 0, -Math.atan2(ST.y, ST.rx - ST.b)), 3, 1); plat(ST.b, ST.rx, ST.c, ST.d, ST.y, x => clamp((ST.rx - x) / (ST.rx - ST.b), 0, 1) * ST.y); }
+  for (const x of [ST.a + .2, 289, ST.b - .2]) for (const z of [ST.c - .05, 154.4]) b.c(WOOD, boxG, mtx(x, 2.7, z, .16, 5.4 - (z > 153 ? 0 : 0), .16));
+  for (const q of [-1, 1]) b.c(0xb3261e, boxG, mtx(289, 5.75, 152.3 + q * 1.25, 15.4, .1, 2.75, q * .34, 0, 0)); b.c(0xf2ecdc, boxG, mtx(289, 6.18, 152.3, 15.6, .12, .3));
+  for (let x = ST.a + .4; x < ST.rx; x += 1.6) b.c(WOOD, boxG, mtx(x, (x < ST.b ? ST.y : clamp((ST.rx - x) / (ST.rx - ST.b), 0, 1) * ST.y) + .5, ST.c + .04, .07, 1, .07)); wfBar(b, WOOD, ST.a, ST.y + 1, ST.c + .04, ST.b, ST.y + 1, ST.c + .04, .07); wfBar(b, WOOD, ST.b, ST.y + 1, ST.c + .04, ST.rx, 1, ST.c + .04, .07);
+  wfBoard('THE SEA DOG', 'paws inside the car at all times', 7.4, 1.5, 289, 7.1, 150.9, PI, '#b3261e', '#fff4d6', SP.g); wfBoard('THE SEA DOG', 'paws inside the car at all times', 7.4, 1.5, 289, 7.1, 151.0, 0, '#b3261e', '#fff4d6', SP.g);
+  b.c(WOOD, boxG, mtx(286, 6.6, 150.95, .14, .9, .14)); b.c(WOOD, boxG, mtx(292, 6.6, 150.95, .14, .9, .14));
+  // ---- the fence round it all: nobody walks under a coaster. The way in is the gap by the ramp
+  const FN = { a: 247, b: 315.5, c: 149.9, d: 195 }, fence = (x0, z0, x1, z1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.4)); for (let k = 0; k <= n; k++) b.c(WOOD, boxG, mtx(lerp(x0, x1, k / n), .7, lerp(z0, z1, k / n), .1, 1.4, .1)); for (const y of [.5, 1.05, 1.36]) wfBar(b, WOOD, x0, y, z0, x1, y, z1, .05, .09); solid(Math.min(x0, x1) - .08, Math.max(x0, x1) + .08, Math.min(z0, z1) - .08, Math.max(z0, z1) + .08, 1.42); };
+  fence(FN.a, FN.c, ST.rx + .2, FN.c); fence(ST.rx + 2.4, FN.c, FN.b, FN.c); fence(FN.b, FN.c, FN.b, FN.d); fence(FN.b, FN.d, FN.a, FN.d); fence(FN.a, FN.d, FN.a, FN.c); fence(FN.a, FN.c, FN.a, SANDY.z0 + .5);
+  fence(ST.rx + 2.4, FN.c, ST.rx + 2.4, ST.d); fence(ST.rx + 2.4, ST.d, ST.b, ST.d); fence(ST.a - .2, ST.d, ST.a - .2, FN.c);
+  solid(ST.a - .3, ST.b + .1, ST.d - .12, ST.d + .02, 3.2); solid(ST.a - .3, ST.a - .1, FN.c, ST.d, 3.2);      // the open side of the deck, where the cars pull in: nobody steps off on to the track
+  for (const q of [0, 2.4]) b.c(0xb3261e, boxG, mtx(ST.rx + q, 1.6, FN.c, .16, 3.2, .16)); wfBoard('WAY IN', '', 2.2, .5, ST.rx + 1.2, 3.1, FN.c - .06, PI, '#fff4d6', '#b3261e', SP.g);
+  b.build(g); shadows(g);
+  // ---- the train: three cars, red with a cream stripe
+  const cars = []; for (let k = 0; k < 3; k++) { const cg = new T.Group(), cb = new Batch(), RED = 0xc23b2a, CR = 0xf2e6c6, DK = 0x2b2d30; cg.userData.dyn = true; cg.matrixAutoUpdate = false;
+    cb.c(DK, boxG, mtx(0, .16, 0, 1.0, .12, 1.9)); cb.c(RED, boxG, mtx(0, .27, 0, 1.3, .12, 2.15)); for (const q of [-1, 1]) { cb.c(RED, boxG, mtx(q * .62, .56, -.05, .08, .52, 2.05)); cb.c(CR, boxG, mtx(q * .665, .56, -.05, .02, .12, 2.05)); cb.c(DK, boxG, mtx(q * .55, .12, .6, .12, .2, .3)); cb.c(DK, boxG, mtx(q * .55, .12, -.6, .12, .2, .3)); }
+    cb.c(RED, boxG, mtx(0, .62, 1.02, 1.3, .64, .1, -.3, 0, 0)); cb.c(RED, boxG, mtx(0, .6, -1.03, 1.3, .6, .09)); cb.c(0x6b4630, boxG, mtx(0, .5, -.5, 1.12, .1, .5)); cb.c(0x6b4630, boxG, mtx(0, .74, -.86, 1.12, .42, .1, .12, 0, 0)); cb.c(0xe6c95a, cylGeo(1, 1, 8), mtx(0, .86, .12, .035, 1.2, .035, 0, 0, PI / 2));
+    if (!k) { cb.c(0xd9a05a, sphS, mtx(0, .86, 1.12, .3, .28, .3)); cb.c(0xf2e6c6, sphS, mtx(0, .78, 1.36, .17, .14, .2)); cb.c(DK, sphLo, mtx(0, .84, 1.55, .06, .05, .05)); for (const q of [-1, 1]) { cb.c(0x6b4630, boxG, mtx(q * .29, .82, 1.06, .07, .34, .2, 0, 0, q * -.35)); cb.c(DK, sphLo, mtx(q * .12, .96, 1.36, .035, .04, .03)); } cb.c(0xb3261e, boxG, mtx(0, .6, 1.12, .5, .08, .34)); }      // the lead car has a dog's head for a figurehead
+    cb.build(cg); shadows(cg); SP.g.add(cg); cars.push(cg); }
+  const CO = { L, at, FR, N, KEY, HY, ST, FN, cars, s: HOME, v: 0, st: 'home', t: 0, lap: 0, rider: false, wait: 26, clack: 0, runs: 0, scream: 0 }, _m = new T.Matrix4(), _o = {}, _x = V(0, 0, 0);
+  const place = () => { for (let k = 0; k < 3; k++) { const f = at(CO.s - k * 2.45, _o); _m.makeBasis(_x.copy(f.rt).multiplyScalar(-1), f.up, f.t); _m.setPosition(f.p.x + f.up.x * .1, f.p.y + f.up.y * .1, f.p.z + f.up.z * .1); cars[k].matrix.copy(_m); cars[k].matrixWorldNeedsUpdate = true; } };
+  place();
+  // one frame of the train: the chain takes it up the lift at a walk, after that it is all gravity until the brakes on the way home
+  CO.step = dt => {
+    if (CO.st === 'load') { CO.t += dt; if (CO.t > 1.5) { CO.st = 'run'; CO.lap = 0; CO.v = 0; CO.runs++; const sp = spat({ x: 290, z: 153 }); if (sp.vol > .05) SND.chime(3); } }
+    if (CO.st !== 'run') return;
+    const f = at(CO.s, _o), lift = !CO.lap && CO.s < 39.5;
+    if (lift) CO.v += (3.1 - CO.v) * Math.min(1, 2.2 * dt); else CO.v += (-G * f.t.y - .1 - .0012 * CO.v * CO.v) * dt;
+    if (!lift) CO.v = Math.max(CO.v, 2.2);
+    const left = CO.lap ? HOME - CO.s : L - CO.s + HOME;       // metres still to go before the stop
+    if (!lift && left < 26) CO.v = Math.min(CO.v, Math.sqrt(Math.max(0, 2 * 3.4 * left)) + .5);
+    CO.s += CO.v * dt; if (CO.s >= L) { CO.s -= L; CO.lap = 1; }
+    if (CO.lap && CO.s >= HOME - .04) { CO.s = HOME; CO.v = 0; CO.st = 'home'; CO.wait = 34 + Math.random() * 30; }
+    if (lift && CO.s > 9) { CO.clack -= dt; if (CO.clack <= 0) { CO.clack = .27; const sp = CO.rider ? { vol: .8, pan: 0 } : spat({ x: f.p.x, z: f.p.z }); if (sp.vol > .03) SND.clonk(.2 * sp.vol, sp.pan); } }
+    place();
+  };
+  WF.tick.push(dt => { const d = Math.hypot(clamp(P.x, FN.a, FN.b) - P.x, clamp(P.z, FN.c, FN.d) - P.z); SP.d = d; if (CO.rider) return;
+    if (CO.st === 'home') { CO.wait -= dt; if (CO.wait <= 0 && d < 130 && S.started && Math.hypot(P.x - 288.5, P.z - 151.3) > 7) { CO.st = 'load'; CO.t = 1; } } else CO.step(dt); });
+  return CO;
+})();
+// What you press to ride it. The train has to be in the station; if it is out on the track you wait for it.
+const coasterAct = { id: 'coaster', x: 288.5, z: 151.3, r: 2.7, cd: 2, get label() { return COASTER.st === 'home' ? 'Ride the Sea Dog' : 'The train is out. Wait for it'; },
+  go: () => { const CO = COASTER, dog = S.species === 'dog', a = P.a.g, o = {}, og = {};
+    if (CO.st !== 'home') { toast('The train is out on the track. It will be back in a moment.', 3); return; }
+    CO.rider = true; CO.st = 'load'; CO.t = 0; CO.scream = 0; a.rotation.order = 'YXZ'; toast('In you get. Paws inside the car.', 2.6);
+    return { step: dt => { CO.step(dt); const f = CO.at(CO.s - .5, o); P.x = f.p.x + f.up.x * .62; P.y = f.p.y + f.up.y * .62; P.z = f.p.z + f.up.z * .62; P.head = Math.atan2(f.t.x, f.t.z); camYaw += angDiff(P.head, camYaw) * Math.min(1, 6 * dt);
+        a.rotation.x = -Math.asin(clamp(f.t.y, -1, 1)); a.rotation.z = -f.ph; P.speed = 0;
+        if (!CO.scream && CO.st === 'run' && CO.s > 59 && CO.s < 70) { CO.scream = 1; SND.whoosh(); if (dog) SND.bark(S.size === 'large' ? 130 : 230, .9, 0, 0); else SND.meow(520, .9, 0, .9); say(player, dog ? 'AWOOOOOO!' : 'MRRROOOWW!', 2.4); }
+        if (CO.scream === 1 && CO.s > 118) { CO.scream = 2; SND.whoosh(); }
+        if (CO.guest) CO.guest(CO.at(CO.s - 2.75, og));                    // somebody riding in the car behind
+        return CO.st === 'home' && CO.lap === 1; },
+      cam: (cg, lg) => { const f = CO.at(CO.s - .5, o), B = 2.5, U = 1.95; cg.set(f.p.x - f.t.x * B + f.up.x * U, f.p.y - f.t.y * B + f.up.y * U + .45, f.p.z - f.t.z * B + f.up.z * U); lg.set(f.p.x + f.t.x * 7 + f.up.x * .5, f.p.y + f.t.y * 7 + f.up.y * .5, f.p.z + f.t.z * 7 + f.up.z * .5); },      // just behind and above the front car, looking where the track goes
+      can: () => CO.st === 'load' && CO.t < 1.2,
+      end: () => { const first = !S.ev.coaster; CO.rider = false; if (CO.st === 'load') { CO.st = 'home'; CO.wait = 20; } a.rotation.x = a.rotation.z = 0; a.rotation.order = 'XYZ'; P.x = 288.5; P.z = 151.25; P.y = CO.ST.y; P.head = PI; P.vy = 0;
+        if (CO.lap === 1 && CO.st === 'home') { S.ev.coaster = (S.ev.coaster || 0) + 1; CO.lap = 0; if (first) addRep(2); toast(first ? 'The Sea Dog. Your ears are still flapping.' : pik(['Again? Again.', 'Your legs have gone to jelly.', 'That first drop never gets smaller.']), 4); saveSoon(); } } }; } };
+SP_ACTS.push(coasterAct);
+/* ---- Sandy Point, furnished: the front of the coaster, the snack hut, and everything on the sand ---- */
+{
+  const S0 = SANDY, b = new Batch(), seedKeep = seed, WOOD = 0xefe9dc, COL = [0xd9412f, 0x2f7fb8, 0xf0b63a, 0x3fa66b, 0xe86f9a, 0x7a5fc0];
+  let rs = 777; const R = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  // ---- in front of the coaster: a ticket booth, pennants, lamps, a popcorn cart and Tilly, who runs the ride
+  { const x = 312.6, z = 148.2; b.c(0xb3261e, boxG, mtx(x, 1.2, z, 2.2, 2.4, 2)); b.c(0xfff4d6, boxG, mtx(x, 1.55, z - 1.02, 1.5, .9, .06)); b.c(0x2b2d30, boxG, mtx(x, 1.55, z - 1.03, 1.3, .7, .06)); b.c(0xfff4d6, coneG, mtx(x, 2.85, z, 1.9, .9, 1.7)); solid(x - 1.1, x + 1.1, z - 1, z + 1, 3);
+    wfBoard('TICKETS', 'strays ride free', 1.9, .5, x, 2.2, z - 1.06, PI, '#fff4d6', '#b3261e', SP.g); { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 400; const c = cv.getContext('2d'); c.fillStyle = '#1f3f4a'; c.fillRect(0, 0, 256, 400); c.strokeStyle = '#f2ecdc'; c.lineWidth = 5; c.strokeRect(7, 7, 242, 386); c.fillStyle = '#f2ecdc'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = "800 34px 'Bricolage Grotesque',sans-serif"; c.fillText('YOU MUST BE', 128, 52); c.font = "800 50px 'Bricolage Grotesque',sans-serif"; c.fillStyle = '#f0b63a'; c.fillText('THIS TALL', 128, 100); c.fillStyle = '#f2ecdc'; c.font = "800 34px 'Bricolage Grotesque',sans-serif"; c.fillText('TO RIDE', 128, 146);
+      c.font = '600 21px Figtree,sans-serif'; c.fillText('(any size will do)', 128, 190); c.strokeStyle = '#f0b63a'; c.lineWidth = 6; c.beginPath(); c.moveTo(128, 222); c.lineTo(128, 318); c.moveTo(108, 298); c.lineTo(128, 320); c.lineTo(148, 298); c.stroke(); c.fillStyle = '#f0b63a'; c.fillRect(24, 330, 208, 9); c.fillStyle = '#f2ecdc'; c.font = '600 19px Figtree,sans-serif'; c.fillText('about here', 128, 362);
+      const tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding; tx.anisotropy = ANISO; const m = new T.Mesh(new T.PlaneGeometry(1.05, 1.64), std({ map: tx, roughness: .75 })); m.position.set(308.3, .92, 149.62); m.rotation.y = PI; SP.g.add(m);
+      b.c(0x4a3d30, boxG, mtx(308.3, .92, 149.68, 1.13, 1.72, .06)); b.c(0xf0b63a, boxG, mtx(307.62, .345, 149.5, .34, .05, .05)); } }
+  for (const [x0, z0, x1, z1] of [[297, 141, 321, 141], [297, 149.3, 300.6, 149.3]]) { for (const x of [x0, x1]) b.c(WOOD, boxG, mtx(x, 2.2, z0, .12, 4.4, .12)); const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / .9); for (let k = 0; k < n; k++) { const u = (k + .5) / n, y = 4.3 - Math.sin(u * PI) * .7; b.c(COL[k % 6], boxG, mtx(lerp(x0, x1, u), y - .16, z0, .3, .34, .02, 0, 0, PI / 4)); } wfBar(b, 0x2b2d30, x0, 4.3, z0, (x0 + x1) / 2, 3.62, z0, .02); wfBar(b, 0x2b2d30, (x0 + x1) / 2, 3.62, z0, x1, 4.3, z1, .02); }
+  for (const [x, z] of [[299, 144.6], [319, 147.6]]) wfLamp(b, x, z, 3.5);
+  prop('foodcart', pmtx(317.4, 0, 143.2, PI, 1)); solid(316.5, 318.3, 142.4, 144, 2); propOld('foodcart', 317.4, 143.2).c(0xd9412f, boxG, mtx(317.4, .9, 143.2, 1.5, 1.2, 1.1));
+  SP.tilly = wfPerson('Tilly', 305.4, 148.3, PI, { shirt: 0xf0b63a, pants: 0x2f3a4a, skin: 0xc68a5e, hair: 0x2a1a10, style: 'pony', top: 'tee', h: .97, mood: 1 }, 290);
+  WF.tick.push(() => { const e = SP.tilly; if (!e.g.visible || PLAY.now || P.ride) return; if (Math.hypot(P.x - e.x, P.z - e.z) < 3.6 && !(e.sayT > TG)) { e.sayT = TG + 13; e.up = 1; say(e, pik(['Front seat is the best seat. Up the ramp.', 'Paws inside the car, please.', 'The first drop is the big one. Ears back.', S.ev.coaster ? 'Back again? Thought so.' : 'Never ridden one? In you go, it is free for strays.']), 3); } });
+  SP_ACTS.push({ id: 'popcorn', x: 316.2, z: 144.6, r: 2, label: 'Snuffle up the spilled popcorn', cd: 80, go: () => { eat(10); SND.crunch(3); toast(S.ev.pop ? 'Still warm. Still salty.' : 'Warm, salty and all over the ground. Nobody is counting.', 3.5); S.ev.pop = 1; } });
+  // ---- the Salty Dog: a hut at the top of the sand that sells things on sticks
+  { const x = 326.6, z = 150.9; b.add(M.shed, boxG, mtx(x, 1.25, z, 4, 2.5, 3), 3, 1.5); b.c(0x1f3f4a, boxG, mtx(x + 2.02, 1.55, z, .06, 1.1, 2.2)); b.c(0xfff4d6, boxG, mtx(x + 2.3, 1.02, z, .6, .08, 2.5)); for (let k = 0; k < 6; k++) b.c(k % 2 ? 0xfff4d6 : 0x2f7fb8, boxG, mtx(x + 2.55, 2.42, z - 1.25 + k * .5, 1.3, .06, .5, 0, 0, -.28)); b.c(0x4a3d30, boxG, mtx(x, 2.56, z, 4.3, .12, 3.3)); solid(x - 2, x + 2.6, z - 1.5, z + 1.5, 2.6);
+    wfBoard('THE SALTY DOG', 'hot dogs · ices · water bowls', 3.4, .7, x, 3.05, z - 1.52, PI, '#fff4d6', '#1f3f4a', SP.g); wfBoard('THE SALTY DOG', '', 2.6, .5, x + 2.6, 2.95, z, PI / 2, '#fff4d6', '#1f3f4a', SP.g);
+    b.c(0x9aa0a8, cylGeo(1, .8, 10), mtx(x + 3.3, .09, z + 1.9, .3, .18, .3)); b.c(0x6fb7d6, cylGeo(1, 1, 10), mtx(x + 3.3, .16, z + 1.9, .25, .04, .25));
+    SP_ACTS.push({ id: 'salty', x: x + 3.4, z, r: 1.9, label: 'Beg at the Salty Dog', cd: 140, go: () => { eat(22); SND.crunch(4); toast(pik(['The end of a hot dog, handed down with a wink.', 'A corner of bun and something in mustard.', 'Half a sausage. The man says you look like you needed it.']), 4); S.ev.salty = 1; } });
+    SP_ACTS.push({ id: 'saltyw', x: x + 3.3, z: z + 1.9, r: 1.1, label: 'Drink from the water bowl', cd: 30, go: () => { act('eat', 1.2); SND.plip(); S.health = Math.min(100, S.health + 8); toast('Cold water. Somebody keeps this bowl full.', 2.6); } }); }
+  // a shower by the boardwalk, for sandy dogs
+  { const x = 334.2, z = 148.6; b.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(x, 1.2, z, .05, 2.4, .05)); b.c(0x9aa0a8, cylGeo(1, 1, 8), mtx(x + .22, 2.36, z, .04, .5, .04, 0, 0, PI / 2)); b.c(0x6b7078, cylGeo(1, .6, 10), mtx(x + .45, 2.3, z, .13, .1, .13)); b.c(0xbdb8ad, boxG, mtx(x + .3, .03, z, 1.4, .06, 1.4)); solid(x - .08, x + .08, z - .08, z + .08, 2.4);
+    SP_ACTS.push({ id: 'shower', x: x + .45, z, r: 1.3, label: 'Rinse off under the shower', cd: 12, go: () => { for (let k = 0; k < 40; k++) bit(x + .45 + (Math.random() - .5) * .5, 2.2, z + (Math.random() - .5) * .5, (Math.random() - .5) * 1.2, -1 - Math.random() * 2, (Math.random() - .5) * 1.2, .04, 0xbfe3ee, .9, 0); SND.plip(); SND.whoosh(); act('nod', .6); S.health = Math.min(100, S.health + 4); toast(S.species === 'dog' ? 'Cold! You shake it over everybody within reach.' : 'Cold. Wet. Why did you do that.', 3); S.ev.shower = 1; } }); }
+  wfBoard('DOG BEACH', 'off the lead and welcome · mind the gulls', 3.6, .9, 347, 1.5, 147.5, PI, '#1f3f4a', '#f2ecdc', SP.g); for (const q of [-1.5, 1.5]) b.c(0x4a3d30, boxG, mtx(347 + q, .75, 147.55, .12, 1.5, .12)); solid(345.4, 348.6, 147.4, 147.7, 2);
+  // ---- on the sand: umbrellas and towels, a lifeguard's chair, a volleyball net, driftwood, a boat pulled up, buoys off shore
+  [[338, 158], [347, 165.5], [356, 157.2], [341, 174.5], [352, 181], [362, 175.6], [335.5, 186]].forEach(([x, z], i) => { const c = COL[i % 6], r = R() * 6; b.c(0xe8e4da, cylGeo(1, 1, 6), mtx(x, 1.15, z, .035, 2.3, .035, .08, 0, .06)); b.c(c, coneG, mtx(x + .06, 2.28, z + .08, 1.55, .5, 1.55, .08, r, .06)); b.c(0xfff4d6, cylGeo(1, 1, 16), mtx(x + .06, 2.04, z + .08, 1.57, .03, 1.57, .08, 0, .06));
+    b.c(COL[(i + 2) % 6], boxG, mtx(x + 1.1, .085, z + .5, .9, .03, 1.9, 0, r, 0)); if (i % 2) b.c(COL[(i + 4) % 6], boxG, mtx(x - 1, .085, z + .8, .9, .03, 1.9, 0, r + .4, 0)); if (i % 3 === 0) { b.c(0x2f7fb8, boxG, mtx(x + .2, .2, z - .9, .5, .34, .34)); b.c(0xfff4d6, boxG, mtx(x + .2, .39, z - .9, .52, .05, .36)); } solid(x - .06, x + .06, z - .06, z + .06, 2.2); });
+  { const x = 363.6, z = 166.2, H = 2.2; for (const [ox, oz] of [[-.6, -.6], [.6, -.6], [-.6, .6], [.6, .6]]) wfBar(b, WOOD, x + ox * 1.25, 0, z + oz * 1.25, x + ox, H, z + oz, .11); b.c(WOOD, boxG, mtx(x, H, z, 1.5, .1, 1.5)); b.c(WOOD, boxG, mtx(x - .66, H + .55, z, .08, 1, 1.4)); b.c(0xd9412f, boxG, mtx(x - .1, H + .28, z, .7, .1, 1)); for (let k = 1; k < 6; k++) b.c(WOOD, boxG, mtx(x - .78 - (6 - k) * .12, k * H / 6, z, .08, .06, .9));
+    b.c(0xd9412f, sphLo, mtx(x + .5, H + .3, z + .55, .3, .3, .1)); wfBoard('LIFEGUARD', '', 1.3, .32, x - .71, H + .7, z, -PI / 2, '#d9412f', '#fff4d6', SP.g); solid(x - .75, x + .75, z - .75, z + .75, H + .05); }
+  { const x = 349, z = 189.5; for (const q of [-4.6, 4.6]) { b.c(WOOD, cylGeo(1, 1, 8), mtx(x + q, 1.25, z, .06, 2.5, .06)); solid(x + q - .07, x + q + .07, z - .07, z + .07, 2.5); } for (let k = 0; k <= 4; k++) wfBar(b, 0xf3efe6, x - 4.6, 1.5 + k * .22, z, x + 4.6, 1.5 + k * .22, z, .018); for (let k = 0; k <= 30; k++) wfBar(b, 0xf3efe6, x - 4.6 + k * .3067, 1.5, z, x - 4.6 + k * .3067, 2.38, z, .014); b.c(0xfff4d6, sphS, mtx(x + 2.2, .2, z + 1.6, .2, .2, .2)); }
+  for (const [x, z, r, l] of [[358.5, 186.4, .5, 2.9], [331, 168.4, -.3, 2.3], [366.4, 154.6, 1.2, 2.5]]) { b.c(0xa89478, cylGeo(.85, 1, 7), mtx(x, .2, z, .2, l, .2, PI / 2, r, 0)); b.c(0x9a8468, cylGeo(.6, 1, 6), mtx(x + Math.sin(r) * .4, .3, z + Math.cos(r) * .4, .08, .8, .08, .9, r + 1.2, 0)); const s = Math.abs(Math.sin(r)), c = Math.abs(Math.cos(r)); solid(x - l / 2 * s - .2, x + l / 2 * s + .2, z - l / 2 * c - .2, z + l / 2 * c + .2, .4); }
+  prop('rowboat', pmtx(366.6, .05, 192.6, .9, 1)); solid(365.2, 368, 191.6, 193.6, .6); propOld('rowboat', 366.6, 192.6).c(0x8a6a45, boxG, mtx(366.6, .3, 192.6, 1.2, .5, 3, 0, .9, 0));
+  SP.buoys = [152, 162, 172, 182, 192].map(z => { const m = new T.Mesh(sphS, std({ color: 0xe8641f, roughness: .6 })); m.scale.set(.32, .32, .32); m.position.set(spShore(z) + S0.deep + .4, .12, z); m.userData.dyn = true; SP.g.add(m); return m; });
+  { const z = S0.z1 - .3, xe = spShore(z) + 2.6; for (let x = S0.x1 - 4.4; x < xe; x += 2.4) { b.c(0x8a7354, cylGeo(.8, 1, 6), mtx(x, .5, z, .07, 1, .07)); const x2 = Math.min(x + 2.4, xe); if (x2 > x + .1 && x + 2.4 < xe + 2.3) for (const y of [.86, .5]) wfBar(b, 0xcdbf9f, x, y, z, x2, y, z, .032); }
+    wfBoard('TERNS NESTING', 'please keep off the point', 1.9, .62, S0.x1 - 1.4, 1.2, z - .06, PI, '#f2ecdc', '#1f3f4a', SP.g); b.c(0x8a7354, boxG, mtx(S0.x1 - 1.4, .6, z, .08, 1.2, .08)); }
+  b.build(SP.g); shadows(SP.g); seed = seedKeep;
+  // ---- sandcastles: somebody worked all morning on each of them
+  [[340.4, 160.6], [349.6, 168.2], [352.6, 162.4], [344.2, 177.2], [354.6, 184.4], [336.4, 181.6]].forEach(([x, z], i) => { const g = new T.Group(), c = new Batch(), SD = 0xd8bf88; g.userData.dyn = true; g.position.set(x, .06, z);
+    c.c(SD, boxG, mtx(0, .14, 0, .9, .28, .9)); c.c(SD, boxG, mtx(0, .38, 0, .52, .22, .52)); for (const [ox, oz] of [[-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]]) { c.c(SD, cylGeo(1, 1, 8), mtx(ox, .22, oz, .14, .44, .14)); c.c(0xc7ad78, coneG, mtx(ox, .52, oz, .16, .18, .16)); } c.c(0xc7ad78, coneG, mtx(0, .6, 0, .2, .24, .2)); c.c(0x4a3d30, boxG, mtx(0, .82, 0, .015, .3, .015)); c.c(COL[i % 6], boxG, mtx(.08, .92, 0, .16, .1, .01));
+    c.build(g); shadows(g); SP.g.add(g); SP.castles.push({ x, z, g, up: true, t: 0 }); });
+  // ---- things buried in the sand: a new lot every day
+  const FIND = [['bone', 'An old ham bone, salted by the river.'], ['shell', 'A whelk shell. Hold it to your ear and the river is in it.'], ['crab', 'A crab! It waves one claw at you and goes back down.'], ['shell', 'A razor shell, long as your paw.'], ['coin', 'An old coin, gone green. Somebody dropped this a lifetime ago.'], ['bone', 'A chewed rope toy with plenty of chew left in it.'], ['shell', 'A cockle, both halves still together.']];
+  const dug = () => { const D = dl(); if (!D.sand || D.sand.n !== D.n) D.sand = { n: D.n, got: [] }; return D.sand.got; };
+  [[333, 160.4], [345.4, 170.2], [359.4, 171], [350.2, 194], [338.4, 192.4], [365, 185.2]].forEach(([x, z], i) => { const m = new T.Mesh(blobsLo[i % 3], SPM.wet); m.scale.set(.42, .1, .34); m.position.set(x, .07, z); m.rotation.y = i * 1.3; m.userData.dyn = true; SP.g.add(m); SP.digs.push({ x, z, m, i });
+    SP_ACTS.push({ id: 'sand' + i, get x() { return dug().includes(i) ? 1e6 : x; }, z, r: 1.25, label: 'Dig in the sand', cd: 2, go: () => { if (P.busy > 0) return; P.head = Math.atan2(x - P.x, z - P.z); P.sitting = false; act('dig', 1.5, { x, z }); SND.dig(); P.busy = 1.5; SP.dig = i; SP.digT = 1.5; } }); });
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#5a4326'; const el = (x, y, rx, ry, a) => { c.beginPath(); c.ellipse(x, y, rx, ry, a || 0, 0, 6.3); c.fill(); }; el(32, 42, 13, 11); el(13, 25, 5.5, 7.5, -.4); el(25, 13, 5.5, 8, -.12); el(39, 13, 5.5, 8, .12); el(51, 25, 5.5, 7.5, .4);
+    const tx = new T.CanvasTexture(cv), geo = new T.PlaneGeometry(.15, .15); geo.rotateX(-PI / 2); geo.rotateY(PI);
+    const im = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ map: tx, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 56); im.count = 0; im.frustumCulled = false; im.userData.dyn = true; im.castShadow = im.receiveShadow = false; SP.g.add(im);
+    SP.prints = { im, n: 0, lx: 0, lz: 0, side: 1, m4: new T.Matrix4(), q: new T.Quaternion(), up: new T.Vector3(0, 1, 0), v: new T.Vector3(), one: new T.Vector3(1, 1, 1) }; }
+  const onSand = (x, z) => z > S0.bz0 + .3 && z < S0.z1 - .4 && x > S0.bx0 + .2 && x < spShore(z) - .15;
+  WF.tick.push(dt => {
+    { const q = SP.prints, d = Math.hypot(P.x - q.lx, P.z - q.lz); if (d > (S.species === 'dog' ? .34 : .27)) { q.lx = P.x; q.lz = P.z; if (d < 2 && S.started && !P.ride && P.grounded && P.y < .08 && onSand(P.x, P.z)) { q.side = -q.side; const s = Math.sin(P.head), c = Math.cos(P.head), sc = S.species === 'dog' ? 1 : .72;
+          q.q.setFromAxisAngle(q.up, P.head); q.v.set(P.x + c * q.side * .075 * sc, .071, P.z - s * q.side * .075 * sc); q.one.set(sc, 1, sc); q.m4.compose(q.v, q.q, q.one); q.im.setMatrixAt(q.n % 56, q.m4); q.n++; q.im.count = Math.min(q.n, 56); q.im.instanceMatrix.needsUpdate = true; } } }
+    for (const q of SP.digs) q.m.visible = !dug().includes(q.i);
+    if (SP.dig !== null && (SP.digT -= dt) <= 0) { const i = SP.dig, [k, msg] = FIND[(i * 3 + dl().n * 5) % FIND.length], q = SP.digs[i]; SP.dig = null; dug().push(i); for (let n = 0; n < 14; n++) bit(q.x + (Math.random() - .5) * .5, .1, q.z + (Math.random() - .5) * .5, (Math.random() - .5) * 2, 1.5 + Math.random() * 2, (Math.random() - .5) * 2, .05, 0xd8bf88, .8, 0);
+      if (k === 'bone') eat(22); else if (k === 'shell') { S.ev.shells = (S.ev.shells || 0) + 1; addRep(1); SND.found(); } else if (k === 'coin') { S.ev.coin = 1; addRep(2); SND.found(); } else { SND.yelp ? SND.yelp(.5, 0) : SND.plip(); say(player, S.species === 'dog' ? 'Yip!' : 'Mrrp!', 1.4); S.ev.crabbed = 1; }
+      toast(msg, 4); saveSoon(); }
+    // sandcastles go down when you run through them, and are built again when nobody is looking
+    for (const c of SP.castles) { if (c.up) { if (S.started && P.y < .6 && Math.hypot(P.x - c.x, P.z - c.z) < .78) { c.up = false; c.t = 70 + Math.random() * 40; c.g.scale.set(1.25, .14, 1.25); for (let n = 0; n < 16; n++) bit(c.x + (Math.random() - .5) * .8, .2, c.z + (Math.random() - .5) * .8, (Math.random() - .5) * 2.4, 1 + Math.random() * 1.8, (Math.random() - .5) * 2.4, .06, 0xd8bf88, .8, 0); SND.thump(); S.ev.castles = (S.ev.castles || 0) + 1; if (S.ev.castles === 1) toast('Somebody worked all morning on that.', 3.4); } }
+      else if ((c.t -= dt) <= 0 && Math.hypot(P.x - c.x, P.z - c.z) > 14) { c.up = true; c.g.scale.set(1, 1, 1); } }
+    if (S.started && P.z > S0.z0 + 1 && P.x > S0.x0) discover('sandy', 'Found: Sandy Point. The Sea Dog, the boardwalk and the dog beach.');
+    // the shallows: splashes while you paddle, and a good shake when you come out
+    const wet = S.started && !P.ride && P.y < .3 && spInWater(P.x, P.z);
+    if (wet) { SP.wade += dt; if (P.speed > .6 && Math.random() < dt * (4 + P.speed * 2.2)) { bit(P.x + (Math.random() - .5) * .5, .08, P.z + (Math.random() - .5) * .5, (Math.random() - .5) * 1.6, 1.4 + Math.random() * 1.6, (Math.random() - .5) * 1.6, .045, 0xcfeaf2, .6, 0); if (Math.random() < .12) SND.plip(); }
+      if (!S.ev.paddle) { S.ev.paddle = 1; toast(S.species === 'dog' ? 'The river is cool on your paws. In you go.' : 'Wet paws. You are doing this on purpose, apparently.', 4); saveSoon(); } }
+    else if (SP.wade > 1.6) { SP.wade = 0; for (let n = 0; n < 26; n++) { const a = Math.random() * 6.283; bit(P.x, P.y + .45, P.z, Math.cos(a) * (1.5 + Math.random() * 2), 1 + Math.random() * 1.5, Math.sin(a) * (1.5 + Math.random() * 2), .04, 0xcfeaf2, .7, 0); } say(player, '*shake shake shake*', 1.6); SND.rustle(); } else SP.wade = 0;
+    for (let k = 0; k < SP.buoys.length; k++) SP.buoys[k].position.y = .1 + Math.sin(TG * 1.6 + k * 1.3) * .05;
+  });
+}
+/* ---- Sandy Point's animals: crabs in the sand, sandpipers along the water, terns on the point, a seal on her rock, dolphins out in the bay, a pelican by the pier, and three dogs who live for the beach ---- */
+const SPA = { crabs: [], pip: null, terns: [], seal: null, pod: null, dogs: [], peli: null };
+{
+  const S0 = SANDY, sm = k => k * k * (3 - 2 * k), on = () => S.started && !S.pound && !S.vet && P.x > 150;
+  let rs = 4242; const R = () => (rs = rs * 16807 % 2147483647) / 2147483647;
+  const wingG = new T.BoxGeometry(1, .02, 1); wingG.translate(.5, 0, 0);
+  // one bird, to be made in several sizes and colours: head to +z, wings that turn about the body
+  const bird = o => { const g = new T.Group(), b = new Batch(), u = o.up || 0, bw = o.bw || .014;
+    b.c(o.belly, sphS, mtx(0, .13 + u, 0, .085, .078, .15)); b.c(o.body, sphLo, mtx(0, .165 + u, -.03, .08, .05, .135)); b.c(o.belly, sphS, mtx(0, .225 + u, .115, .055, .055, .06)); if (o.cap) b.c(o.cap, sphLo, mtx(0, .252 + u, .105, .052, .032, .06));
+    b.c(o.beak, coneG, mtx(0, .215 + u, .17 + o.bl / 2, bw, o.bl, bw, PI / 2, 0, 0)); if (o.pouch) b.c(o.pouch, sphLo, mtx(0, .192 + u, .17 + o.bl * .42, .02, .03, o.bl * .42));
+    b.c(o.tail || o.body, sphLo, mtx(0, .15 + u, -.18, .035, .018, .075));
+    for (const q of [-.03, .03]) { b.c(o.legs, boxG, mtx(q, (.07 + u) / 2, .01, .011, .07 + u, .011)); b.c(0x1b1d20, sphLo, mtx(q * 1.25, .238 + u, .15, .009, .009, .009)); }
+    b.build(g); const wm = std({ color: o.wing, roughness: .8 }), wings = [1, -1].map(s => { const m = new T.Mesh(wingG, wm); m.position.set(s * .06, .165 + u, -.02); m.scale.set(s * o.span, 1, o.chord); g.add(m); return m; });
+    g.userData.dyn = true; g.scale.setScalar(o.s); g.visible = false; scene.add(g); shadows(g); return { g, wings }; };
+  const flap = (q, f) => { for (const w of q.wings) { w.visible = true; w.rotation.z = (w.scale.x > 0 ? 1 : -1) * f; } };
+  const fold = (q, hide) => { for (const w of q.wings) { w.visible = !hide; w.rotation.z = (w.scale.x > 0 ? -1 : 1) * 1.35; } };
+  // birds that sit in one place, go up when bothered, wheel about for a while and come back
+  const lift = (q, cx, cz) => { if (q.st !== 'sit') return 0; Object.assign(q, { st: 'fly', t: 0, T: q.T0 + Math.random() * 5, ca: Math.atan2(q.z - cz, q.x - cx), cr: q.r0 + Math.random() * q.r1, cy: q.y0 + Math.random() * q.y1, cw: (.5 + Math.random() * .3) * (Math.random() < .5 ? -1 : 1) * q.w0, from: [q.x, q.y, q.z], cx, cz }); return 1; };
+  const wheel = (q, dt) => { q.t += dt; if (q.st === 'sit') { fold(q, q.hide); q.g.rotation.set(0, q.h0 + Math.sin(q.t * .6 + q.h0) * .5, 0); q.g.position.set(q.x, q.y, q.z); return; }
+    const e = sm(clamp(q.t / 1.6, 0, 1)), k = sm(clamp((q.t - q.T) / 2.4, 0, 1)), a = q.ca + q.t * q.cw, tx = q.cx + Math.cos(a) * q.cr, tz = q.cz + Math.sin(a) * q.cr, ty = q.cy + Math.sin(q.t * .9 + q.h0) * .9, px = q.x, pz = q.z;
+    q.x = lerp(lerp(q.from[0], tx, e), q.home[0], k); q.y = lerp(lerp(q.from[1], ty, e), q.home[1], k); q.z = lerp(lerp(q.from[2], tz, e), q.home[2], k); q.g.position.set(q.x, q.y, q.z);
+    if (Math.hypot(q.x - px, q.z - pz) > 1e-4) q.g.rotation.set(0, Math.atan2(q.x - px, q.z - pz), -Math.sign(q.cw) * .35 * e * (1 - k));
+    flap(q, q.glide && e >= 1 && k <= 0 && Math.sin(q.t * .9) > -.3 ? .1 + Math.sin(q.t * 1.3) * .07 : Math.sin(q.t * (k > 0 ? q.fl * 1.4 : q.fl) + q.h0) * .75);
+    if (k >= 1) { q.st = 'sit'; q.x = q.home[0]; q.y = q.home[1]; q.z = q.home[2]; q.t = 0; } };
+
+  // ---- terns, nesting on the point behind the rope
+  const TP = { x: S0.x1 - 1.2, z: S0.z1 + 2.6 };
+  { const cx = S0.x1 - 4, zc = S0.z1 - 2, rE = spShore(zc) - cx, rS = spSouth(cx) - zc;
+    for (let i = 0; i < 6; i++) { const a = .62 + i * .15 + R() * .08, k = .5 + R() * .3, x = cx + Math.cos(a) * rE * k, z = Math.max(S0.z1 + 1.5 + R() * .5, zc + Math.sin(a) * rS * k);
+      const q = bird({ s: .95, body: 0xc9ced4, belly: 0xf6f6f2, wing: 0xb9bfc6, beak: 0xe2582a, bl: .07, legs: 0xd8532e, cap: 0x1d1f22, tail: 0xf6f6f2, span: .34, chord: .1 });
+      SPA.terns.push(Object.assign(q, { st: 'sit', t: i, home: [x, .07, z], x, y: .07, z, h0: i * 1.9, T0: 9, r0: 5, r1: 5, y0: 4.5, y1: 4, w0: 1, fl: 11, hide: true })); } }
+  const ternsUp = () => { let n = 0; for (const q of SPA.terns) n += lift(q, TP.x, TP.z); if (n) { const sp = spat(TP); if (sp.vol > .03) { SND.gull(Math.max(.4, sp.vol), sp.pan); SND.peep(sp.vol * 2, sp.pan); } S.ev.terns = (S.ev.terns || 0) + 1; discover('terns', 'Terns nest out on the point. They do not care for visitors.'); } };
+
+  // ---- a pelican on a post by Pier 9
+  { const px = WHARF.pier.a + 12.6, pz = WHARF.pier.d + 1.6, b = new Batch(); b.c(0x5b4a38, cylGeo(1, .9, 8), mtx(px, .6, pz, .17, 2.3, .17)); b.c(0x4a3d30, cylGeo(1, 1, 8), mtx(px, 1.77, pz, .19, .05, .19)); b.build(SP.g);
+    const q = bird({ s: 2.3, up: .02, body: 0x8f9398, belly: 0xf4f1ea, wing: 0x8f9398, beak: 0xe3a53c, bl: .19, bw: .02, pouch: 0xd98a3a, legs: 0x4a4a48, span: .42, chord: .16 });
+    SPA.peli = Object.assign(q, { st: 'sit', t: 0, home: [px, 1.8, pz], x: px, y: 1.8, z: pz, h0: 2.2, T0: 9, r0: 9, r1: 3, y0: 2.4, y1: 1.6, w0: .55, fl: 6, glide: true, hide: true, cx0: px + 4, cz0: pz + 14 }); }
+
+  // ---- sandpipers: half a dozen of them working the edge of the water, always a little way from you
+  SPA.pip = { z: 171, dir: 1, st: 'feed', t: 0, list: [] };
+  for (let i = 0; i < 6; i++) { const q = bird({ s: .66, up: .04, body: 0xa8957a, belly: 0xf3eee2, wing: 0x978569, beak: 0x2b2d30, bl: .1, bw: .009, legs: 0x3a3a34, span: .24, chord: .1 });
+    SPA.pip.list.push(Object.assign(q, { ox: (R() - .5) * 1.6, oz: (i - 2.5) * .8 + (R() - .5) * .4, ph: R() * 6, x: spShore(171) - 1, y: .06, z: 171 + (i - 2.5) * .8, h: 0, pk: 0, fx: 0, fz: 0, d: i * .12, T: 2.4, hi: 2 })); }
+  const pipUp = () => { const F = SPA.pip; if (F.st !== 'feed') return; let nz = F.z + (P.z < F.z ? 1 : -1) * (20 + Math.random() * 8); if (nz > 192 || nz < 153) nz = F.z + (P.z < F.z ? -1 : 1) * (22 + Math.random() * 8); nz = clamp(nz, 153, 192); if (Math.abs(nz - P.z) < 9) nz = P.z > 172 ? 154 : 191;
+    for (const q of F.list) { q.fx = q.x; q.fz = q.z; q.T = 2.2 + Math.random() * .6; q.hi = 1.5 + Math.random() * 1.2; } F.z = nz; F.st = 'fly'; F.t = 0; const sp = spat({ x: F.list[0].x, z: F.list[0].z }); if (sp.vol > .03) SND.peep(sp.vol * 1.6, sp.pan); S.ev.pipers = (S.ev.pipers || 0) + 1; };
+
+  // ---- crabs: they see you coming, go sideways for their holes and dig in until only their eyes show
+  [[364.5, 157.5], [368, 164.2], [362.5, 170.8], [367.5, 177.4], [363.4, 184.6], [369, 190.6], [357.5, 163], [355.6, 178.6]].forEach(([x, z], i) => { x = Math.min(x, spShore(z) - 2.2);
+    const g = new T.Group(), b = new Batch(), c = [0xd8532e, 0xc9462a, 0xe06a3a][i % 3];
+    b.c(c, sphS, mtx(0, .05, 0, .085, .035, .06)); for (const s of [-1, 1]) { b.c(c, sphLo, mtx(s * .1, .075, .05, .036, .028, .028, 0, 0, s * .5)); b.c(0x1b1d20, sphLo, mtx(s * .03, .1, .05, .009, .017, .009)); b.c(c, sphLo, mtx(s * .125, .088, .075, .02, .014, .03, 0, 0, s * .5)); for (let k = 0; k < 3; k++) { const a = s * (k - 1) * .5, zz = -.035 + k * .028, ox = Math.cos(a), oz = -Math.sin(a) * s; b.c(0xb83f24, boxG, mtx(s * (.085 + .028 * ox), .052, zz + .028 * oz * s, .06, .014, .014, 0, a, s * .45)); b.c(0xa63820, boxG, mtx(s * (.085 + .068 * ox), .03, zz + .068 * oz * s, .058, .011, .011, 0, a, s * -1.05)); } }
+    b.build(g); g.userData.dyn = true; g.visible = false; g.scale.setScalar(1.5); scene.add(g); shadows(g); SPA.crabs.push({ g, x, z, hx: x, hz: z, h: R() * 6, st: 'idle', t: R() * 4, side: 1, mv: 0, k: 0, run: 0 }); });
+
+  // ---- Pearl the seal, on her rock out past the buoys
+  { const z = 186.5, x = spShore(z) + S0.deep + 2.8, g = new T.Group(), b = new Batch(), hb = new Batch(), rb = new Batch(), GR = 0x7b828a, LT = 0xbdbcb4, head = new T.Group();
+    rb.add(M.rock, rockG, mtx(x, .02, z, 1.7, .5, 1.25, 0, .4, 0)); rb.add(M.rock, rockG, mtx(x + 1.3, -.06, z + .8, .9, .36, .75, 0, 2, 0)); rb.add(M.rock, rockG, mtx(x - 1.1, -.08, z - .9, .7, .3, .65, 0, 4, 0)); rb.build(SP.g);
+    b.c(GR, sphS, mtx(0, .2, 0, .25, .2, .58)); b.c(LT, sphS, mtx(0, .15, .06, .22, .15, .5)); b.c(GR, sphS, mtx(0, .15, -.55, .15, .11, .32)); for (const s of [-1, 1]) b.c(GR, sphLo, mtx(s * .09, .1, -.88, .07, .025, .14, 0, s * .4, 0)); for (const [sx, sy, sz, sr] of [[.12, .36, .1, .05], [-.1, .37, -.12, .06], [.05, .385, -.28, .045], [-.15, .33, .22, .04], [.16, .3, -.3, .05]]) b.c(0x5d636b, sphLo, mtx(sx, sy, sz, sr, .012, sr * 1.3)); b.build(g);
+    hb.c(GR, sphS, mtx(0, .06, .04, .16, .19, .17)); hb.c(GR, sphS, mtx(0, .22, .15, .13, .12, .15)); hb.c(LT, sphS, mtx(0, .185, .28, .075, .06, .08)); hb.c(0x17181a, sphLo, mtx(0, .2, .355, .022, .016, .016)); for (const s of [-1, 1]) hb.c(0x17181a, sphLo, mtx(s * .075, .255, .235, .018, .02, .018)); hb.build(head); head.position.set(0, .26, .46); g.add(head);
+    const fm = std({ color: GR, roughness: .7 }), fl = [1, -1].map(s => { const m = new T.Mesh(sphLo, fm); m.scale.set(.2, .03, .1); m.position.set(s * .25, .12, .22); m.userData.s = s; g.add(m); return m; });
+    g.userData.dyn = true; g.visible = false; g.position.set(x, .44, z); g.rotation.y = -1.9; g.scale.setScalar(1.25); scene.add(g); shadows(g);
+    SPA.seal = { g, head, fl, x, z, t: 0, k: 0, arf: 0, clap: 0, due: 0, idle: 12, tag: mkTag('Pearl') }; }
+  const sealArf = (n, clap) => { const s = SPA.seal, sp = spat(s); s.arf = n * .3 + .3; if (clap) s.clap = 1.5; if (sp.vol > .02) for (let k = 0; k < n; k++) SND.bark(118 - k * 6, Math.min(1, sp.vol * 1.2), sp.pan, k * .29); say(s, n > 2 ? 'ARF! ARF! ARF!' : 'Arf. Arf.', 1.6 + n * .1);
+    if (clap && S.ev.seal === 1) { addRep(1); toast(S.species === 'dog' ? 'Pearl the seal barks back. Neither of you has any idea what was said.' : 'The seal answers. You pretend you were talking to somebody else.', 4.5); saveSoon(); } };
+
+  // ---- dolphins: three of them, coming up for a few leaps out in the bay
+  { const mk = () => { const g = new T.Group(), b = new Batch(), C1 = 0x6b8494, C2 = 0xd3dadd;
+      b.c(C1, sphS, mtx(0, 0, 0, .2, .22, .8)); b.c(C2, sphS, mtx(0, -.05, .05, .17, .18, .68)); b.c(C1, coneG, mtx(0, -.01, .95, .09, .42, .08, PI / 2, 0, 0)); b.c(C1, coneG, mtx(0, .27, -.1, .035, .34, .17, -.45, 0, 0)); b.c(C1, coneG, mtx(0, 0, -.95, .14, .55, .08, -PI / 2, 0, 0));
+      for (const s of [-1, 1]) { b.c(C1, sphLo, mtx(s * .17, -.02, -1.25, .17, .025, .09, 0, s * -.5, 0)); b.c(C1, sphLo, mtx(s * .22, -.12, .25, .13, .02, .07, 0, s * .5, s * -.5)); }
+      b.build(g); g.userData.dyn = true; g.visible = false; g.scale.setScalar(1.5); g.rotation.order = 'YXZ'; scene.add(g); return { g, u: -1 }; };
+    SPA.pod = { d: [mk(), mk(), mk()], st: 'down', t: 14, x: 400, z: 170, h: 0 }; }
+  const podUp = (x, z, h) => { const D = SPA.pod; Object.assign(D, { st: 'up', t: 0, x, z, h }); S.ev.dolphins = (S.ev.dolphins || 0) + 1; if (Math.hypot(P.x - x, P.z - z) < 85) discover('dolphins', 'Dolphins, out in the bay! Three of them.'); };
+
+  // ---- the beach dogs: Sandy, Skipper and Moose
+  [['Sandy', 'retriever', 'large', 0xd9a85a, 180], ['Skipper', 'terrier', 'small', 0xf0ebe0, 330], ['Moose', 'shepherd', 'large', undefined, 140]].forEach(([name, breed, size, color, pitch], i) => {
+    const a = buildAnimal({ species: 'dog', breed, size, coat: 'clean', collar: true, color }); a.g.userData.dyn = true; a.g.visible = false; scene.add(a.g); shadows(a.g);
+    const d = { name, a, pitch, x: 338 + i * 9, z: 164 + i * 8, h: i * 2, mv: 0, tx: 0, tz: 0, v: 3, st: 'wait', t: 1 + i * 1.5, cd: 6, tag: mkTag(name), i, sit: false, said: 0, za: 0, zd: 1, r: size === 'large' ? .34 : .26 };
+    d.voice = t => { if (/wag|whine/.test(t)) { if (/whine/.test(t)) { const sp = spat(d); if (sp.vol > .02) SND.whine(sp.vol, sp.pan); } return; } const sp = spat(d); if (sp.vol > .02) { a.jawT = .25; SND.bark(pitch, sp.vol, sp.pan); } }; SPA.dogs.push(d); });
+  const beachPt = () => { for (let k = 0; k < 8; k++) { const z = 153 + Math.random() * 42, x = lerp(S0.bx0 + 2.5, spShore(z) + (Math.random() < .25 ? 3 : -1), Math.random()); if (!blocked(x, z, 0, .5, false, 1e6, 1e6)) return [x, z]; } return [345, 172]; };
+  const step = (d, tx, tz, v, dt, near) => { const dx = tx - d.x, dz = tz - d.z, l = Math.hypot(dx, dz); if (l < (near || .5)) return true; d.h = turnToward(d.h, Math.atan2(dx, dz), 9 * dt); const nx = d.x + Math.sin(d.h) * v * dt, nz = d.z + Math.cos(d.h) * v * dt;
+    if (nz > S0.bz0 + .8 && nz < S0.z1 - 1 && nx > S0.bx0 + .8 && nx < spShore(nz) + 4 && !blocked(nx, nz, 0, d.r, false, d.x, d.z)) { d.x = nx; d.z = nz; d.mv = v; d.stuck = 0; } else if ((d.stuck = (d.stuck || 0) + dt) > .5) { d.stuck = 0; return true; } return false; };
+
+  PLAY_DID.push(w => { if (!on() || !WF.near && P.z < 130) return;
+    if (w === 'voice') { if (Math.hypot(P.x - TP.x, P.z - TP.z) < 17) ternsUp(); const pl = SPA.peli; if (Math.hypot(P.x - pl.x, P.z - pl.z) < 12 && lift(pl, pl.cx0, pl.cz0)) { S.ev.peli = (S.ev.peli || 0) + 1; discover('pelican', 'The pelican unfolds, falls off its post and somehow turns that into flying.'); }
+      const F = SPA.pip; if (F.st === 'feed' && Math.hypot(P.x - F.list[0].x, P.z - F.list[0].z) < 13) pipUp();
+      const s = SPA.seal; if (Math.hypot(P.x - s.x, P.z - s.z) < 19 && !(s.due > 0)) { s.due = s.arf > 0 ? s.arf + .35 : .55; S.ev.seal = (S.ev.seal || 0) + 1; } }
+    if (w === 'voice' || w === 'trick') { let n = 0; for (const d of SPA.dogs) if (d.a.g.visible && d.st !== 'off' && Math.hypot(P.x - d.x, P.z - d.z) < (n ? 13 : 9)) { n++; d.st = 'zoom'; d.t = 4.5 + d.i * .4; d.za = Math.atan2(d.x - P.x, d.z - P.z); d.zd = d.i % 2 ? -1 : 1; d.said = 0; const was = S.ev.bpals || 0; S.ev.bpals = was | 1 << d.i;
+          if (was !== 7 && S.ev.bpals === 7) { addRep(2); toast('Sandy, Skipper and Moose: you are one of the beach dogs now' + (S.species === 'dog' ? '.' : ', whatever else you are.'), 4.5); SND.good(); saveSoon(); } } }
+    if (w === 'warn') for (const d of SPA.dogs) if (d.a.g.visible && Math.hypot(P.x - d.x, P.z - d.z) < 7) { d.st = 'off'; d.t = 3.4; d.cd = 40; let far = 0; for (let k = 0; k < 7; k++) { const q = beachPt(), l = Math.hypot(q[0] - P.x, q[1] - P.z) - Math.hypot(q[0] - d.x, q[1] - d.z) * .25; if (l > far) { far = l; d.tx = q[0]; d.tz = q[1]; } } say(d, '*whine*', 1.4); } });
+
+  WF.tick.push(dt => { const live = on(), dog = S.species === 'dog';
+    // terns and the pelican
+    { const near = live && Math.hypot(P.x - TP.x, P.z - TP.z) < 90; for (const q of SPA.terns) { q.g.visible = near; if (!near) continue; if (q.st === 'sit') { const d = Math.hypot(P.x - q.x, P.z - q.z); if (d < 3 || (d < 5.5 && P.speed > 3)) ternsUp(); } wheel(q, dt); }
+      const pl = SPA.peli, pn = live && Math.hypot(P.x - pl.home[0], P.z - pl.home[2]) < 90; pl.g.visible = pn; if (pn) wheel(pl, dt); }
+    // sandpipers
+    { const F = SPA.pip, near = live && Math.hypot(P.x - (S0.x1 + 1), P.z - F.z) < 75; for (const q of F.list) q.g.visible = near; if (near) { F.t += dt;
+        if (F.st === 'feed') { F.z += F.dir * .55 * dt; if (F.z > 192) F.dir = -1; if (F.z < 153) F.dir = 1; const surf = Math.sin(F.t * .8) * .9; let scare = false;
+          for (const q of F.list) { const tz = F.z + q.oz, tx = spShore(tz) - .2 + surf + q.ox * .5, dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz), sp = Math.min(2.8, d * 3); if (d > .08) { q.h = turnToward(q.h, Math.atan2(dx, dz), 10 * dt); q.x += dx / d * sp * dt; q.z += dz / d * sp * dt; q.pk = 0; } else q.pk += dt;
+            q.g.position.set(q.x, .06 + (sp > .5 ? Math.abs(Math.sin(F.t * 26 + q.ph)) * .012 : 0), q.z); q.g.rotation.set(sp < .5 && Math.sin(q.pk * 9 + q.ph) > .3 ? .7 : 0, q.h, 0, 'YXZ'); fold(q, true);
+            const pd = Math.hypot(P.x - q.x, P.z - q.z); if (pd < 3.2 || (pd < 6 && P.speed > 3)) scare = true; }
+          if (scare) pipUp(); }
+        else { let done = true; for (const q of F.list) { const u = clamp((F.t - q.d) / q.T, 0, 1); if (u < 1) done = false; const e = sm(u), tz = F.z + q.oz, tx = spShore(tz) - .3 + q.ox * .5; q.x = lerp(q.fx, tx, e); q.z = lerp(q.fz, tz, e); q.h = Math.atan2(tx - q.fx, tz - q.fz);
+            q.g.position.set(q.x, .06 + Math.sin(u * PI) * q.hi, q.z); q.g.rotation.set(0, q.h, Math.sin(u * PI * 2) * .2, 'YXZ'); if (u > 0 && u < 1) flap(q, Math.sin(F.t * 24 + q.ph) * .8); else fold(q, true); }
+          if (done) { F.st = 'feed'; F.t = 0; } } } }
+    // crabs
+    for (const c of SPA.crabs) { const pd = Math.hypot(P.x - c.x, P.z - c.z), vis = live && pd < 45; c.g.visible = vis; if (!vis) continue; c.t -= dt; let mv = 0;
+      if (c.st === 'idle') { if (c.t <= 0) { c.t = 1 + Math.random() * 3; c.side = Math.random() < .5 ? -1 : 1; c.mv = Math.random() < .6 ? .5 : 0; if (Math.random() < .3) c.h += (Math.random() - .5) * 2; }
+        if (c.mv) { const nx = c.x + Math.cos(c.h) * c.side * c.mv * dt, nz = c.z - Math.sin(c.h) * c.side * c.mv * dt; if (Math.hypot(nx - c.hx, nz - c.hz) < 2.2 && nx < spShore(nz) - .3) { c.x = nx; c.z = nz; mv = 1; } else c.side = -c.side; }
+        if (pd < 3.4 && P.grounded && P.y < .5 && !P.ride) { c.st = 'run'; c.run = 0; } }
+      else if (c.st === 'run') { const dx = c.hx - c.x, dz = c.hz - c.z, d = Math.hypot(dx, dz); c.run += dt; if (d > .12 && c.run < 1.4) { c.x += dx / d * 2.6 * dt; c.z += dz / d * 2.6 * dt; c.h = Math.atan2(dx, dz) + PI / 2; mv = 1; } else { c.st = 'dig'; c.k = 0; } }
+      else if (c.st === 'dig') { c.k += dt / .45; if (c.k >= 1) { c.k = 1; c.st = 'hid'; c.t = 7 + Math.random() * 5; } }
+      else if (c.st === 'hid') { if (c.t <= 0 && pd > 8) c.st = 'rise'; }
+      else { c.k -= dt / .5; if (c.k <= 0) { c.k = 0; c.st = 'idle'; c.t = 1; } }
+      if ((c.st === 'idle' || c.st === 'run' || (c.st === 'dig' && c.k < .6)) && pd < .7 && P.y < .4 && !P.ride && S.started) { c.st = 'hid'; c.k = 1; c.t = 12; S.ev.crab = (S.ev.crab || 0) + 1; for (let n = 0; n < 10; n++) bit(c.x + (Math.random() - .5) * .3, .1, c.z + (Math.random() - .5) * .3, (Math.random() - .5) * 2, 1 + Math.random() * 1.6, (Math.random() - .5) * 2, .045, 0xd8bf88, .7, 0);
+        if (dog) { SND.yelp(.6, 0); say(player, 'YIP!', 1.3); } else { SND.swipe(); say(player, '*flip*', 1.2); }
+        if (S.ev.crab === 1) { addRep(1); toast(dog ? 'You got the crab. The crab also got you, on the nose.' : 'You hook the crab out and flip it over. It is furious.', 4.2); } saveSoon(); }
+      c.g.position.set(c.x, .062 - .082 * sm(c.k) + (mv ? Math.abs(Math.sin(TG * 30 + c.hx)) * .008 : 0), c.z); c.g.rotation.y = c.h; }
+    // the seal
+    { const s = SPA.seal, pd = Math.hypot(P.x - s.x, P.z - s.z), vis = live && pd < 80; s.g.visible = vis; if (!vis) s.tag.el.style.display = 'none'; else { s.t += dt; if (s.arf > 0) s.arf -= dt; if (s.clap > 0) s.clap -= dt; if (s.due > 0 && (s.due -= dt) <= 0) sealArf(3, true); if ((s.idle -= dt) <= 0) { s.idle = 18 + Math.random() * 22; if (pd < 40 && !(s.arf > 0)) sealArf(2); }
+        s.k += ((s.arf > 0 ? 1 : 0) - s.k) * Math.min(1, 8 * dt); s.head.rotation.set(-.15 - s.k * .5 + Math.sin(s.t * .43) * .06 + (s.arf > 0 ? Math.sin(s.t * 22) * .08 : 0), Math.sin(s.t * .5) * .5 * (1 - s.k), 0);
+        for (const f of s.fl) f.rotation.z = f.userData.s * (-.25 - (s.clap > 0 ? Math.abs(Math.sin(s.t * 13)) * .9 : 0)); updTag(s, s.x, 1.7, s.z, pd < 16, dt); } }
+    // dolphins
+    { const D = SPA.pod; D.t += D.st === 'up' ? dt : -dt;
+      if (D.st === 'down') { for (const q of D.d) q.g.visible = false;
+        if (D.t <= 0) { if (live && P.x > 300 && P.z > 96) { const z = P.z < 140 ? clamp(P.z + 22 + Math.random() * 20, 124, 200) : clamp(P.z + (Math.random() - .5) * 34, 150, 204); podUp(Math.max(spShore(z) + 15, 392) + Math.random() * 14, z, (Math.random() < .5 ? 0 : PI) + (Math.random() - .5) * .6); } else D.t = 5; } }
+      else { let any = false; D.d.forEach((q, i) => { const tau = D.t - i * .45, j = Math.floor(tau / 2.3), u = (tau - j * 2.3) / 1.5, air = tau >= 0 && j < 3 && u <= 1; if (tau < 6.9) any = true; q.g.visible = air && live; if (!air) { q.u = -1; return; }
+          const s = j * 7.5 + u * 5.2, lx = (i - 1) * 2.4, x = D.x + Math.sin(D.h) * s + Math.cos(D.h) * lx, z = D.z + Math.cos(D.h) * s - Math.sin(D.h) * lx, y = -.5 + 1.85 * Math.sin(u * PI);
+          q.g.position.set(x, y, z); q.g.rotation.set(-Math.atan(1.85 * PI * Math.cos(u * PI) / 5.2), D.h, 0);
+          if ((q.u < .06 && u >= .06) || (q.u < .9 && u >= .9)) { if (Math.hypot(P.x - x, P.z - z) < 70) for (let n = 0; n < 12; n++) bit(x + (Math.random() - .5) * .8, .1, z + (Math.random() - .5) * .8, (Math.random() - .5) * 2.4, 1.6 + Math.random() * 2.4, (Math.random() - .5) * 2.4, .07, 0xe8f4f8, .8, 0); const sp = spat({ x, z }); if (sp.vol > .04) SND.plip(); } q.u = u; });
+        if (!any) { D.st = 'down'; D.t = 26 + Math.random() * 30; } } }
+    // the beach dogs
+    { const near = live && Math.hypot(P.x - 345, P.z - 172) < 110;
+      for (const d of SPA.dogs) { d.a.g.visible = near; if (!near) { d.tag.el.style.display = 'none'; continue; } const pd = Math.hypot(P.x - d.x, P.z - d.z); d.t -= dt; if (d.cd > 0) d.cd -= dt; d.mv = 0;
+        if (d.st === 'wait') { if (d.t <= 0) { [d.tx, d.tz] = beachPt(); d.st = 'go'; d.v = Math.random() < .4 ? 6.4 : 3; d.t = 9; } else if (pd < 7 && d.cd <= 0 && !P.ride && P.y < 1 && !PLAY.now) { d.st = 'greet'; d.t = 6; d.said = 0; } }
+        else if (d.st === 'go') { if (step(d, d.tx, d.tz, d.v, dt) || d.t <= 0) { d.st = 'wait'; d.t = 1.5 + Math.random() * 4; d.sit = Math.random() < .35; } }
+        else if (d.st === 'greet') { if (pd > 1.7) step(d, P.x, P.z, 6.6, dt, 1.5); else { d.h = turnToward(d.h, Math.atan2(P.x - d.x, P.z - d.z), 8 * dt); if (!d.said) { d.said = 1; say(d, pik(['Arf!', 'Wuff!', '*wag wag wag*']), 1.6); if (!S.ev.bmet) { S.ev.bmet = 1; tip('bdogs', dog ? 'The beach dogs want to play. Bark, and they are off.' : 'The beach dogs want to play. Meow at them, or hiss and they will leave you be.'); } } }
+          if (d.t <= 0 || pd > 16) { d.st = 'go'; [d.tx, d.tz] = beachPt(); d.v = 7; d.t = 8; d.cd = 22 + Math.random() * 14; } }
+        else if (d.st === 'zoom') { d.za += dt * 2.6 * d.zd; const r = 2.6 + d.i * .7; step(d, P.x + Math.sin(d.za) * r, P.z + Math.cos(d.za) * r, 8, dt, .2); if (!d.said && d.t < 4) { d.said = 1; say(d, pik(['ARF! ARF!', 'Wuff wuff!', 'Rrruff!']), 1.4); } if (d.t <= 0) { d.st = 'wait'; d.t = 1; d.cd = 14; d.sit = false; } }
+        else { step(d, d.tx, d.tz, 7, dt); if (d.t <= 0) { d.st = 'wait'; d.t = 2; d.sit = true; } }
+        if (d.mv > 1 && spInWater(d.x, d.z) && Math.random() < dt * 9) bit(d.x + (Math.random() - .5) * .4, .08, d.z + (Math.random() - .5) * .4, (Math.random() - .5) * 1.6, 1.3 + Math.random() * 1.4, (Math.random() - .5) * 1.6, .045, 0xcfeaf2, .6, 0);
+        d.a.g.position.set(d.x, floorAt(d.x, d.z, 1), d.z); d.a.g.rotation.y = d.h; animAnimal(d.a, dt, d.mv, d.st === 'wait' && d.sit, TG, d.st === 'greet' || d.st === 'zoom', false, 0); updTag(d, d.x, 1.15, d.z, pd < 9, dt); } }
+  });
+}
+/* ---- the Splash Dock: dock diving. Run flat out down the boards, go off the end, and the splash is measured ---- */
+{
+  const S0 = SANDY, zc = 161, sh = spShore(zc), x0 = sh - 9.5, xr = x0 + 4.4, xe = sh + 6.5, Y = 1.15, hw = 1.15, b = new Batch(), DK = 0x6b5137;
+  const RIV = [['Moose', 4.5], ['Sandy', 3.9], ['Skipper', 3]];
+  const DV = SP.dv = { x0, xr, xe, zc, y: Y, air: false, back: 0, arm: 0, lastX: 0, n: 0, lx: 0, lz: 0, riv: RIV };
+  b.add(WFM.deck, boxG, mtx((x0 + xr) / 2, Y / 2 - .06, zc, Math.hypot(xr - x0, Y) + .1, .12, hw * 2, 0, 0, Math.atan2(Y, xr - x0)), 2, 1.2); b.add(WFM.deck, boxG, mtx((xr + xe) / 2, Y - .06, zc, xe - xr, .12, hw * 2), 6, 1.2);
+  b.c(0xf0b63a, boxG, mtx(xe - .14, Y + .004, zc, .28, .012, hw * 2)); for (const q of [-1, 1]) { b.c(DK, boxG, mtx((xr + xe) / 2, Y - .2, zc + q * (hw - .06), xe - xr, .16, .12)); for (let x = xr + .2; x < xe + .1; x += 2.55) b.c(DK, cylGeo(1, 1, 7), mtx(x, Y / 2 - .3, zc + q * (hw - .06), .09, Y + .5, .09)); b.c(DK, boxG, mtx(x0 + 2.2, .28, zc + q * (hw - .06), .12, .56, .12)); }
+  plat(x0, xr, zc - hw, zc + hw, Y, x => clamp((x - x0) / (xr - x0), 0, 1) * Y); plat(xr, xe, zc - hw, zc + hw, Y);
+  for (const d of [2, 4, 6]) for (const q of [-1, 1]) { b.c(q > 0 ? 0xe8641f : 0xf2ecdc, sphS, mtx(xe + d, .1, zc + q * 2, .2, .2, .2)); if (q > 0) { b.c(0xe8e4da, cylGeo(1, 1, 6), mtx(xe + d, .55, zc + 2, .025, .9, .025)); wfBoard(d + ' m', '', .62, .3, xe + d, 1.05, zc + 2, -PI / 2, '#f2ecdc', '#1f3f4a', SP.g); } }
+  // the board: who has jumped how far today
+  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 300; const tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding; tx.anisotropy = ANISO;
+  const draw = () => { const c = cv.getContext('2d'), mine = (dl().best.dive || 0), rows = RIV.map(r => [r[0], r[1], 0]).concat([[whoIs(S.species, S.breed) || 'You', mine, 1]]).sort((p, q) => q[1] - p[1]); c.fillStyle = '#1f3f4a'; c.fillRect(0, 0, 384, 300); c.strokeStyle = '#f2ecdc'; c.lineWidth = 5; c.strokeRect(6, 6, 372, 288);
+    c.fillStyle = '#f0b63a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = "800 40px 'Bricolage Grotesque',sans-serif"; c.fillText('SPLASH DOCK', 192, 42); c.fillStyle = '#f2ecdc'; c.font = '600 17px Figtree,sans-serif'; c.fillText('dock diving · longest jump today', 192, 76);
+    rows.forEach(([n, m, me], i) => { const y = 122 + i * 44; c.fillStyle = me ? '#f0b63a' : '#f2ecdc'; c.font = (me ? '800' : '600') + ' 28px Figtree,sans-serif'; c.textAlign = 'left'; c.fillText((i + 1) + '.  ' + n, 34, y); c.textAlign = 'right'; c.fillText(m ? m.toFixed(1) + ' m' : '—', 350, y); }); tx.needsUpdate = true; };
+  { const m = new T.Mesh(new T.PlaneGeometry(1.92, 1.5), std({ map: tx, roughness: .75 })); m.position.set(x0 - .6, 1.5, zc - 2.5); m.rotation.y = -PI / 2 - .5; SP.g.add(m); for (const q of [-.92, .92]) b.c(0x4a3d30, boxG, mtx(x0 - .6 - .479 * q + .06, 1.12, zc - 2.5 + .878 * q + .03, .1, 2.24, .1, 0, -.5, 0)); solid(x0 - 1.15, x0 - .05, zc - 3.4, zc - 1.6, 2.3); }
+  b.build(SP.g); shadows(SP.g); DV.draw = draw; DV.drawn = -1;
+  SP.marnie = wfPerson('Marnie', x0 + 1.3, zc + 2.3, -PI / 2, { shirt: 0x2f7fb8, pants: 0xe8e4da, skin: 0xe2b48a, hair: 0xb5642a, style: 'pony', top: 'tee', h: .95, mood: 1 }, 300);
+  const land = d => { const m = Math.max(0, Math.round(d * 10) / 10), D = dl(), day = D.best.dive || 0, was = (S.ev.dive || 0) / 10, dog = S.species === 'dog', top = RIV[0][1]; DV.n++; S.ev.dives = (S.ev.dives || 0) + 1;
+    for (let n = 0; n < 46; n++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 2.6; bit(P.x + Math.cos(a) * .3, .1, P.z + Math.sin(a) * .3, Math.cos(a) * v, 2.4 + Math.random() * 3.8, Math.sin(a) * v, .07, 0xe4f3f8, 1, 0); } SND.whoosh(); SND.thump(); SND.plip();
+    if (m > day) D.best.dive = m; let msg = m.toFixed(1) + ' m.';
+    if (m * 10 > (S.ev.dive || 0)) { const first = !S.ev.dive; S.ev.dive = Math.round(m * 10); msg = first ? m.toFixed(1) + (dog ? ' m. Your first jump is on the board.' : ' m. A cat, off a dock, on purpose. It is on the board.') : m.toFixed(1) + ' m: your best yet.'; if (first) addRep(1); SND.good(); }
+    if (m > top && !(was > top)) { addRep(2); msg = m.toFixed(1) + ' m. Further than Moose. Nobody goes further than Moose.'; }
+    toast(msg, 4.5); const e = SP.marnie; e.up = 1.6; say(e, m > top ? m.toFixed(1) + '! That is the new mark!' : m >= 3 ? m.toFixed(1) + ' metres! Lovely.' : dog ? (m >= 1 ? m.toFixed(1) + '. Jump later, right at the yellow board.' : 'Run at it! All the way down the boards.') : (m >= 3.4 ? m.toFixed(1) + '. A touch later next time.' : 'Cats leap from further back: a stride and a half before the end.'), 3.4); draw(); saveSoon(); swimBack(); };
+  // after the splash you paddle back in to the sand by yourself
+  const swimBack = () => { const fx = P.x, fz = P.z, tx = sh - 1.8, tz = zc + 2.6, L = Math.hypot(tx - fx, tz - fz), T = .55 + L / 5.2; let t = 0; DV.back = T; P.charge = 0; P.act = null; P.sitting = false;
+    P.ride = { id: 'dive', sit: false, can: () => false, step: dt => { t += dt; DV.back = Math.max(.01, T - t); const u = clamp((t - .55) / (T - .55), 0, 1); P.x = lerp(fx, tx, u); P.z = lerp(fz, tz, u); P.y = -.3 * clamp((P.x - sh) / 1.6, 0, 1) + (u < 1 ? Math.sin(TG * 9) * .025 : 0);
+        if (u > 0) { P.head = Math.atan2(tx - fx, tz - fz); camYaw += angDiff(P.head, camYaw) * Math.min(1, 3 * dt); P.speed = 3; } if (Math.random() < dt * 10 && P.x > sh) bit(P.x, .08, P.z, (Math.random() - .5) * 1.4, 1 + Math.random(), (Math.random() - .5) * 1.4, .04, 0xcfeaf2, .5, 0); return t >= T; },
+      end: () => { DV.back = 0; P.y = 0; P.vy = 0; SP.wade = 2; } }; };
+  WF.tick.push(dt => { if (!S.started) return; const D = dl(); if (DV.drawn !== (D.best.dive || 0) + D.n * 1e3) { DV.drawn = (D.best.dive || 0) + D.n * 1e3; draw(); }
+    if (DV.back > 0) { if (!P.ride) DV.back = 0; return; }
+    const lane = Math.abs(P.z - zc) < hw + .2;
+    if (P.grounded && P.y > Y - .15 && P.x > xr && P.x < xe + .3 && lane) { DV.arm = .5; DV.lastX = P.x; } else if (DV.arm > 0) DV.arm -= dt;
+    if (!DV.air && DV.arm > 0 && !P.grounded && P.x > xe - 1.4 && P.y > .35 && !P.ride) DV.air = true;
+    if (DV.air && P.grounded) { DV.air = false; if (P.y < .3 && P.x > xe + .15) land(P.x - xe); }
+    const e = SP.marnie; if (e.g.visible && !PLAY.now && !P.ride && Math.hypot(P.x - e.x, P.z - e.z) < 3.6 && !(e.sayT > TG)) { e.sayT = TG + 14; e.up = 1; say(e, pik([S.species === 'dog' ? 'Dock diving! Run flat out and jump right at the end.' : 'Dock diving! Run flat out and leap a stride and a half before the end.', S.species === 'dog' ? 'Up the ramp, down the boards, and off the yellow one.' : 'A cat! Up the ramp, then. Leap before you reach the yellow board.', S.ev.dive ? 'Your best is ' + (S.ev.dive / 10).toFixed(1) + '. Moose did ' + RIV[0][1].toFixed(1) + '.' : 'Never tried it? The water is shallow. Mostly.']), 3.4); } });
+}
 jobMarks();
 const SPOTS = (() => {
   const seedKeep = seed; let rs = 4711; const R = () => (rs = rs * 16807 % 2147483647) / 2147483647;
@@ -16096,6 +17020,29 @@ const SPOTS = (() => {
     ride(dt) { const r = P.ride; P.vy = 0; P.speed = 0; P.grounded = true; P.fallFrom = P.y; P.px = P.pz = 0; if (r.sit !== false) P.sitting = true; if (keys.KeyQ) camYaw += 1.9 * dt; if (keys.KeyE) camYaw -= 1.9 * dt; if (r.step(dt)) { P.ride = null; P.sitting = false; r.end(); P.fallFrom = P.y; } },
     off() { const r = P.ride; if (!r) return false; if (r.can && !r.can()) return true; P.ride = null; P.sitting = false; r.end(); return true; } };
 })();
+/* ---- Sandy Point's water, seen properly: how deep it is by the beach, the sandy bottom under the shallows, and wind ripples in the sand ---- */
+{
+  const zc = SANDY.z1 - 2, cx = SANDY.x1 - 4, rE = spShore(zc) - cx, rS = spSouth(cx) - zc, RIM = 1.6;      // the same edge the sand sheet was cut to (s1.js)
+  SHAL.set(286, 138, 402, 220, .35, 8, (x, z) => {
+    let d;
+    if (x >= cx && z >= zc) d = (Math.hypot((x - cx) / rE, (z - zc) / rS) - 1) * Math.min(rE, rS);        // round the point
+    else if (z < zc) d = x - spShore(z);                                                                     // the river side
+    else d = z - spSouth(x);                                                                                 // the bay
+    return d - RIM + Math.max(0, SANDY.bz0 + 2.5 - z) * 6;                                                   // north of the beach the river runs against the quay wall: deep
+  });
+  // the bottom: a strip of sand under the water, from under the wet sand out to where the water is too deep to see it
+  const pts = [], pos = [], uv = [], idx = [];
+  for (let z = SANDY.bz0 - 3; z < zc; z += 1) pts.push([spShore(z), z, 1, 0]);
+  for (let k = 0; k <= 14; k++) { const a = k / 14 * PI / 2, nx = Math.cos(a) / rE, nz = Math.sin(a) / rS, l = Math.hypot(nx, nz); pts.push([cx + Math.cos(a) * rE, zc + Math.sin(a) * rS, nx / l, nz / l]); }
+  for (let x = cx - 2; x > 288; x -= 2) pts.push([x, spSouth(x), 0, 1]);
+  pts.forEach(([x, z, nx, nz], i) => { for (const o of [-2.2, 13]) { pos.push(x + nx * o, 0, z + nz * o); uv.push((x + nx * o) / 8, -(z + nz * o) / 8); } if (i) { const a = i * 2 - 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const bed = new T.Mesh(g, causticFloor(std({ map: SPM.sand.map, color: 0xf0e2c0, roughness: 1 }))); bed.position.y = .03; bed.userData.flat = true; bed.receiveShadow = true; bed.castShadow = false; SP.g.add(bed); SP.bed = bed;
+  // wind ripples: long low ridges across the sand, a hand apart, worked into its relief so the sun picks them out
+  RELIEF.add(SPM.sand.map, { k: 1.25, ao: 1.1, r: .2, extra: (h, n) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] += .07 * Math.sin((y / n * 26 + 1.1 * Math.sin(x / n * 6.2832 * 2) + .45 * Math.sin(x / n * 6.2832 * 5 + 1.3) + .4 * Math.sin((x * 3 + y * 2) / n * 6.2832)) * 6.2832); } });
+  GFX.K.set(SPM.sand.map, [.8, .3, .55]); relief(SPM.wet, .42, .12, .4);        // the wet sand is shiny, so its ripples are kept low or they glare
+}
+SPOTS.acts.push(...SP_ACTS);
 /* ---------- the pond, the fountain, wild animals and the grass ---------- */
 const RIVER = (() => {
   const seedKeep = seed; let rs = 31337; const R = () => (rs = rs * 16807 % 2147483647) / 2147483647;
@@ -16485,7 +17432,7 @@ addEventListener('resize', () => { if (CUT.on) cutBars(); });
 if (S.started) $('title').hidden = true;                               // picked up straight into a run
 else if (NET.invited) cutChooser(false);                               // a friend is waiting: straight to choosing
 else { titleShow(); if (typeof folkLoad === 'function') for (const k of ['woman', 'man', 'capman']) folkLoad(k); setTimeout(() => { if (!S.started && !CUT.kit) cutBuild(); }, 900); }
-window.porch = { WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+window.porch = { GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
 })();
 </script>
 <script>
