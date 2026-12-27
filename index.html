@@ -97,6 +97,7 @@ html body #pad .use:disabled{opacity:0}
 </div></div>
 <script>
 // If the game cannot take this cover away itself, it must not be left over a page that would otherwise have shown something.
+window.__webp = 1; (function () { var i = new Image(); i.onerror = function () { window.__webp = 0; }; i.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA'; })();
 window.__bootT = setTimeout(function () { var e = document.getElementById("boot"); if (e) e.remove(); }, 40000);
 addEventListener("error", function () { var e = document.getElementById("boot"); if (e && !window.__bootUp) e.remove(); });
 </script>
@@ -5173,9 +5174,108 @@ for (const k in REAL.cfg) {
   const c = REAL.cfg[k]; if (JAWS[k] && c.eyes) { const [a, b] = c.eyes, l = Math.hypot(b[0] - a[0], b[2] - a[2]), q = b[2] < a[2] ? 1 : -1, J = JAWS[k].map(v => v / 100); c.jaw = { c: a.map((v, i) => (v + b[i]) / 2), f: [-(b[2] - a[2]) / l * q, (b[0] - a[0]) / l * q], h: J.slice(0, 2), t: J.slice(2) }; } c.neck = c.neck || 'Head_0'; c.skull = c.skull || 'Head_1'; c.paw = c.paw || 3; c.z = 0;
   if (!c.eye) { const [a, b] = c.eyes; c.eye = a.map((v, i) => (v + b[i]) / 2); c.gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); c.turn = Math.atan((b[0] - a[0]) / (b[2] - a[2])); c.yaw = -c.turn * .92; }
 }
+// ---- packed models: the three small routines everything is spelled with
+function rrmCoder(bit) {
+  const clz = Math.clz32;
+  const tree = (c, n, v) => { let m = 1; for (let i = n - 1; i >= 0; i--) m = m << 1 | bit(c + m, v >> i & 1); return m - (1 << n); };
+  const num = (c, m0) => { let e = 0, r = 1; const E = 31 - clz(m0); while (e < 16 && bit(c + e, e < E ? 1 : 0)) e++;          // a whole number from 1 up
+    for (let i = e - 1; i >= 0; i--) r = r << 1 | bit(i === e - 1 ? c + 17 + e : i === e - 2 ? c + 34 + e * 2 + (r & 1) : c + 68 + i, m0 >> i & 1); return r; };
+  const sv = (c, v) => { const m = v < 0 ? -v : v; if (!bit(c, m ? 1 : 0)) return 0; const s = bit(c + 1, v < 0 ? 1 : 0), r = num(c + 2, m); return s ? -r : r; };      // a miss, either way
+  return { bit, tree, num, sv };
+}
+// The packed shape of a model ("RRM"), one routine for both directions: the packer runs it with the real mesh as Q, the page runs it with none and gets the mesh back.
+// Points are stored once however many texture seams run through them; each one is guessed from the triangle next door and only the miss is stored.
+// Everything it computes is whole numbers, + - * / and square roots, which come out the same in every browser.
+function rrmMesh(K, H, Q) {
+  // H: { p, v, t: how many points, corners, triangles; w: 1 if it bends (joints and weights); l: triangles of the light list; nb: finest normal step }
+  const nP = H.p, nV = H.v, nT = H.t, F = 32, NB = H.nb, clz = Math.clz32, abs = Math.abs;
+  const { bit, tree, num, sv } = K;
+  const B = 88, C_E = 0, C_NEW = 160, C_REF = 200, C_FAR = 456, C_P = 600, C_PS = C_P + 45 * B, C_J = C_PS + 3 * B, C_W = C_J + 4 * 64 * 64, C_SAME = C_W + 8 * B, C_N = C_SAME + 64, C_U = C_N + 6 * B, C_L = C_U + 2 * 40 * B;
+  // ---- the joined-up points and the triangles between them
+  const pos = new Int32Array(nP * 3), tri = new Int32Array(nT * 3), nb = new Int32Array(nT).fill(-1), J = H.w ? new Uint8Array(nP * 4) : null, W = H.w ? new Uint8Array(nP * 4) : null;
+  const walk = (T, n, C0, fresh, link) => {                             // T: triangles, filled in as they come; fresh(id, a, b, o): a point met for the first time (null: they are all known)
+    const fe = new Int32Array(F * 4).fill(-1), vf = new Int32Array(F).fill(-1); let fh = 0, vh = 0, np = 0, last = 0, pi = 0, pn = 0;
+    const push = (a, b, o, r) => { fh = fh + 1 & F - 1; fe[fh * 4] = a; fe[fh * 4 + 1] = b; fe[fh * 4 + 2] = o; fe[fh * 4 + 3] = r; }, seen = v => { vh = vh + 1 & F - 1; vf[vh] = v; };
+    const ref = (want, k, a, b, o) => {                                 // one point: new, or lately used, or somewhere further back
+      if (fresh && bit(C0 + C_NEW + k * 4 + pn * 2 + (pi > 1 ? 1 : 0), want === np ? 1 : 0)) { pn = 1; const id = np++; fresh(id, a, b, o); seen(id); return id; } pn = 0;
+      let i = F - 1; if (Q) for (let j = 0; j < F - 1; j++) if (vf[vh - j & F - 1] === want) { i = j; break; }
+      i = tree(C0 + C_REF + (k < 2 ? 64 : 0), 5, i); if (i < F - 1) { const v = vf[vh - i & F - 1]; seen(v); return v; }
+      const v = fresh ? np - num(C0 + C_FAR, Q ? np - want : 1) : last + sv(C0 + C_FAR, Q ? want - last : 0); last = v; seen(v); return v; };
+    for (let t = 0; t < n; t++) { let i = F - 1, q0 = 0, q1 = 0, q2 = 0;
+      if (Q) { q0 = T[t * 3]; q1 = T[t * 3 + 1]; q2 = T[t * 3 + 2]; for (let j = 0; j < F - 1; j++) { const e = (fh - j & F - 1) * 4, x = fe[e + 1], y = fe[e]; if (x < 0) continue;
+        if (x === q0 && y === q1) { i = j; break; } if (x === q1 && y === q2) { i = j; const s = q0; q0 = q1; q1 = q2; q2 = s; break; } if (x === q2 && y === q0) { i = j; const s = q2; q2 = q1; q1 = q0; q0 = s; break; } } }
+      i = tree(C0 + C_E + (pi > 3 ? 3 : pi) * 32, 5, i); pi = i; let a, b, c;
+      if (i < F - 1) { const e = (fh - i & F - 1) * 4; a = fe[e + 1]; b = fe[e]; const o = fe[e + 2]; if (link) link[t] = fe[e + 3]; c = ref(q2, 2, a, b, o); }
+      else { a = ref(q0, 0, -1, -1, -1); b = ref(q1, 1, a, -1, -1); c = ref(q2, 2, a, b, -1); push(a, b, c, t * 3); }
+      T[t * 3] = a; T[t * 3 + 1] = b; T[t * 3 + 2] = c; push(b, c, a, t * 3 + 1); push(c, a, b, t * 3 + 2); } };
+  let pp = 0;
+  const point = (id, a, b, o) => { const i3 = id * 3; let L = 0, base = C_PS;
+    if (b >= 0) { for (let c = 0; c < 3; c++) L = Math.max(L, abs(pos[a * 3 + c] - pos[b * 3 + c])); base = C_P + Math.min(14, 32 - clz(L)) * 3 * B; }
+    if (o >= 0) {                                                       // across an edge: mirror the far corner, then let the third number follow from the flat of the triangle next door
+      const A = a * 3, D = b * 3, O = o * 3, x1 = pos[D] - pos[A], y1 = pos[D + 1] - pos[A + 1], z1 = pos[D + 2] - pos[A + 2], x2 = pos[O] - pos[A], y2 = pos[O + 1] - pos[A + 1], z2 = pos[O + 2] - pos[A + 2], n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2];
+      const m = abs(n[0]) >= abs(n[1]) ? abs(n[0]) >= abs(n[2]) ? 0 : 2 : abs(n[1]) >= abs(n[2]) ? 1 : 2, u = (m + 1) % 3, w = (m + 2) % 3, g = c => { const s = pos[A + c] + pos[D + c]; return Math.round(s / 2 + (s / 2 - pos[O + c]) * H.k); };
+      const gu = g(u), gw = g(w), ru = sv(base, Q ? Q.pos[i3 + u] - gu : 0), rw = sv(base + ((ru < 0 ? -ru : ru) * 4 > L ? B : 0), Q ? Q.pos[i3 + w] - gw : 0); pos[i3 + u] = gu + ru; pos[i3 + w] = gw + rw;
+      const gm = n[m] ? Math.round(pos[A + m] - (n[u] * (pos[i3 + u] - pos[A + u]) + n[w] * (pos[i3 + w] - pos[A + w])) / n[m]) : g(m); pos[i3 + m] = gm + sv(base + 2 * B, Q ? Q.pos[i3 + m] - gm : 0);
+    } else for (let c = 0; c < 3; c++) { const g = b >= 0 ? pos[a * 3 + c] + pos[b * 3 + c] >> 1 : a >= 0 ? pos[a * 3 + c] : id ? pos[pp * 3 + c] : 0; pos[i3 + c] = g + sv(base + c * B, Q ? Q.pos[i3 + c] - g : 0); } pp = id;
+    if (J) { const r = a >= 0 ? a : id ? id - 1 : -1, i4 = id * 4; let left = 255;            // which bones pull on it, strongest first, and how hard: much as for the point beside it
+      for (let k = 0; k < 4; k++) { const j = J[i4 + k] = left > 0 ? tree(C_J + (k * 64 + (r >= 0 ? J[r * 4 + k] & 63 : 0)) * 64, 6, Q ? Q.J[i4 + k] : 0) : 0; if (left <= 0) { W[i4 + k] = 0; continue; }
+        if (k === 3) { W[i4 + 3] = left; break; } let g = 0, hit = 0; if (r >= 0) for (let m = 0; m < 4; m++) if (J[r * 4 + m] === j && W[r * 4 + m]) { g = W[r * 4 + m]; hit = 1; }
+        if (!hit) g = left >> 1; if (g > left) g = left; left -= W[i4 + k] = g + sv(C_W + (k * 2 + hit) * B, Q ? Q.W[i4 + k] - g : 0); } } };
+  if (Q) tri.set(Q.tri); walk(tri, nT, 0, point, nb);
+  // ---- which way the surface faces at each point, from the triangles round it: a good guess at its normal
+  const fn = new Float64Array(nP * 3); for (let t = 0; t < nT; t++) { const a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, c = tri[t * 3 + 2] * 3, x1 = pos[b] - pos[a], y1 = pos[b + 1] - pos[a + 1], z1 = pos[b + 2] - pos[a + 2], x2 = pos[c] - pos[a], y2 = pos[c + 1] - pos[a + 1], z2 = pos[c + 2] - pos[a + 2], nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2;
+    for (const p of [a, b, c]) { fn[p] += nx; fn[p + 1] += ny; fn[p + 2] += nz; } }
+  const oct = (x, y, z) => { const s = abs(x) + abs(y) + abs(z); if (!s) return [0, 0]; x /= s; y /= s; if (z < 0) { const a = (1 - abs(y)) * (x >= 0 ? 1 : -1); y = (1 - abs(x)) * (y >= 0 ? 1 : -1); x = a; } return [Math.round(x * NB), Math.round(y * NB)]; };
+  // ---- the corners: a point has one for each side of a texture seam or hard edge
+  const vid = new Int32Array(nT * 3), at = new Int32Array(nV), nor = new Int16Array(nV * 2), uv = new Int32Array(nV * 2), last = new Int32Array(nP).fill(-1), prev = new Int32Array(nV).fill(-1); let nv = 0, sg = 1, lu = 0;
+  for (let t = 0; t < nT; t++) { let same = 3;
+    for (let k = 0; k < 3; k++) { const p = tri[t * 3 + k], want = Q ? Q.want(t, p) : 0; let v = -1, near = -1;
+      const is = u => Q && Q.key[u] === want ? 1 : 0;
+      if (k < 2 && nb[t] >= 0) { const r = nb[t], r0 = r - r % 3; near = k ? vid[r] : vid[r0 + (r - r0 + 1) % 3]; if (bit(C_SAME + k * 4 + same, is(near))) v = near; else same &= ~(1 << k); }
+      if (v < 0) { let u = last[p], n = 0; while (u >= 0) { if (u !== near) { if (bit(C_SAME + 16 + k * 8 + (n > 3 ? 3 : n) * 2 + (same === 3 ? 1 : 0), is(u))) { v = u; break; } n++; } u = prev[u]; } }
+      if (v < 0) { v = nv++; if (Q) Q.key[v] = want; const v2 = v * 2, l = last[p]; at[v] = p;
+        const g = l >= 0 ? [nor[l * 2], nor[l * 2 + 1]] : oct(fn[p * 3], fn[p * 3 + 1], fn[p * 3 + 2]), cb = C_N + (l >= 0 ? 0 : 2) * B; nor[v2] = g[0] + sv(cb, Q ? Q.nor[want * 2] - g[0] : 0); nor[v2 + 1] = g[1] + sv(cb + (l >= 0 && nor[v2] !== g[0] ? 4 * B : B), Q ? Q.nor[want * 2 + 1] - g[1] : 0);
+        let gu = nv > 1 ? uv[lu * 2] : 0, gw = nv > 1 ? uv[lu * 2 + 1] : 0, ty = 0, cl = 0;
+        if (k === 1) { const u0 = vid[t * 3]; gu = uv[u0 * 2]; gw = uv[u0 * 2 + 1]; ty = 1; }
+        else if (k === 2) { const u0 = vid[t * 3], u1 = vid[t * 3 + 1], a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, c = p * 3; let dd = 0, de = 0, ee = 0; for (let i = 0; i < 3; i++) { const d = pos[b + i] - pos[a + i], e = pos[c + i] - pos[a + i]; dd += d * d; de += d * e; ee += e * e; }
+          const ux = uv[u1 * 2] - uv[u0 * 2], uy = uv[u1 * 2 + 1] - uv[u0 * 2 + 1], s = dd ? de / dd : 0, h2 = dd ? ee / dd - s * s : 0, h = h2 > 0 ? sg * Math.sqrt(h2) : 0; gu = Math.round(uv[u0 * 2] + ux * s - uy * h); gw = Math.round(uv[u0 * 2 + 1] + uy * s + ux * h);
+          cl = Math.min(11, 32 - clz(Math.max(abs(ux), abs(uy)))); ty = same === 3 ? 2 : 3; }
+        const cu = C_U + (ty < 2 ? ty : 2 + (ty - 2) * 12 + cl) * 2 * B; uv[v2] = gu + sv(cu, Q ? Q.uv[want * 2] - gu : 0); uv[v2 + 1] = gw + sv(cu + B, Q ? Q.uv[want * 2 + 1] - gw : 0); lu = v; prev[v] = l; last[p] = v; }
+      vid[t * 3 + k] = v; }
+    const a = vid[t * 3] * 2, b = vid[t * 3 + 1] * 2, c = vid[t * 3 + 2] * 2, x = (uv[b] - uv[a]) * (uv[c + 1] - uv[a + 1]) - (uv[b + 1] - uv[a + 1]) * (uv[c] - uv[a]); if (x) sg = x > 0 ? 1 : -1; }
+  let lite = null; if (H.l) { lite = new Int32Array(H.l * 3); if (Q) lite.set(Q.lite(vid)); walk(lite, H.l, C_L, null, null); }
+  return { pos, tri, vid, at, nor, uv, J, W, lite, nv };
+}
+const RRMC = 600 + 142 * 88 + 4 * 4096 + 64 + 600, RRMT = RRMC + 4 * 88 + 16 * 88, RRMN = RRMT + 65536;      // where the chances for shapes end, for movements, and for the words
+// The reader of single yes/no answers: each has a running chance of its own, and costs next to nothing when it goes the usual way.
+function rrmBits(u8, off, n) {
+  const A = new Uint16Array(n).fill(32768), B = new Uint16Array(n).fill(32768); let x = u8[off] | u8[off + 1] << 8 | u8[off + 2] << 16 | u8[off + 3] << 24, p = off + 4;
+  return c => { const a = A[c], b = B[c], q = a + b >>> 5, r = x & 4095; let y;
+    if (r < q) { y = 1; x = q * (x >>> 12) + r; A[c] = a + (65535 - a >> 4); B[c] = b + (65535 - b >> 7); } else { y = 0; x = (4096 - q) * (x >>> 12) + r - q; A[c] = a - (a >> 4); B[c] = b - (b >> 7); }
+    if (x < 32768) { x = x << 16 | u8[p] | u8[p + 1] << 8; p += 2; } return y; };
+}
+// A whole file: its words, its shapes and its movements in one run, then the pictures, then the bones' resting places.
+function rrmOpen(buf) {
+  const u8 = new Uint8Array(buf), len = u8[4] | u8[5] << 8 | u8[6] << 16 | u8[7] << 24, K = rrmCoder(rrmBits(u8, 8, RRMN)), n = K.num(RRMT - 88, 1), b = new Uint8Array(n);
+  let p = 0; for (let i = 0; i < n; i++) p = b[i] = K.tree(RRMT + p * 256, 8, 0);
+  const H = JSON.parse(new TextDecoder().decode(b)), M = H.m.map(h => rrmMesh(K, h, null)), tr = (H.a || []).map(a => rrmRow(K, a[2] * a[3], a[3], null));
+  let o = 8 + len; const im = H.i.map(l => { const q = u8.subarray(o, o + l); o += l; return q; });
+  return { H, M, tr, im, rest: o };
+}
+function rrmRow(K, n, w, Q) { const o = new Int32Array(n); for (let i = 0; i < n; i++) { const g = i < w ? 0 : i < 2 * w ? o[i - w] : 2 * o[i - w] - o[i - 2 * w]; o[i] = g + K.sv(RRMC + (i < w ? 4 : i % w) * 88, Q ? Q[i] - g : 0); } return o; }      // a movement: each number close to where the last two were heading
+function rrmGeo(d, q, u) {                             // one packed shape as the kind of mesh the game has always been given
+  const n = d.nv, P = new Float32Array(n * 3), N = new Int8Array(n * 3), U = new Uint16Array(n * 2), g = new T.BufferGeometry(), B = (a, k, s) => new T.BufferAttribute(a, k, s);
+  for (let v = 0; v < n; v++) { const a = d.at[v] * 3, i = v * 3; for (let c = 0; c < 3; c++) P[i + c] = q[c] + d.pos[a + c] * q[3];
+    let x = d.nor[v * 2] / 127, y = d.nor[v * 2 + 1] / 127; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const s = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1); y = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = s; }
+    const l = 127 / Math.sqrt(x * x + y * y + z * z); N[i] = Math.round(x * l); N[i + 1] = Math.round(y * l); N[i + 2] = Math.round(z * l); U[v * 2] = Math.round(d.uv[v * 2] * 65535 / u); U[v * 2 + 1] = Math.round(d.uv[v * 2 + 1] * 65535 / u); }
+  g.setAttribute('position', B(P, 3)); g.setAttribute('normal', B(N, 3, true)); g.setAttribute('uv', B(U, 2, true)); g.setIndex(B(new (n > 65535 ? Uint32Array : Uint16Array)(d.vid), 1));
+  if (d.J) { const J = new Uint8Array(n * 4), W = new Uint8Array(n * 4); for (let v = 0; v < n; v++) for (let c = 0; c < 4; c++) { J[v * 4 + c] = d.J[d.at[v] * 4 + c]; W[v * 4 + c] = d.W[d.at[v] * 4 + c]; } g.setAttribute('skinIndex', B(J, 4)); g.setAttribute('skinWeight', B(W, 4, true)); }
+  return g;
+}
+const rrmIs = buf => { const b = new Uint8Array(buf, 0, 4); return b[0] === 82 && b[1] === 82 && b[2] === 77; }, rrmPic = b => new Blob([b], { type: 'image/webp' });
 // ---- model files: every one comes through here, six at a time, whichever the view needs soonest first ----
 // MODEL_V marks each file by its contents, the same marks the service worker keeps them under; the mark rides on the address only where there is a service worker to want it.
-const MODEL_V = {"connor.glb":"0b4eda47","deer.glb":"3fb2afd3","harry.glb":"4a208c76","longhair.glb":"956b2d1d","mack.glb":"05a60871","o-appliances.glb":"86968159","o-bench.glb":"7a2d534d","o-boat.glb":"f0098e35","o-boulder.glb":"5fd86897","o-boxcar.glb":"3f203a48","o-campfire.glb":"05547258","o-carohorse.glb":"8990045b","o-carstack.glb":"a109a51d","o-cattails.glb":"4c6a0509","o-chair.glb":"a69d97f9","o-citybin.glb":"f0b5edfc","o-crane.glb":"fd9d5147","o-crates.glb":"fdea0615","o-crow.glb":"774476d1","o-duck.glb":"aa360f7f","o-dumpster.glb":"9e15766e","o-flowercart.glb":"ecf0c454","o-foodcart.glb":"43492ff1","o-foodtruck.glb":"08ef5c37","o-fountain.glb":"220dffe4","o-goose.glb":"c4689e28","o-harvest.glb":"a26bbd00","o-heron.glb":"f0282b55","o-hydrant.glb":"5e65c3b8","o-lamp.glb":"c66b2242","o-lilypads.glb":"37807248","o-mailbox.glb":"8eb69655","o-maple.glb":"83f36519","o-meter.glb":"12be7551","o-newsbox.glb":"c2339026","o-oak.glb":"7790c0b8","o-pickup.glb":"671eeaba","o-picnic.glb":"a6ab0274","o-pigeon.glb":"3c358746","o-playset.glb":"fb89129d","o-rabbit.glb":"cce37fc1","o-rat.glb":"4dde7343","o-roses.glb":"fdcb0c71","o-rowboat.glb":"e56926f4","o-scarecrow.glb":"bff134b1","o-scrapheap.glb":"996dfcfb","o-sedan.glb":"b63b2e47","o-shrub.glb":"232783d8","o-squirrel.glb":"4b07d434","o-stall.glb":"37734655","o-suv.glb":"6b665380","o-tent.glb":"72bcfc2e","o-tirepile.glb":"eda120fb","o-trashcan.glb":"8412601d","o-treehouse.glb":"3665f30c","o-tulips.glb":"4cec20f1","o-van.glb":"e9ee39cb","o-watertower.glb":"4a742df4","o-wildflowers.glb":"77c40406","o-wreck.glb":"57e0851d","p-capman.glb":"62a435b4","p-cook.glb":"861bae88","p-dress.glb":"c5847729","p-longhair.glb":"822150c8","p-man.glb":"455db16f","p-officer.glb":"b2a04466","p-oldman.glb":"364d8a07","p-oldwoman.glb":"31e11f63","p-vet.glb":"88d0a8ab","p-waitress.glb":"25183127","p-woman.glb":"7665c2a7","pig.glb":"fea712df","raccoon.glb":"ac45275f","retriever.glb":"cc75afd3","shepherd.glb":"900cc41a","siamese.glb":"cfd5fc32","terrier.glb":"10b3a17a","tuxedo.glb":"01d45b4a"}, SWWANT = 'serviceWorker' in navigator && !!document.querySelector('link[rel="manifest"]');
+const MODEL_V = {"connor.rrm":"5f718004","deer.rrm":"5d15cdf8","harry.rrm":"5468a6fe","longhair.rrm":"d756b7bf","mack.rrm":"7848529a","o-appliances.rrm":"fdfe3963","o-bench.rrm":"db6fe87f","o-boat.rrm":"f891a1bf","o-boulder.rrm":"dda7db09","o-boxcar.rrm":"de39a47f","o-campfire.rrm":"4bfaed7d","o-carohorse.rrm":"088dc3c0","o-carstack.rrm":"3c380352","o-cattails.rrm":"84f66a89","o-chair.rrm":"417d56f4","o-citybin.rrm":"4b58710b","o-crane.rrm":"08b708d0","o-crates.rrm":"c692fdd9","o-crow.rrm":"06874439","o-duck.rrm":"456a0b10","o-dumpster.rrm":"d9e07abb","o-flowercart.rrm":"06fa24b6","o-foodcart.rrm":"4ab973a0","o-foodtruck.rrm":"fe95dfc0","o-fountain.rrm":"eaaf9117","o-goose.rrm":"8486b4f1","o-harvest.rrm":"4f0c9ce7","o-heron.rrm":"448cc51e","o-hydrant.rrm":"e2672628","o-lamp.rrm":"3a6569ad","o-lilypads.rrm":"49423ad5","o-mailbox.rrm":"ea9d08e1","o-maple.rrm":"2347f736","o-meter.rrm":"7f6417cd","o-newsbox.rrm":"2d66b545","o-oak.rrm":"1b1a8cde","o-pickup.rrm":"b734a9b2","o-picnic.rrm":"4d0c4a98","o-pigeon.rrm":"f194fc9e","o-playset.rrm":"fbebc017","o-rabbit.rrm":"18b81c7f","o-rat.rrm":"f022d23a","o-roses.rrm":"8cb7f14d","o-rowboat.rrm":"2cd1a54d","o-scarecrow.rrm":"169018ba","o-scrapheap.rrm":"9617f265","o-sedan.rrm":"a096fc49","o-shrub.rrm":"0d7df1a8","o-squirrel.rrm":"b3273b3b","o-stall.rrm":"6e2182c9","o-suv.rrm":"e5f8c7e1","o-tent.rrm":"80577bb9","o-tirepile.rrm":"e7a52626","o-trashcan.rrm":"f4605cf9","o-treehouse.rrm":"828fe978","o-tulips.rrm":"e99267ac","o-van.rrm":"954fb249","o-watertower.rrm":"d19eba40","o-wildflowers.rrm":"43a3edaf","o-wreck.rrm":"004d0ed9","p-capman.rrm":"784021de","p-cook.rrm":"afa52eb2","p-dress.rrm":"0cc70731","p-longhair.rrm":"723f4ec7","p-man.rrm":"593882cd","p-officer.rrm":"4805ddda","p-oldman.rrm":"78b84b59","p-oldwoman.rrm":"4c0e33ff","p-vet.rrm":"ee34484a","p-waitress.rrm":"32c0552f","p-woman.rrm":"d4124f55","pig.rrm":"af9ef984","raccoon.rrm":"8a0b045b","retriever.rrm":"4c806bdf","shepherd.rrm":"edec3bc7","siamese.rrm":"7aa95dde","terrier.rrm":"88ce6c2e","tuxedo.rrm":"465866a2"}, SWWANT = 'serviceWorker' in navigator && !!document.querySelector('link[rel="manifest"]');
 const MQ = { map: {}, list: [], on: 0, max: 6, refs: [[-59, 14], [-10, -5]] }, mrank = e => typeof e.pri === 'function' ? e.pri() : e.pri;
 function mget(file, pri) {                             // the bytes of one model file. pri: lower is sooner; a function is asked again each time a place in the queue comes free
   let e = MQ.map[file];
@@ -5191,7 +5291,9 @@ function mpump() {
   }
 }
 function mfetch(e, tries) {
-  const v = SWWANT && MODEL_V[e.file], url = 'assets/' + e.file + (v ? '?' + v : ''), ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 45000);
+  const f = window.__webp === 0 ? e.file : e.file.replace('.glb', '.rrm');      // the packed file; the old one for a browser that cannot show its picture
+  e.small = f !== e.file;
+  const v = SWWANT && MODEL_V[f], url = 'assets/' + f + (v ? '?' + v : ''), ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 45000);
   const alone = v && !navigator.serviceWorker.controller;      // as it was when the request went out: the worker may take over while the file is on its way
   fetch(url, ac ? { signal: ac.signal } : undefined).then(r => { if (!r.ok) throw 0;
     // a first visit: the page is not behind the service worker yet, so nothing would keep this file. The page files it itself, where the service worker will look.
@@ -5202,6 +5304,7 @@ function mfetch(e, tries) {
       e.st = 3; MQ.on--; e.no(0); mpump();
       setTimeout(() => { if (MQ.map[e.file] === e) { delete MQ.map[e.file]; const i = MQ.list.indexOf(e); if (i >= 0) MQ.list.splice(i, 1); } }, 20000); });      // forgotten after a while, so it can be asked for afresh
 }
+function mbad(file) { const e = MQ.map[file]; if (!e || e.st !== 2 || !e.small) return false; window.__webp = 0; delete MQ.map[file]; const i = MQ.list.indexOf(e); if (i >= 0) MQ.list.splice(i, 1); return true; }      // a packed file came but could not be read: true means ask again, for the old one
 function mdone(file) { const e = MQ.map[file]; if (!e) return; e.p = null; e.st = 4; const i = MQ.list.indexOf(e); if (i >= 0) MQ.list.splice(i, 1); }      // read and put to use: the bytes can go
 // The cover over the game while the first view's models arrive. need: files still awaited; armed: everything that will be awaited has been named.
 const BOOT = { need: new Set(), n: 0, got: 0, armed: false, done: false, liftAt: 0, t0: performance.now(), log: [] };
@@ -5249,7 +5352,12 @@ function realMat(D, c, rough, fur, eye) {
   }
   return D.mats[key] = rimLit(m, 1, .25);
 }
-function realParse(buf) {                              // a small reader for the plain GLB files the build makes
+function realParse(buf) {                              // a small reader for the plain GLB files the build makes, and for the packed ones
+  if (rrmIs(buf)) { const R = rrmOpen(buf), H = R.H, d = R.M[0], tr = {}; let dur = 0;
+    const ts = (H.t || []).map(t => t[0] === 0 ? Float32Array.from(t) : Float32Array.from({ length: t[0] }, (_, i) => i * t[1])), nm = { r: 'rotation', t: 'translation', s: 'scale' };
+    (H.a || []).forEach((a, k) => { const t = ts[a[4]]; dur = Math.max(dur, t[t.length - 1]); (tr[a[0]] = tr[a[0]] || {})[nm[a[1]]] = { t, v: Float32Array.from(R.tr[k], a[5] ? x => Math.max(-1, x / 32767) : x => x / 65536) }; });
+    const x = Object.assign({}, H.x); if (d.lite) x.lite = 0;
+    return { J: { nodes: H.n, asset: { extras: x }, accessors: [{}] }, geo: rrmGeo(d, H.q, H.u), blob: rrmPic(R.im[0]), blob2: R.im[1] && rrmPic(R.im[1]), joints: H.j, ib: new Float32Array(buf.slice(R.rest)), tr, dur, liteIx: d.lite ? new T.BufferAttribute(new (d.nv > 65535 ? Uint32Array : Uint16Array)(d.lite), 1) : null }; }
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), b0 = 20 + jl + 8;
   const acc = i => {
     const A = J.accessors[i], V = J.bufferViews[A.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[A.type];
@@ -5307,7 +5415,7 @@ function realLoad(id) {
     img.onload = () => { URL.revokeObjectURL(u); const t = new T.Texture(img); t.flipY = false; t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO; t.needsUpdate = true;
       S0.tex = t; S0.mats = {}; try { realJaw(S0, c); } catch (e) { c.jaw = null; } ok(S0); };
     img.onerror = no; img.src = u;
-  })).then(S0 => { REAL.src[id] = S0; mdone(file); for (const a of REAL.wait.splice(0)) realWear(a); bootGot(file); }).catch(() => { c.st = 0; bootGot(file); });
+  })).then(S0 => { REAL.src[id] = S0; mdone(file); for (const a of REAL.wait.splice(0)) realWear(a); bootGot(file); }).catch(() => { c.st = 0; if (mbad(file)) realLoad(id); else bootGot(file); });
 }
 const _rq = new T.Quaternion(), _rr = new T.Quaternion(), _rv = new T.Vector3(), RAX = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, -1) };   // z: the game's +x, in the model's own space
 function realWear(a) {
@@ -5467,7 +5575,7 @@ function folkLoad(id, pri) {
   mget(file, pri === undefined ? 0 : pri).then(async b => {
     const S0 = realParse(b), tex = async (blob, srgb) => { const u = URL.createObjectURL(blob), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); URL.revokeObjectURL(u); const t = new T.Texture(im); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = srgb ? ANISO : 1; t.needsUpdate = true; return t; };
     S0.tex = await tex(S0.blob, true); S0.map = await tex(S0.blob2, false); S0.ref = S0.J.asset.extras; FOLK.src[id] = S0; mdone(file); bootGot(file);
-  }).catch(() => { FOLK.src[id] = null; bootGot(file); });
+  }).catch(() => { FOLK.src[id] = null; if (mbad(file)) folkLoad(id, pri); else bootGot(file); });
 }
 function folkMat(D, d) {                               // one body, any clothes: the map says what is shirt, trousers, hair and skin
   const m = std({ color: 0xffffff, map: D.tex, roughness: .85 }), v = c => { const q = C(c); return new T.Vector3(q.r, q.g, q.b); }, R = D.ref; m.skinning = true;
@@ -5541,6 +5649,7 @@ function folkJoin(d, g, legs, arms, style) {
 }
 function ymtx(x, y, z, sx, sy, sz, rx, ry, rz) { return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, 'YXZ')), new T.Vector3(sx, sy, sz)); }
 function propParse(buf) {
+  if (rrmIs(buf)) { const R = rrmOpen(buf); return { geos: R.M.map(d => rrmGeo(d, R.H.q, R.H.u)), blob: rrmPic(R.im[0]) }; }
   const dv = new DataView(buf), jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), b0 = 20 + jl + 8;
   const at = (i, n, C, norm) => { const A = J.accessors[i], o = b0 + (J.bufferViews[A.bufferView].byteOffset || 0); return new T.BufferAttribute(new C(buf.slice(o, o + A.count * n * C.BYTES_PER_ELEMENT)), n, norm); };
   const geos = J.meshes.map(M => { const P = M.primitives[0], g = new T.BufferGeometry(); g.setAttribute('position', at(P.attributes.POSITION, 3, Float32Array)); g.setAttribute('normal', at(P.attributes.NORMAL, 3, Int8Array, true)); g.setAttribute('uv', at(P.attributes.TEXCOORD_0, 2, Uint16Array, true)); g.setIndex(at(P.indices, 1, Uint16Array)); return g; });
@@ -5654,7 +5763,7 @@ function propLoad() {
       for (const m of PROPS.oldMesh[G] || []) { scene.remove(m); m.geometry.dispose(); }
       for (const L of PROPS.live) if ((need[G] || [kind]).includes(L.kind)) propLive(L);
       PROPS.tick = 0; for (const k of grp(kind)) bootGot(file(k));
-    }).catch(() => { for (const k of grp(kind)) bootGot(file(k)); go.n[kind] = (go.n[kind] || 0) + 1; if (go.n[kind] < 4) setTimeout(() => { if (!PROPS.src[kind]) go(kind); }, 25000); });      // it did not come: the old drawing stays, and it is asked for again in a while
+    }).catch(() => { if (mbad(file(kind))) { go(kind); return; } for (const k of grp(kind)) bootGot(file(k)); go.n[kind] = (go.n[kind] || 0) + 1; if (go.n[kind] < 4) setTimeout(() => { if (!PROPS.src[kind]) go(kind); }, 25000); });      // it did not come: the old drawing stays, and it is asked for again in a while
   };
   go.n = {}; for (const kind of PROPS.kinds) go(kind);
 }
