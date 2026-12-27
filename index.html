@@ -1992,6 +1992,7 @@ function blocked(nx, nz, y, r, charge, cx, cz) {
     if (c.off || c.bush && BUSH.pass) continue;
     if (nx > c.a - r && nx < c.b + r && nz > c.c - r && nz < c.d + r) {
       if (y >= topOf(c, nx, nz) - .3) continue;                 // high enough to be on top of it
+      if (c.lo !== undefined && y < c.lo - 1.3) continue;         // a wall that starts up in the air: nobody on the ground meets it
       if (c.soft && charge) { softHit = true; continue; }       // a charging dog goes through hedges
       if (cx > c.a - r + .02 && cx < c.b + r - .02 && cz > c.c - r + .02 && cz < c.d + r - .02) continue; // already inside: let them out
       return c;
@@ -7225,7 +7226,8 @@ function updFolk(f, dt) {
       else if (f.mood === 'mean' && d < 1.7 && f.cd <= 0) { f.cd = 5; say(f, 'Get out of it!'); hurt(5, f.x, f.z, 7); }
       else if (f.mood === 'plain' && f.cd <= 0 && d < 3) { f.cd = 22; say(f, S.collar ? 'Whose pet is that?' : 'Poor thing. No collar.'); }
     }
-    f.g.position.set(f.x, .1, f.z);
+    if (f.fl && d < 90) { const fy = floorAt(f.x, f.z, f.fy); f.fy += (fy - f.fy) * Math.min(1, 10 * dt); }
+    f.g.position.set(f.x, f.fl ? f.fy : .1, f.z);
   } else if (d < 3.4 && P.y < 1) {
     if (f.kind === 'vendor') {
       if (P.sitting) {
@@ -7240,8 +7242,8 @@ function updFolk(f, dt) {
       f.wait += dt;
       if (f.wait > 3 && f.cd <= 0) {
         f.wait = 0; f.cd = 45;
-        if (f.mood === 'kind') { say(f, 'Oh, all right. Here.'); eat(12); S.ev.handout = (S.ev.handout || 0) + 1; SND.crunch(2); }
-        else say(f, 'Not from my plate.');
+        if (f.mood === 'kind') { say(f, f.yes || 'Oh, all right. Here.'); eat(12); S.ev.handout = (S.ev.handout || 0) + 1; SND.crunch(2); }
+        else say(f, f.no || 'Not from my plate.');
       }
     }
   } else f.wait = 0;
@@ -7519,7 +7521,7 @@ const VANS = VAN_ROUTES.map((r, i) => {
 });
 // is there a building between these two points?
 function vanSees(x0, z0, x1, z1) {
-  if (!vanSees.big) vanSees.big = cols.filter(c => c.big);
+  if (!vanSees.big) vanSees.big = cols.filter(c => c.big).concat([[272.8, 282.6], [285.2, 293.9], [298.1, 311.4]].map(q => ({ a: q[0], b: q[1], c: 44, d: 49.8 })));
   for (let k = 1; k < 14; k++) {
     const x = x0 + (x1 - x0) * k / 14, z = z0 + (z1 - z0) * k / 14;
     for (const c of vanSees.big) if (x > c.a && x < c.b && z > c.c && z < c.d) return false;
@@ -8041,6 +8043,7 @@ const mx = x => (x + 64) * MK, mz = z => (z + 100) * MK;
   for (const s of SHOPS) R('#c9b28f', 120 + s[0] * 8 + (s[0] < 0 ? -12 : 0), s[1] - s[2] / 2 + .6, 120 + s[0] * 8 + (s[0] < 0 ? 0 : 12), s[1] + s[2] / 2 - .6);
   for (const h of houses) R(h.live ? '#e9dfc8' : '#8f8a80', h.x - 5, h.z - 4, h.x + 5, h.z + 4);
   for (const t of TOWERS) R('#6d7278', t.x0, t.z0, t.x1, t.z1);      // city blocks, drawn over the grey
+  R('#a9a59b', 271.5, 42.2, 320.5, 44); R('#b9a58a', 272.8, 44, 282.6, 49.8); R('#cfc8b8', 285.2, 44, 293.9, 49.8); R('#a8845a', 298.1, 44, 311.4, 49.8); R('#8c8676', 311.4, 44, 319.6, 49.8);
   { const W = WHARF; R('#a9a59b', W.px, 96, W.x1, 122); R('#8c8676', W.fh.b, W.yard.c, W.yard.b, W.yard.d); R('#b5523f', W.fh.a, W.fh.c, W.fh.b, W.fh.d); R('#c9b28f', W.po.a, W.po.c, W.po.b, W.po.d);
     { const Y = SANDY; R('#456f3d', Y.x0, Y.z0 - 1, Y.x1, Y.z1 + 2); g.fillStyle = '#e3d0a0'; g.beginPath(); g.moveTo(mx(Y.bx0), mz(Y.bz0)); for (let z = Y.bz0; z <= Y.z1 + 2; z += 2) g.lineTo(mx(Y.x1 + 2.1 + Math.sin(z * .21) * 1.3 + Math.sin(z * .083 + 1.7) * .9), mz(z)); g.lineTo(mx(Y.bx0), mz(Y.z1 + 2)); g.fill();
       R('#9a7b55', Y.bw.a, Y.bw.c, Y.bw.b, Y.bw.d); R('#a9a59b', Y.pz.a, Y.pz.c, Y.pz.b, Y.pz.d); R('#a9a59b', 336.8, WHARF.z1 - 8, 339.2, Y.z0 + 2); R('#a9a59b', 368.2, 122, WHARF.x1, Y.z0 + 2);
@@ -12554,7 +12557,7 @@ function viewClear(dt) {
   if (VIEW.bot < VH - 60) {
     if (camera.view && camera.view.enabled) { camera.view.offsetY = 0; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
-    VIEW.v.set(P.x, P.y + .42 * P.scale, P.z).project(camera);
+    const mid = PLAY.now && PLAY.now.over && PLAY.now.mid; if (mid) VIEW.v.set(mid[0], .1, mid[1]).project(camera); else VIEW.v.set(P.x, P.y + .42 * P.scale, P.z).project(camera);
     const y = (1 - VIEW.v.y) / 2 * VH, aim = VIEW.top + (VIEW.bot - VIEW.top) * .56;                 // a little below the middle, so you still see where you are going
     want = VIEW.v.z < 1 ? clamp(y - aim, -VH * .1, VH * .36) : VIEW.off;
   }
@@ -12679,7 +12682,9 @@ function sim(dt) {
   } else if (S.vet) {
     camGoal.x = clamp(camGoal.x, VET.a + .3, VET.b - .3); camGoal.z = clamp(camGoal.z, VET.c + .3, VET.d - .3); camGoal.y = Math.min(camGoal.y, 3.2);
   }
-  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal);
+  else if (DT.d < 2) { const r = wfIn(); if (r && DT.rooms.includes(r.name)) {
+    camGoal.x = clamp(camGoal.x, r.a + .45, r.b - .45); camGoal.z = clamp(camGoal.z, r.c + .45, r.d - .45); const q = Math.hypot(camGoal.x - P.x, camGoal.z - P.z); camGoal.y = P.y + Math.max(ch, Math.min(3.3, Math.sqrt(Math.max(0, 15 - q * q)) * .9)); } }
+  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal); else if (PLAY.now && PLAY.now.over) PLAY.now.over(camGoal, lookGoal);
   if (camSnap) camera.position.copy(camGoal); else camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
   camLook.lerp(lookGoal, 1 - Math.exp(-12 * dt));
   camera.lookAt(camLook);
@@ -13333,6 +13338,13 @@ const ACH = [
   ['dolphins', 'Thar she blows', 'See the dolphins out in the bay', () => S.ev.dolphins > 0 && !!S.found.dolphins],
   ['dive', 'Dock dog', 'Jump off the end of the Splash Dock', () => S.ev.dives > 0],
   ['dive2', 'Top dog', 'Out-jump Moose at the Splash Dock', () => S.ev.dive > 45],
+  ['hat', 'Hats off', "Get Ned's lucky hat back from the pelican", () => S.ev.hat > 0],
+  ['bottle', 'Posted by sea', 'Take the message in the bottle up Pier 9 Light', () => S.ev.bottle >= 3],
+  ['tickets', 'Just the ticket', "Round up all six of Tilly's tickets at Sandy Point", () => S.ev.tickets > 0],
+  ['chase', 'Stop, thief', 'Run down Pickle and take the sausages back to Mr. Rowe', () => S.ev.chase > 0],
+  ['vault', 'Safe pair of paws', 'Walk the floor alarm at the Savings Bank right, all three rounds', () => S.ev.vault > 0],
+  ['paper', 'Room service', 'Take the morning paper up to the roof of the Dockside Hotel', () => S.ev.paper > 0],
+  ['scope', 'Long view', 'Look through the telescope on the hotel roof', () => S.ev.scope > 0],
   ['under', 'Under and out', 'As a dog, dig under a fence with an officer right behind you', () => S.ev.underlaw > 0],
   ['finds', 'The nose knows', 'As a dog, dig up ten buried things', () => S.ev.finds >= 10, () => [S.ev.finds || 0, 10]],
   ['ducks', 'Make way', 'Bring all five ducklings home', () => S.ev.ducks > 0],
@@ -13385,7 +13397,7 @@ let jtab = 'missions';
 const BASICS = [
   'Left thumb moves. Push it all the way to run.', 'Drag anywhere on the view to turn the camera, drag up or down to tilt it, pinch to zoom.',
   'Tap the objective at the top of the screen to open the map.', 'The wide button changes with what is in front of you: eat, dig, talk, pick up.',
-  'Sit near people to settle them. Noise and running unsettle them.', 'Trouble people see earns you nets, up to three. Lie low or get up high to lose them. At three, the trucks come for you anywhere.', 'Dogs can hide in the big green bushes, marked on the mini map. Go in before an officer is close enough to see.', 'Take dropped things back to their owners to build your standing.', 'Sandy Point is past the Waterfront: through the gate on Wharf Green to the boardwalk, the dog beach and the Sea Dog roller coaster.', 'The Waterfront is south of downtown: follow Fifth or Eighth Avenue past Dock Street to Wharf Road, the firehouse, the post office and Pier 9.', 'The ring round the mini map is the day: gold for daylight, blue for dark. Gold suns and blue moons mark things you can only do by day or by night.', 'Sleep on your old porch, or in your own rescue, to skip ahead to dark or to morning.', 'Dogs can dig under fences, and can smell what is buried. Follow the pink paw prints. Cats cannot.', 'A ! over someone\'s head means they have a mission for you.', 'Tap the Emotes button for the full list. Hold it for the quick wheel: slide onto an emote and let go, or let go and tap one. Arrange the wheel from the bottom of the list.',
+  'Sit near people to settle them. Noise and running unsettle them.', 'Trouble people see earns you nets, up to three. Lie low or get up high to lose them. At three, the trucks come for you anywhere.', 'Dogs can hide in the big green bushes, marked on the mini map. Go in before an officer is close enough to see.', 'Take dropped things back to their owners to build your standing.', 'Somebody on the Waterfront always needs a hand. Ask Ned on Pier 9, ask Tilly at the Sea Dog, and look in the shallows off the dog beach.', 'Sandy Point is past the Waterfront: through the gate on Wharf Green to the boardwalk, the dog beach and the Sea Dog roller coaster.', 'The Waterfront is south of downtown: follow Fifth or Eighth Avenue past Dock Street to Wharf Road, the firehouse, the post office and Pier 9.', 'The ring round the mini map is the day: gold for daylight, blue for dark. Gold suns and blue moons mark things you can only do by day or by night.', 'Sleep on your old porch, or in your own rescue, to skip ahead to dark or to morning.', 'Dogs can dig under fences, and can smell what is buried. Follow the pink paw prints. Cats cannot.', 'A ! over someone\'s head means they have a mission for you.', 'Tap the Emotes button for the full list. Hold it for the quick wheel: slide onto an emote and let go, or let go and tap one. Arrange the wheel from the bottom of the list.',
 ];
 const jli = (ul, cls, text, sub) => { const li = document.createElement('li'); li.className = cls; const b = document.createElement('b'); b.textContent = text; li.append(b); if (sub) { const s = document.createElement('span'); s.textContent = sub; li.append(s); } ul.append(li); return li; };
 const jlist = (box, head) => { if (head) { const h = document.createElement('h3'); h.textContent = head; box.append(h); } const ul = document.createElement('ul'); ul.className = 'jl'; box.append(ul); return ul; };
@@ -15595,13 +15607,14 @@ function jobTick(dt) {
   for (const j of JOBS) {
     const d = Math.hypot(P.x - j.at[0], P.z - j.at[1]), on = idle && !D.done[j.id] && d < 95 && jobOpen(j); j.mk.visible = on;
     if (on && d < 40) tip('jobs', 'A gold sun marks something to do by day, and a blue moon something to do at night. The ring round the mini map shows how long is left.');
-    if (on) { const s = clamp(d / 15, .85, 2.6); j.mk.position.set(j.at[0], 1.75 + s * .5 + Math.sin(TG * 2.2 + j.at[0]) * .09, j.at[1]); j.mk.scale.set(s, s, 1); }
-    updTag(j, j.at[0], 1.7, j.at[1], on && d > 3 && d < 17, dt);
+    if (on) { const s = clamp(d / 15, .85, 2.6); j.mk.position.set(j.at[0], 1.75 + (j.y || 0) + s * .5 + Math.sin(TG * 2.2 + j.at[0]) * .09, j.at[1]); j.mk.scale.set(s, s, 1); }
+    updTag(j, j.at[0], 1.7 + (j.y || 0), j.at[1], on && d > 3 && d < 17, dt);
   }
   const n = isNight(); if (DL.night === null || !S.started) DL.night = n;
   if (DL.night !== n) {                                  // the light has changed over: say what that means
-    DL.night = n; const L = JOBS.filter(j => j.night === n && !D.done[j.id]).map(j => j.say); if (n && !D.done.stray) L.unshift('strays out in the cold');
-    if (!S.pound && !S.vet && !S.jail && L.length) { playSay((n ? 'Night is here: ' : 'Good morning: ') + jobName(L) + '. Look for the ' + (n ? 'blue moons.' : 'gold suns.'), 6.5); SND.cue(); }
+    DL.night = n; const L = JOBS.filter(j => j.night === n && !D.done[j.id] && (!j.ok || j.ok())).sort((a, b) => Math.hypot(P.x - a.at[0], P.z - a.at[1]) - Math.hypot(P.x - b.at[0], P.z - b.at[1])).map(j => j.say); if (n && !D.done.stray) L.unshift('strays out in the cold');
+    const more = L.length > 4 ? L.splice(3).length : 0;
+    if (!S.pound && !S.vet && !S.jail && L.length) { playSay((n ? 'Night is here: ' : 'Good morning: ') + (more ? L.join(', ') + ', and ' + more + ' more' : jobName(L)) + '. Look for the ' + (n ? 'blue moons.' : 'gold suns.'), 6.5); SND.cue(); }
   }
 }
 PLAY_CTX.push((dog, low) => { if (!low || S.carry || !jobIdle()) return null; for (const j of JOBS) if (Math.hypot(P.x - j.at[0], P.z - j.at[1]) < (j.r || 2.8) && jobOpen(j) && !(j.once && dl().done[j.id])) return { t: 'job', j, label: j.label }; return null; });
@@ -16031,7 +16044,7 @@ PLAY_UPD.push(dt => { dl(); jobTick(dt); napTick(dt); flitTick(dt); duckTick(dt)
 PLAY_RESET.push(() => { S.dl = null; DL.night = null; DL.n = null; DL.nap = null; UNDER.now = null; NOSE.pend = null; $('snooze').hidden = true; for (const e of RAID.r) { e.st = 'off'; e.a.g.visible = false; } for (const k of DUCK.k) k.st = 'off'; });
 PLAY_LINES.push(() => { const D = S.dl; if (!D) return ''; const L = []; if (D.finds) L.push(`Dug up: ${D.finds}`); if (D.came) L.push(`Strays brought in: ${D.came}`); if (D.homed) L.push(`Found families: ${D.homed}`); const B = D.best; if (B.fly) L.push(`Butterflies: ${B.fly}`); if (B.fire) L.push(`Fireflies: ${B.fire}`); if (B.kick) L.push(`Goals: ${B.kick}`); return L.length ? L.join('. ') + '.' : ''; });
 function dayJournal(box) {                               // the top of the Missions page: what there is to do now, and what comes next
-  const D = dl(), n = isNight(), row = (l, j) => { const done = D.done[j.id]; jli(l, done ? 'yes' : j.night === n ? 'now' : 'no', j.n, done ? 'Done for today.' : j.where); }, L = (night, t) => { const l = jlist(box, t); for (const j of JOBS) if (j.night === night) row(l, j); if (night) { const c = COLD.now; jli(l, D.done.stray ? 'yes' : n ? 'now' : 'no', 'Strays in the cold', D.done.stray ? `${D.came} brought in so far.` : c && n ? `Somebody is crying ${c.where}.` : 'Find them after dark and lead them somewhere warm.'); } else if (S.species === 'dog') jli(l, D.dug.length >= 6 ? 'yes' : 'now', 'Buried things', `${D.dug.length} of 6 dug up today. Follow the pink paw prints.`); return l; };
+  const D = dl(), n = isNight(), row = (l, j) => { const done = D.done[j.id]; jli(l, done ? 'yes' : j.night === n ? 'now' : 'no', j.n, done ? 'Done for today.' : j.where); }, L = (night, t) => { const l = jlist(box, t); for (const j of JOBS) if (j.night === night && (!j.ok || j.ok() || D.done[j.id])) row(l, j); if (night) { const c = COLD.now; jli(l, D.done.stray ? 'yes' : n ? 'now' : 'no', 'Strays in the cold', D.done.stray ? `${D.came} brought in so far.` : c && n ? `Somebody is crying ${c.where}.` : 'Find them after dark and lead them somewhere warm.'); } else if (S.species === 'dog') jli(l, D.dug.length >= 6 ? 'yes' : 'now', 'Buried things', `${D.dug.length} of 6 dug up today. Follow the pink paw prints.`); return l; };
   L(n, n ? `Tonight: ${mmss(untilFlip())} until morning` : `Today: ${mmss(untilFlip())} until dark`); L(!n, n ? 'In the morning' : 'After dark');
 }
 /* ---------- THE WATERFRONT: the quay, Pier 9 and the light at the end of it ---------- */
@@ -16086,7 +16099,7 @@ function wfBoard(text, sub, w, h, x, y, z, ry, bg, fg, par) {
     for (let x = r0; x <= R.a + .01; x += 2.05) { const y = clamp((x - r0) / (r1 - r0), 0, 1) * py; b.c(WOOD, boxG, mtx(x, y + .53, z, .11, 1.1, .11)); }
     solid(r0, R.a, z - .09, z + .09, py + 1.1); }
   for (const x of [r1 + 4, r1 + 14, r1 + 24]) wfLamp(b, x, P9.d - .42, py + 2.9);
-  for (const x of [r1 + 8.4, r1 + 19]) { prop('bench', pmtx(x, py, P9.c + .62, 0, 1.8, 1, .64)); solid(x - .9, x + .9, P9.c + .3, P9.c + .92, py + .5); propOld('bench', x, P9.c + .62).c(0x6b4f33, boxG, mtx(x, py + .48, P9.c + .62, 1.7, .08, .45)); }
+  for (const x of [r1 + 8.4, r1 + 19]) { prop('bench', pmtx(x, py - .1, P9.c + .62, 0, 1.8, 1, .64)); solid(x - .9, x + .9, P9.c + .3, P9.c + .92, py + .4); propOld('bench', x, P9.c + .62).c(0x6b4f33, boxG, mtx(x, py + .48, P9.c + .62, 1.7, .08, .45)); }
   // somebody's fishing gear, a stack of crab pots, a coil of rope and a life ring
   { const x = r1 + 12.2, z = P9.d - .5; wfBar(b, 0x2b2d30, x, py + .05, z - .5, x + .15, py + 2.5, z + .9, .025); wfBar(b, 0x2b2d30, x + .7, py + .05, z - .55, x + .8, py + 2.3, z + .85, .025); b.c(0x4f7fa8, cylGeo(1, .85, 12), mtx(x + .35, py + .17, z - .75, .17, .34, .17)); b.c(0xd8d2c4, cylGeo(1, 1, 12), mtx(x + .35, py + .345, z - .75, .175, .02, .175)); }
   for (let k = 0; k < 5; k++) { const x = r1 + 21.4 + (k % 2) * .08, y = py + .2 + (k >> 1) * .4, z = P9.d - .62 - (k % 2) * .74 + (k === 4 ? .37 : 0); b.c(0x7a6a4c, boxG, mtx(x, y, z, .62, .36, .62)); b.c(0x3f4a45, boxG, mtx(x, y, z, .66, .3, .05)); b.c(0x3f4a45, boxG, mtx(x, y, z, .05, .3, .66)); b.c(0xd9853b, sphLo, mtx(x + .34, y + .05, z, .06, .06, .06)); }
@@ -16503,7 +16516,7 @@ const spDune = (x, z) => { const zc = SANDY.z1 + 2.9 + Math.sin(x * .09) * .5, v
   put(F(S0.pz.b - S0.pz.a, S0.pz.d - S0.pz.c, M.conc, (S0.pz.a + S0.pz.b) / 2, (S0.pz.c + S0.pz.d) / 2, .042, 8, 3));
   // the quay's rail carries on to where the sand begins
   { const x = W.x1, z0 = W.z1, z1 = S0.bz0 + .2; b.c(0x9c968c, boxG, mtx(x, .2, (z0 + z1) / 2, .6, .4, z1 - z0)); for (const y of [1.18, .75]) b.c(0x1f2124, boxG, mtx(x, y, (z0 + z1) / 2, .06, .06, z1 - z0)); for (let z = z0 + .5; z < z1; z += 2) b.c(0x1f2124, boxG, mtx(x, .78, z, .06, .8, .06)); solid(x - .2, x + .3, z0 - .2, z1, 1.25); }
-  for (const x of [330, 346, 362]) { wfLamp(b, x, BW.c + .5, 3.5); prop('bench', pmtx(x + 5, .18, BW.c + .75, 0, 1.8, 1, .64)); solid(x + 4.1, x + 5.9, BW.c + .4, BW.c + 1.1, .7); propOld('bench', x + 5, BW.c + .75).c(0x6b4f33, boxG, mtx(x + 5, .66, BW.c + .75, 1.7, .08, .45)); }
+  for (const x of [330, 346, 362]) { wfLamp(b, x, BW.c + .5, 3.5); prop('bench', pmtx(x + 5, .08, BW.c + .75, 0, 1.8, 1, .64)); solid(x + 4.1, x + 5.9, BW.c + .4, BW.c + 1.1, .6); propOld('bench', x + 5, BW.c + .75).c(0x6b4f33, boxG, mtx(x + 5, .66, BW.c + .75, 1.7, .08, .45)); }
   // ---- the lawn north of the coaster: somewhere to watch it from
   for (const [x, z, s] of [[252, 144.6, 1], [263.5, 142.6, .8], [276, 145.2, .95], [288, 142.4, .75]]) tree(x, z, s);
   for (const [x, z, r] of [[258, 146.4, .2], [270, 143.2, -.3], [283, 146.2, .1]]) { prop('picnic', pmtx(x, 0, z, r, 1.9, .78, 1.55)); solid(x - .9, x + .9, z - .8, z + .8, .78); propOld('picnic', x, z).c(0x7a5a3a, boxG, mtx(x, .74, z, 1.8, .08, .8, 0, r, 0)); }
@@ -16863,6 +16876,436 @@ const SPA = { crabs: [], pip: null, terns: [], seal: null, pod: null, dogs: [], 
     if (!DV.air && DV.arm > 0 && !P.grounded && P.x > xe - 1.4 && P.y > .35 && !P.ride) DV.air = true;
     if (DV.air && P.grounded) { DV.air = false; if (P.y < .3 && P.x > xe + .15) land(P.x - xe); }
     const e = SP.marnie; if (e.g.visible && !PLAY.now && !P.ride && Math.hypot(P.x - e.x, P.z - e.z) < 3.6 && !(e.sayT > TG)) { e.sayT = TG + 14; e.up = 1; say(e, pik([S.species === 'dog' ? 'Dock diving! Run flat out and jump right at the end.' : 'Dock diving! Run flat out and leap a stride and a half before the end.', S.species === 'dog' ? 'Up the ramp, down the boards, and off the yellow one.' : 'A cat! Up the ramp, then. Leap before you reach the yellow board.', S.ev.dive ? 'Your best is ' + (S.ev.dive / 10).toFixed(1) + '. Moose did ' + RIV[0][1].toFixed(1) + '.' : 'Never tried it? The water is shallow. Mostly.']), 3.4); } });
+}
+/* ---------- More life on the new streets (Justin, 24 Dec: "Do it all", then "go"): people out walking, sitting and selling at the Waterfront and Sandy Point,
+   cars at the kerb on Wharf Road, and three things somebody there needs a dog or a cat for:
+     Ned's lucky hat      the pelican is sitting on it. Get the pelican off its post, fetch the hat from where it drops, take it back along the pier
+     the bottle           a message in a bottle in the shallows of the dog beach: to Dot at the post office, then up to the top of the light (once only)
+     Tilly's tickets      the wind has had six ride tickets off the booth: round them up against the clock
+   All three are jobs like the fire drill and the parcel round: a gold sun hangs over each by day. ---------- */
+const WFQ = { folk: [], hatG: new T.Group(), botG: new T.Group(), keepG: new T.Group(), tix: [], BOT: { z: 178 }, HAT_AT: null, TIX_AT: null, KEEP: null, guard: null, gus: null };
+{
+  const seedKeep = seed, W = WHARF, BW = SANDY.bw, far = (x, z) => Math.hypot(P.x - x, P.z - z), speak = () => S.species === 'dog' ? 'Bark' : 'Meow';
+  // ---- people. Each walker has a line of their own, clear of the benches, lamps, planters and each other; they keep to the ground under their feet (the boardwalk is a step up).
+  const add = o => { const f = mkFolk(o); enlist(f, 'folk'); WFQ.folk.push(f); return f; };
+  const walk = (x0, z0, x1, z1, mood, u) => { const f = add({ kind: 'walk', x0, z0, x1, z1, mood, u, x: x0, z: z0, fl: 1 }); f.fy = floorAt(f.x, f.z, .3); f.g.position.y = f.fy; return f; };
+  const sit = (x, z, face, mood, dy, yes, no) => { const f = add({ kind: 'sit', x, z, face, mood, yes, no }); f.g.position.y += dy; return f; };
+  walk(240.5, W.rz + 5.7, 274.5, W.rz + 5.7, 'kind', .3);                               // Wharf Road, south side, past the post office
+  walk(296, W.rz + 5.7, 355.5, W.rz + 5.7, 'plain', .7);                                // and on past the drill yard to the green
+  walk(270, W.rz - 5.8, 322, W.rz - 5.8, 'plain', .15);                                 // north side, under the shop fronts
+  walk(370.9, 120.6, 370.9, 143.6, 'kind', .6);                                         // the quay, and through the east gate to the boardwalk
+  leashedDog(walk(338.2, 132.3, 338.2, 143.4, 'kind', .4), 'medium', 0xb8926a, 0);      // the path from the anchor, through the gate
+  leashedDog(walk(326.5, 144.6, 366, 144.6, 'kind', .25), 'small', 0xe9e2d0, 1);        // the boardwalk
+  walk(328, 146, 364, 146, 'plain', .8);
+  sit(334.6, BW.c + .8, 0, 'kind', .08, 'Go on, then. The crust is yours.');             // two on the boardwalk benches, looking at the sea
+  sit(367.4, BW.c + .8, 0, 'plain', .08, '', 'Nothing in these pockets but sand.');
+  sit(W.x1 - 38.0 + .15, 127.3, PI / 2, 'kind', -.03, 'Half a biscuit. Do not tell the pigeons.');       // one on Wharf Green, looking at the anchor
+  sit(W.x1 + 22.9, W.pier.c + .67, 0, 'plain', .6, '', 'I am watching my float. Watch it with me.');   // and one half way out along Pier 9
+  // Gus has the popcorn cart on the plaza at Sandy Point
+  WFQ.gus = add({ kind: 'vendor', name: 'Gus', x: 319.25, z: 143.5, face: -.5, likes: () => true, food: 9, yes: 'The ones that would not pop. All yours.', no: '', look: { style: 'short', apron: true, shirt: 0xd9412f, pants: 0x2f3a4a, skin: 0xc99a74, hair: 0x2a1a10, h: 1.0 } });
+  seed = seedKeep;
+  // and somebody in the lifeguard's chair's shade who has seen everything
+  WFQ.guard = wfPerson('Lifeguard Kit', 362.3, 167.9, PI / 2, { shirt: 0xd9412f, pants: 0xf2ecdc, skin: 0xb9805a, hair: 0x2a1a10, style: 'pony', top: 'tee', h: 1.0, mood: 1 }, 250);
+  WF.tick.push(() => { const e = WFQ.guard; if (!e.g.visible || PLAY.now) return; if (far(e.x, e.z) < 3.6 && !(e.sayT > TG)) { e.sayT = TG + 14; e.up = 1;
+    say(e, pik(['Flags are green. In you go.', 'The seal is called Pearl. She was here first.', 'Mind the terns on the point. They take it personally.', S.species === 'dog' ? 'Never once had to rescue a dog.' : 'A cat on a beach. Now I have seen everything.', 'The Splash Dock record is Moose. For now.']), 3.2); } });
+
+  // ---- cars at the kerb on Wharf Road, on the two ends of it the animal control trucks never drive
+  [[246.5, -1, 0x2f4a6b], [251, 1, 0x9a3a32], [345.5, -1, 0xd9d4c8], [352, -1, 0x2b2d30], [344.5, 1, 0x4d6b7a], [351.5, 1, 0x9a3a32]]
+    .forEach(([x, side, hex]) => { const z = W.rz + side * 2.95; placeCar(mtx(x, 0, z, 1, 1, 1, 0, -side * PI / 2, 0), hex); solid(x - 2.2, x + 2.2, z - 1, z + 1, 1.3); });
+
+  // ---- the three things to carry
+  const glow = (hex, s) => { const q = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: C(hex), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .5, fog: false })); q.scale.set(s, s, 1); return q; };
+  { const b = new Batch();                                                            // a fisherman's bucket hat with two lures hooked in the band
+    b.c(0x6b7a45, cylGeo(.82, 1, 10), mtx(0, .1, 0, .15, .15, .15)); b.c(0x7a8a52, cylGeo(1, 1, 12), mtx(0, .02, 0, .27, .025, .27)); b.c(0x4f5b33, cylGeo(1, 1, 10), mtx(0, .055, 0, .153, .03, .153));
+    b.c(0xd9412f, sphLo, mtx(.1, .07, .12, .028, .028, .028)); b.c(0xf2c53d, sphLo, mtx(-.13, .07, .08, .024, .024, .024)); b.build(WFQ.hatG); shadows(WFQ.hatG);
+    WFQ.hatG.glow = glow(0xffe08a, 1.2); WFQ.hatG.glow.position.y = .3; WFQ.hatG.glow.visible = false; WFQ.hatG.add(WFQ.hatG.glow); }
+  for (const g of [WFQ.botG, WFQ.keepG]) { const b = new Batch();                      // a green bottle, corked, with a roll of paper showing through
+    b.c(0x3f7d5a, cylGeo(1, 1, 10), mtx(0, .09, 0, .05, .18, .05)); b.c(0x3f7d5a, cylGeo(.42, 1, 8), mtx(0, .215, 0, .05, .07, .05)); b.c(0x356b4d, cylGeo(1, 1, 8), mtx(0, .275, 0, .021, .05, .021));
+    b.c(0xb08d5e, cylGeo(1, 1, 8), mtx(0, .31, 0, .019, .03, .019)); b.c(0xf1ece2, cylGeo(1, 1, 10), mtx(0, .09, 0, .052, .08, .052)); b.build(g); shadows(g); }
+  WFQ.botG.glow = glow(0xbff3d8, 1.3); WFQ.botG.glow.position.y = .3; WFQ.botG.add(WFQ.botG.glow);
+  for (const g of [WFQ.hatG, WFQ.botG, WFQ.keepG]) { g.visible = false; g.userData.dyn = true; scene.add(g); }
+  // something lying about that has to be found gets a ring on the ground and a soft light over it, like the doors on the parcel round
+  const ringG = new T.TorusGeometry(.55, .035, 6, 28).rotateX(PI / 2);
+  const finder = hex => { const g = new T.Group(), r = new T.Mesh(ringG, new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: .9, depthWrite: false, fog: false, toneMapped: false })), q = glow(hex, 1.9); r.position.y = .06; q.position.y = 2; q.material.opacity = .6; g.add(r, q); g.ring = r; g.visible = false; g.userData.dyn = true; scene.add(g); return g; };
+  const beat = (g, ph) => { const k = 1 + Math.sin(TG * 5 + (ph || 0)) * .08; g.ring.scale.set(k, 1, k); };
+  WFQ.hatMk = finder(0xffd23f);
+
+  // ---- 1. Ned's lucky hat
+  const ned = WF.ned, pl = SPA.peli, PY = W.pier.y;
+  const HAT_AT = WFQ.HAT_AT = [[380.2, 107.6, 'on the pier, back towards the quay'], [364, 110.6, 'on the square at the end of Wharf Road'], [370.9, 128.5, 'on the quay, south of the pier'], [361, 144.4, 'on the boardwalk at Sandy Point'], [369.5, 151.5, 'on the sand at the top of the dog beach']];
+  function hatGo() {
+    const at = HAT_AT[(dayNo() + (S.ev.hat || 0)) % HAT_AT.length], up = pl.st !== 'sit'; ned.up = 1.4; ned.sayT = TG + 12; say(ned, 'That pelican is sitting on my lucky hat!', 3.2); SND.cue();
+    playSay(up ? "Ned's lucky hat is on the pelican's post, and the pelican will be back to sit on it. Wait for it to land." : `Ned's lucky hat is on the post beside the pier, under the pelican. ${speak()} at the pelican from close by.`, 6.5);
+    playStart({ id: 'hat', ph: up ? 0 : 1, t: 0, D: 2, at: { x: at[0], z: at[1], y: 0, say: at[2] }, from: null,
+      title() { return ['Wait for the pelican to land', 'Get the pelican off the hat', 'Watch where the hat comes down', 'Watch where the hat comes down', "Fetch Ned's lucky hat", 'Take the hat back to Ned'][this.ph]; },
+      hint() { return ['It is circling over the water. It always comes back to its post.', `The post is in the water beside Pier 9. ${speak()} near it.`, 'The pelican has gone up with it.', 'It let go.', 'It came down ' + this.at.say + '.', 'He is half way along Pier 9.'][this.ph]; },
+      mark() { return this.ph < 2 ? [pl.home[0], pl.home[2]] : this.ph < 5 ? [this.at.x, this.at.z] : [ned.x, ned.z]; },
+      upd(dt) {
+        const g = WFQ.hatG, mk = WFQ.hatMk; this.t += dt; if (far(ned.x, ned.z) > 160) return this.stop('far'); g.glow.visible = false; mk.visible = this.ph === 4; if (this.ph < 5) g.scale.setScalar(1);
+        if (this.ph < 2) { g.visible = true; g.position.set(pl.home[0], pl.home[1] - .02, pl.home[2]); g.rotation.set(0, .6, 0);
+          if (this.ph === 0) { if (pl.st === 'sit') { this.ph = 1; drawObjective(); playSay(`The pelican is back on the hat. ${speak()} at it from close by.`, 4.5); } }
+          else if (pl.st !== 'sit') { this.ph = 2; this.t = 0; SND.whoosh(); drawObjective(); } return; }
+        if (this.ph === 2) { g.position.set(pl.x, pl.y - .2, pl.z); g.rotation.set(Math.sin(this.t * 9) * .3, this.t * 3, 0);
+          if (this.t > 1.3 || pl.st === 'sit') { this.ph = 3; this.t = 0; this.from = [g.position.x, g.position.y, g.position.z]; this.at.y = floorAt(this.at.x, this.at.z, 1.2); this.D = clamp(Math.hypot(this.at.x - this.from[0], this.at.z - this.from[2]) / 13, 1.5, 3.2); drawObjective(); } return; }
+        if (this.ph === 3) { const k = Math.min(1, this.t / this.D), f = this.from, e = k * k * (3 - 2 * k); g.position.set(lerp(f[0], this.at.x, e) + Math.sin(k * 11) * (1 - k) * .7, lerp(f[1], this.at.y, k * k) + Math.sin(k * PI) * 1.6, lerp(f[2], this.at.z, e)); g.rotation.set(Math.sin(k * 17) * .6 * (1 - k), k * 9, Math.sin(k * 13) * .5 * (1 - k));
+          if (k >= 1) { this.ph = 4; g.rotation.set(0, 1.1, 0); g.position.set(this.at.x, this.at.y, this.at.z); mk.position.copy(g.position); SND.plip(); playSay('The pelican lets go, and the hat sails off ' + this.at.say.replace(/^on /, 'to ') + '. Go and get it.', 4.5); drawObjective(); } return; }
+        if (this.ph === 4) { beat(mk); if (far(this.at.x, this.at.z) < 1.3 && Math.abs(P.y - this.at.y) < 1) { this.ph = 5; S.carry = 'hat'; act('nod', .4); SND.chime(3); toast('Got it. Back along the pier to Ned.', 2.8); drawObjective(); } return; }
+        if (S.carry !== 'hat') return this.stop('lost'); carryAt(g, 1);
+        if (far(ned.x, ned.z) < 2.5 && Math.abs(P.y - PY) < 1) this.stop('done');
+      },
+      stop(why) {
+        if (S.carry === 'hat') S.carry = null; WFQ.hatG.visible = false; WFQ.hatMk.visible = false;
+        if (why !== 'done') return playEnd(why === 'far' ? 'You have left the hat a long way behind. Ned goes bare-headed today.' : this.ph < 5 ? 'The hat is left where it lies. Ned will have to fetch it himself.' : 'You lost the hat. The pelican will have it back on its post by now.', false);
+        ned.up = 1.6; ned.sayT = TG + 12; say(ned, 'There she is. Not a tooth mark on her.', 3.2); S.ev.hat = (S.ev.hat || 0) + 1; jobDone('hat', 3); eat(14); saveSoon();
+        playEnd('Ned puts the hat back on his head, where the pelican cannot sit on it, and a sprat down in front of you.', true, 6);
+      } });
+  }
+  JOBS.push({ id: 'hat', night: false, once: 1, n: "Ned's lucky hat", say: "Ned's hat to get back from the pelican on Pier 9", at: [ned.x - 1.2, ned.z - 1.3], y: PY, r: 2.3, label: 'Ask Ned what is wrong', where: 'Ned, fishing half way along Pier 9.', go: hatGo });
+
+  // ---- 2. the message in the bottle (once: when it is delivered it stays at the top of the light)
+  const BOT = WFQ.BOT; BOT.x = spShore(BOT.z) + 2.4; const L = WF.light, KA = 4.26; WFQ.KEEP = [L.x + Math.cos(KA) * 1.95, L.top, L.z + Math.sin(KA) * 1.95];
+  function bottleGo() {
+    S.carry = 'bottle'; act('nod', .4); SND.cue(); const dot = WFP.dot;
+    playSay('A green bottle, corked, with a roll of paper inside. Somebody has written on the glass in wax crayon: POST OFFICE, WHARF ROAD.', 7.5);
+    playStart({ id: 'bottle', ph: 0,
+      title() { return this.ph ? "Take Maisie's letter up Pier 9 Light" : 'Take the bottle to the post office'; },
+      hint() { return this.ph ? 'The stair winds round the outside of the lighthouse at the end of the pier. Leave it right at the top.' : 'Dot is at the counter of the post office on Wharf Road, west of the firehouse.'; },
+      mark() { return this.ph ? [L.x, L.z] : [WFP.at.x, WFP.at.z]; },
+      upd() {
+        if (S.carry !== 'bottle') return this.stop('lost'); const g = WFQ.botG; carryAt(g, 1); g.visible = true; g.glow.visible = false; g.rotation.z = 1.35;
+        if (!this.ph) { if (far(WFP.at.x, WFP.at.z) < 2.6 && P.y < 1.2) { this.ph = 1; dot.up = 1.4; say(dot, 'Well I never. Posted by sea.', 3); SND.chime(4); drawObjective();
+            playSay('Dot reads it out. "To the keeper of the light. Thank you for leaving it on. Maisie, aged 7." She rolls it up again, carefully. "There has been no keeper for twenty years, dear. The light is still there, though. Take it up."', 11); } return; }
+        if (P.y > L.top - .3 && far(L.x, L.z) < 3.8) this.stop('done');
+      },
+      stop(why) {
+        if (S.carry === 'bottle') S.carry = null; WFQ.botG.visible = false;
+        if (why !== 'done') return playEnd('The bottle is gone. The tide will bring it back to the dog beach.', false);
+        S.ev.bottle = 3; addRep(4); jobDone('bottle', 0); saveSoon();
+        playEnd('You stand the bottle on the gallery, under the lamp, where a keeper would find it. Late is still delivered.', true, 8);
+      } });
+  }
+  JOBS.push({ id: 'bottle', night: false, n: 'A bottle in the shallows', say: 'something bobbing in the shallows off the dog beach', at: [BOT.x, BOT.z], r: 2.3, label: 'Fish the bottle out', where: 'In the shallows, half way down the dog beach at Sandy Point.', ok: () => !(S.ev.bottle >= 3), go: bottleGo });
+
+  // ---- 3. Tilly's tickets
+  const tilly = SP.tilly, TIX_AT = WFQ.TIX_AT = [[300, 143.2], [309, 144.4], [320.3, 146.2], [329, 144.2], [344, 145.4], [358, 143.6], [333, 156.5], [350, 162], [341, 180.5], [359.5, 171.5], [318, 158], [287.5, 144.2], [262, 144.5]];
+  { const paper = new T.MeshBasicMaterial({ color: 0xff2f7a, side: T.DoubleSide, toneMapped: false }), stub = new T.MeshBasicMaterial({ color: 0xffd23f, side: T.DoubleSide, toneMapped: false }), pg = new T.PlaneGeometry(.4, .2), sg = new T.PlaneGeometry(.12, .2);
+    for (let k = 0; k < 6; k++) { const g = finder(0xff4f8f), m = new T.Group(), a = new T.Mesh(pg, paper), b = new T.Mesh(sg, stub); b.position.set(.262, 0, 0); m.add(a, b); g.add(m); WFQ.tix.push({ g, m, x: 0, z: 0, y: 0, on: false, ph: k * 1.7 }); } }
+  function tixGo() {
+    const n0 = dayNo() * 5 + (S.ev.tickets || 0) * 3, pickL = []; for (let k = 0; pickL.length < 6 && k < 60; k++) { const c = TIX_AT[(n0 + k * 2) % TIX_AT.length]; if (!pickL.includes(c)) pickL.push(c); }
+    let d = 0, x = tilly.x, z = tilly.z; const todo = pickL.slice(); while (todo.length) { todo.sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z)); const c = todo.shift(); d += Math.hypot(c[0] - x, c[1] - z); x = c[0]; z = c[1]; }
+    const T0 = Math.round(d / (P.run * .55) + 22); WFQ.tix.forEach((t, k) => { t.x = pickL[k][0]; t.z = pickL[k][1]; t.y = floorAt(t.x, t.z, .6); t.on = true; });
+    tilly.up = 1.4; tilly.sayT = TG + 12; say(tilly, 'The wind has had six tickets off the booth!', 3); SND.cue();
+    playSay('Six pink tickets, blown all over the Point: the plaza, the boardwalk, the lawn and the sand. Run over each one to pick it up before the wind takes them for good.', 7.5);
+    playStart({ id: 'tickets', t: T0, T0, n: 0,
+      next() { let b = null, bd = 1e9; for (const t of WFQ.tix) if (t.on) { const q = far(t.x, t.z); if (q < bd) { bd = q; b = t; } } return b; },
+      title() { return `Tickets found: ${this.n} of 6`; },
+      hint() { const c = this.next(); return c ? `${mmss(this.t)} left. The nearest is ${Math.round(far(c.x, c.z))} m away.` : ''; },
+      mark() { const c = this.next(); return c ? [c.x, c.z] : [P.x, P.z]; },
+      upd(dt) {
+        this.t -= dt; if (this.t <= 0) return this.stop('late');
+        for (const t of WFQ.tix) { if (!t.on || far(t.x, t.z) > 1.35 || Math.abs(P.y - t.y) > 1.3) continue;
+          t.on = false; this.n++; SND.chime(this.n * 2); for (let q = 0; q < 6; q++) bit(t.x, t.y + .5, t.z, (Math.random() - .5) * 2, 1.2 + Math.random(), (Math.random() - .5) * 2, .035, 0xff7fa8, .7, 1);
+          if (this.n >= 6) return this.stop('done'); if (this.n === 3) toast('Three. Three to go.', 2); drawObjective(); }
+      },
+      stop(why) {
+        for (const t of WFQ.tix) t.on = false;
+        if (why !== 'done') return playEnd(why === 'late' ? `Out of time with ${6 - this.n} still loose. Tilly has another roll in the booth.` : 'The tickets blow away. Tilly has another roll in the booth.', false);
+        const D = dl(), used = Math.round((this.T0 - this.t) * 10) / 10, was = D.best.tickets || 0, rec = !was || used < was; if (rec) D.best.tickets = used; S.ev.tickets = (S.ev.tickets || 0) + 1; jobDone('tickets', 3); eat(8); saveSoon();
+        tilly.up = 1.6; tilly.sayT = TG + 12; say(tilly, 'All six! You are hired.', 3);
+        playEnd(`All six in ${mmss(used)}.${rec && was ? ' Your fastest yet!' : ''} Tilly tears one off for you: the front seat is yours, and so is the popcorn she dropped.`, true, 6.5);
+      } });
+  }
+  JOBS.push({ id: 'tickets', night: false, n: "Tilly's tickets", say: 'ride tickets to round up at Sandy Point', at: [tilly.x + 1.6, tilly.z - .5], r: 2.3, label: 'Ask Tilly what is wrong', where: 'Tilly, by the way in to the Sea Dog at Sandy Point.', go: tixGo });
+
+  // ---- what shows when nothing is being carried: the bottle bobbing in the shallows, or standing where it was left; the tickets fluttering
+  WF.tick.push(() => {
+    const G = PLAY.now, on = S.started && !S.pound && !S.vet;
+    if (!(G && G.id === 'bottle')) { const g = WFQ.botG, show = on && !(S.ev.bottle >= 3) && !isNight() && far(BOT.x, BOT.z) < 120; g.visible = show;
+      if (show) { g.position.set(BOT.x, .035 + Math.sin(TG * 1.7) * .02, BOT.z); g.rotation.set(0, TG * .25, 1.35 + Math.sin(TG * 1.1) * .12); g.scale.setScalar(1.25); g.glow.visible = true; g.glow.material.opacity = .32 + Math.sin(TG * 3) * .12; } }
+    { const g = WFQ.keepG, K = WFQ.KEEP, show = on && S.ev.bottle >= 3 && far(K[0], K[2]) < 60; g.visible = show; if (show) { g.position.set(K[0], K[1], K[2]); g.scale.setScalar(1.3); } }
+    for (const t of WFQ.tix) { t.g.visible = t.on && on; if (t.g.visible) { t.g.position.set(t.x, t.y, t.z); beat(t.g, t.ph); t.m.position.set(Math.sin(TG * 1.3 + t.ph) * .12, .7 + Math.sin(TG * 2.4 + t.ph) * .14, 0); t.m.rotation.set(Math.sin(TG * 3 + t.ph) * .5, TG * 1.5 + t.ph, Math.sin(TG * 2.2 + t.ph) * .4); } }
+    if (!(G && G.id === 'hat')) { WFQ.hatG.visible = false; WFQ.hatMk.visible = false; }
+  });
+}
+/* ---------- DOCK STREET PARADE (Part 4 of Justin's "Do it all"): on the lawn across Dock Street from the park, between Fifth and Eighth, three buildings to walk into:
+   Rowe & Sons the butcher, the Savings Bank, and the Dockside Hotel, whose roof terrace is up an iron stair in the yard beside it (the first roof a dog can get on to).
+   The rail yard's EAST SIDINGS sign shows down the alley between the bank and the hotel. Each is a room like the firehouse and the post office: the storeys above are put away while you are inside. ---------- */
+const DT = { rooms: ["bank", "butcher", "hotel"], x0: 271.5, x1: 320.5, z0: 44, z1: 49.8, d: 999, tick: [], folk: [], plates: [], hands: null, rowe: null, abara: null, bea: null, okoro: null, R: {}, scope: { x: 301.9, z: 49.05 }, yard: { a: 311.4, b: 319.6, XA: 313.2, XB: 318.4, A: [48.2, 49.5], B: [46.7, 48] } };
+DT.floorM = std({ vertexColors: true, roughness: .75 }); DT.stone = seeThrough(std({ map: FAC.stone.map, vertexColors: true, roughness: .9 }));
+const dsol = (bt, hex, w, h, d, x, y, z, rx, ry, rz) => bt.add(RT.solid, boxG, mtx(x, y, z, w, h, d, rx || 0, ry || 0, rz || 0), 1, 1, C(hex));
+// somebody who stands in one place on the parade, at any height, turns to look at you and has things to say
+function dtPerson(name, x, y, z, face, look, pitch) {
+  const m = buildPerson(Object.assign({ name }, look)); m.g.userData.dyn = true; m.g.visible = false; scene.add(m.g); shadows(m.g);
+  const e = { name, g: m.g, legs: m.legs, arms: m.arms, tag: mkTag(name), hh: look.h || 1, x, y, z, h: face, h0: face, t: 0, up: 0, sayT: 0 }; e.voice = () => { const sp = spat(e); if (sp.vol > .02) SND.talk(pitch || 230, false, sp.vol, sp.pan); };
+  DT.tick.push(dt => { const here = DT.d < 75 && S.started && !S.pound && !S.vet; e.g.visible = here; if (!here) { e.tag.el.style.display = 'none'; return; }
+    e.t += dt; if (e.up > 0) e.up -= dt; const pd = Math.hypot(P.x - e.x, P.z - e.z), same = Math.abs(P.y - e.y) < 2.5; e.h = turnToward(e.h, pd < 8 && same ? Math.atan2(P.x - e.x, P.z - e.z) : e.h0, 5 * dt); e.g.position.set(e.x, e.y, e.z); e.g.rotation.set(0, e.h, 0);
+    const k = Math.min(1, 10 * dt), a = e.up > 0 ? -2.6 : 0; e.arms[0].rotation.x += (a - e.arms[0].rotation.x) * k; e.arms[1].rotation.x += ((e.up > 0 ? -.4 : 0) - e.arms[1].rotation.x) * k; updTag(e, e.x, e.y + 2 * e.hh, e.z, pd < 8 && same, dt); });
+  solid(x - .22, x + .22, z - .22, z + .22, y + 1.7, y > 1 ? { lo: y } : undefined); DT.folk.push(e); return e;
+}
+// the shell of one building: four walls with a doorway in the street side, a floor, a ceiling, the storeys above with a window to every bay front and back, a cornice, a flat roof and a parapet
+function dtShell(o) {
+  const x0 = o.x0, x1 = o.x1, z0 = DT.z0, z1 = DT.z1, t = .3, GH = o.GH, room = wfRoom(o.name, x0, x1, z0, z1, GH), b = new Batch(), u = new Batch(), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, wd = x1 - x0, dp = z1 - z0, H = GH + o.floors * o.FH;
+  wfWall(b, o.mat, o.tint, x0, z0, x1, z0, 0, GH, t, [o.door]); wfWall(b, o.mat, o.tint, x0, z1, x1, z1, 0, GH, t); wfWall(b, o.mat, o.tint, x0, z0, x0, z1, 0, GH, t); wfWall(b, o.mat, o.tint, x1, z0, x1, z1, 0, GH, t);
+  b.add(DT.floorM, boxG, mtx(xm, .03, zm, wd - .3, .06, dp - .3), 1, 1, C(o.floor));      // never melts away for the camera: there is a lawn under it
+  plat(x0, x1, z0, z1, .06);
+  { const dx = x0 + (o.door[0] + o.door[1]) / 2, dw = o.door[1] - o.door[0], dh = o.door[2]; for (const [a, c] of [[x0 - .07, x0 + o.door[0]], [x0 + o.door[1], x1 + .07]]) dsol(b, o.trim, c - a, .42, .4, (a + c) / 2, .21, z0);      // a plinth along the street, either side of the doorway
+    for (const q of [-1, 1]) dsol(b, o.frame, .16, dh + .1, .42, dx + q * (dw / 2 + .06), dh / 2 + .05, z0); dsol(b, o.frame, dw + .28, .18, .42, dx, dh + .09, z0); }
+  dsol(u, 0xe9e2d2, wd - .32, .1, dp - .32, xm, GH + .05, zm);                                         // the ceiling
+  for (let k = 0; k < o.floors; k++) { const ya = GH + k * o.FH + (k ? 0 : .1), yb = GH + (k + 1) * o.FH - (k === o.floors - 1 ? .12 : 0);
+    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]]) wfWall(u, o.mat, o.tint2 || o.tint, ax, az, bx, bz, ya, yb, t, null, false);
+    const n = Math.max(2, Math.round(wd / 2.7)), yc = GH + k * o.FH + o.FH * .5;
+    for (let i = 0; i < n; i++) { const x = x0 + (i + .5) * wd / n; if (o.skip && o.skip(k, x)) continue; for (const z of [z0, z1]) { dsol(u, o.trim, 1.5, 1.8, .36, x, yc, z); u.add(M.glass, boxG, mtx(x, yc, z, 1.24, 1.54, .4)); dsol(u, o.trim, .06, 1.54, .42, x, yc, z); dsol(u, o.trim, 1.24, .06, .42, x, yc + .12, z); dsol(u, o.trim, 1.7, .12, .5, x, yc - .96, z); } }
+    dsol(u, o.trim, wd + .2, .16, dp + .2, xm, GH + k * o.FH + .08, zm); }
+  dsol(u, o.trim, wd + .5, .3, dp + .5, xm, H - .27, zm); dsol(u, o.roof || 0x4a4d53, wd - .1, .12, dp - .1, xm, H - .06, zm);      // the cornice, and the roof at H exactly
+  const ph = o.parapet || .6; for (const [w, d, x, z] of [[wd + .1, .26, xm, z0 + .08], [wd + .1, .26, xm, z1 - .08], [.26, dp - .3, x0 + .08, zm]].concat(o.gap ? [[.26, o.gap[0] - z0 - .2, x1 - .08, (z0 + .2 + o.gap[0]) / 2], [.26, z1 - .2 - o.gap[1], x1 - .08, (z1 - .2 + o.gap[1]) / 2]] : [[.26, dp - .3, x1 - .08, zm]])) if (d > .05 && w > .05) { u.add(o.mat, boxG, mtx(x, H + ph / 2, z, w, ph, d), Math.max(w, d) / 2, ph, o.tint2 || o.tint); dsol(u, o.trim, w + .08, .08, d + .08, x, H + ph + .04, z); }
+  return { room, b, u, x0, x1, z0, z1, xm, zm, wd, dp, GH, H, t, done() { b.build(room.base); u.build(room.top); shadows(room.base); shadows(room.top); } };
+}
+// a shop window let into the street wall: a painted frame, glass, a bar or two across it and a sill
+const dtWindow = (b, col, x, y, w, h, z, bars) => { dsol(b, col, w + .3, h + .3, .36, x, y, z); b.add(M.glass, boxG, mtx(x, y, z, w, h, .4)); for (let k = 1; k <= (bars || 0); k++) dsol(b, col, .07, h, .42, x - w / 2 + k * w / ((bars || 0) + 1), y, z); dsol(b, 0xe9e2d2, w + .5, .14, .46, x, y - h / 2 - .2, z); };
+// a lantern on the wall by a door
+const dtLight = (b, par, x, y, z) => { dsol(b, 0x23262a, .2, .3, .2, x, y + .08, z); b.add(M.lamp, boxG, mtx(x, y, z, .15, .2, .15)); const s = new T.Sprite(lampGlowM); s.scale.set(2.4, 2.4, 1); s.position.set(x, y, z - .12); par.add(s); };
+{
+  const z0 = DT.z0, z1 = DT.z1, G = new Batch(), CREAM = 0xe9e2d2, BRASS = 0xc9a84c, IRON = 0x23262a, WOOD = 0x6b4f33, DARK = 0x4a3526;
+  // ---- the ground: a pavement along the street, paving in the two alleys and the stair yard, three lamps
+  G.add(M.conc, boxG, mtx(296, .05, 43.12, 49, .1, 2.24), 24, 1); plat(DT.x0, DT.x1, 42, 44, .1);       // right up to the asphalt: a strip of lawn left between them grows grass through the kerb
+  for (const [a, c] of [[282.6, 285.2], [293.9, 298.1], [311.4, 319.6]]) G.add(M.conc, boxG, mtx((a + c) / 2, .022, (z0 + z1) / 2 + .05, c - a, .044, z1 - z0 + .1), (c - a) / 2, 3);
+  for (const x of [283.9, 296, 312.2]) wfLamp(G, x, 42.3, 3.5);
+  G.build(WF.g);
+
+  // ================= ROWE & SONS, FAMILY BUTCHERS =================
+  { const RED = 0x8f2019, K = dtShell({ name: 'butcher', x0: 272.8, x1: 282.6, GH: 3.7, floors: 1, FH: 3, mat: WFM.brick, tint: wfTint(0xcfc8b6), tint2: wfTint(0x9a4a38), trim: CREAM, frame: RED, floor: 0xd8d0bc, door: [6.9, 8.5, 2.35] }), { b, u, room, x0, x1, xm, GH } = K;
+    DT.R.butcher = K; dsol(b, RED, 6.9, .16, .34, x0 + 3.42, .84, z0);
+    dtWindow(b, RED, 275.9, 1.85, 4.6, 1.9, z0, 2);
+    for (let k = 0; k < 9; k++) dsol(b, k % 2 ? 0xf3efe6 : RED, .56, .05, 1.2, 275.9 - 2.24 + k * .56, 3.02, z0 - .62, .42, 0, 0); dsol(b, RED, 5.04, .2, .05, 275.9, 2.72, z0 - 1.14);
+    wfBoard('ROWE & SONS', 'family butchers', 3.5, .62, 280.5, 3.2, z0 - .17, PI, '#7a1f1a', '#f6ecd2', room.base); dtLight(b, room.base, 279.35, 2.75, z0 - .3);
+    // in the window: a marble slab of chops, and hams and strings of sausages on a rail
+    dsol(b, 0xf1eee6, 4.4, .08, .6, 275.9, .98, z0 + .5); dsol(b, 0xcfc8b6, 4.4, .9, .56, 275.9, .49, z0 + .5); solid(273.7, 278.1, z0 + .15, z0 + .8, 1.02);
+    for (let k = 0; k < 7; k++) b.c([0xa83a32, 0xc96a5a, 0x8f2a26, 0xd98a7a][k % 4], boxG, mtx(274.1 + k * .6, 1.06, z0 + .5, .42, .09, .36, 0, k * .4, 0));
+    wfBar(b, 0x9aa0a7, 273.8, 2.55, z0 + .42, 278, 2.55, z0 + .42, .03);
+    for (let k = 0; k < 8; k++) { const x = 274 + k * .55; if (k % 3 === 1) { b.c(0x9a5a44, sphLo, mtx(x, 2.15, z0 + .42, .15, .3, .13)); b.c(0xe6d2b0, cylGeo(1, 1, 6), mtx(x, 2.47, z0 + .42, .02, .14, .02)); } else for (let j = 0; j < 4; j++) b.c(j % 2 ? 0xb5533c : 0xc4664a, cylGeo(1, 1, 7), mtx(x + Math.sin(j * 2.1) * .03, 2.42 - j * .15, z0 + .42, .04, .15, .04)); }
+    // inside: the counter with its glass front, the block, the cold room door, the board with today's prices
+    for (let x = x0 + .75; x < x1; x += .75) dsol(b, 0xb8b09c, .02, .006, z1 - z0 - .4, x, .063, K.zm); for (let z = z0 + .75; z < z1; z += .75) dsol(b, 0xb8b09c, x1 - x0 - .4, .006, .02, xm, .063, z);
+    const cz = 47.85, cx = 276.4; dsol(b, 0xe9e4d8, 5.8, .95, .76, cx, .5, cz); dsol(b, 0xf6f3ec, 5.9, .06, .86, cx, 1.0, cz); dsol(b, RED, 5.8, .1, .03, cx, .6, cz - .39); b.add(M.glass, boxG, mtx(cx - .5, 1.27, cz - .36, 4.6, .48, .04)); dsol(b, 0xc9ced3, 4.7, .04, .3, cx - .5, 1.52, cz - .24); solid(cx - 2.9, cx + 2.9, cz - .4, cz + .4, 1.05);
+    for (let k = 0; k < 8; k++) { b.c(0xdcdfe2, boxG, mtx(274.15 + k * .56, 1.05, cz - .12, .5, .04, .4)); b.c([0x9c2f2a, 0xc45a4c, 0xd9938a, 0x7a2420, 0xb5533c][k % 5], boxG, mtx(274.15 + k * .56, 1.1, cz - .12, .4, .07, .3, 0, k * .7, 0)); }
+    b.c(0xc9ced3, boxG, mtx(278.75, 1.1, cz + .05, .36, .14, .3)); b.c(0xf6f3ec, cylGeo(1, 1, 14), mtx(278.75, 1.24, cz + .05, .17, .02, .17)); b.c(BRASS, sphLo, mtx(278.2, 1.08, cz - .2, .07, .06, .07));
+    { const bx = 280.9, bz = 47.7; b.c(0xa07a4a, boxG, mtx(bx, .42, bz, .8, .84, .8)); b.c(0x8a6a3e, boxG, mtx(bx, .85, bz, .84, .03, .84)); b.c(0xc9ced3, boxG, mtx(bx + .08, .9, bz, .3, .02, .13, 0, .5, 0)); b.c(DARK, boxG, mtx(bx - .14, .9, bz - .1, .16, .03, .04, 0, .5, 0)); solid(bx - .42, bx + .42, bz - .42, bz + .42, .88); }
+    dsol(b, 0xc9ced3, 1.2, 2.3, .08, 281.3, 1.21, z1 - .2); dsol(b, 0x8a8f96, .08, .34, .06, 280.85, 1.25, z1 - .27); b.c(0xd8402f, sphLo, mtx(281.3, 2.5, z1 - .22, .05, .05, .05));
+    wfBar(b, 0x9aa0a7, 273.3, 2.6, z1 - .5, 279.4, 2.6, z1 - .5, .03); for (let k = 0; k < 9; k++) { const x = 273.6 + k * .68; b.c(k % 2 ? 0x9a5a44 : 0x8a4a3a, sphLo, mtx(x, 2.2, z1 - .5, .16, .32, .14)); b.c(0xe6d2b0, cylGeo(1, 1, 6), mtx(x, 2.52, z1 - .5, .02, .14, .02)); }
+    wfBoard('TODAY', 'marrow bones · best sausages', 1.9, .8, 274.6, 1.75, z1 - .17, PI, '#20262b', '#f2ecdc', room.base);
+    u.add(M.lamp, boxG, mtx(xm, GH - .02, K.zm, 4, .05, .3)); K.done();
+    DT.rowe = dtPerson('Mr. Rowe', 276.4, .06, 48.95, PI, { shirt: 0xf3efe6, pants: 0x2f3a4a, skin: 0xe0b08c, hair: 0x8a8a86, style: 'balding', apron: true, wide: 1.15, h: 1.02, mood: 1 }, 150);
+  }
+
+  // ================= THE SAVINGS BANK =================
+  { const ST = C(0xd9d3c4).multiplyScalar(1.25), SH = 0xcfc8b8, K = dtShell({ name: 'bank', x0: 285.2, x1: 293.9, GH: 3.9, floors: 1, FH: 3.3, mat: DT.stone, tint: ST, trim: SH, frame: 0x3a3d42, floor: 0xe6dfd0, door: [3.55, 5.15, 2.7], skip: (k, x) => Math.abs(x - 289.55) < 1.2 }), { b, u, room, x0, x1, xm, GH } = K, dx = 289.55;
+    DT.R.bank = K;
+    for (const q of [-1, 1]) { const x = dx + q * 1.25, z = z0 - .5; b.add(DT.stone, cylGeo(1, 1, 16), mtx(x, 1.9, z, .25, 3.3, .25), 1, 2, ST); dsol(b, SH, .7, .25, .7, x, .225, z); dsol(b, SH, .66, .2, .66, x, 3.62, z); solid(x - .28, x + .28, z - .28, z + .28, 3.7); }
+    b.add(DT.stone, boxG, mtx(dx, 3.97, z0 - .42, 3.7, .5, 1.0), 2, .5, ST); b.add(DT.stone, cylGeo(1, 1, 3), mtx(dx, 4.22 + .3, z0 - .42, 4.1 / 1.732, .9, .6, -PI / 2, 0, 0), 1, 1, ST);
+    wfBoard('SAVINGS BANK', null, 3.2, .36, dx, 3.97, z0 - .93, PI, '#d6cfbf', '#3a3d42', room.base);
+    for (const x of [286.65, 292.45]) { dtWindow(b, 0x3a3d42, x, 2.0, 1.2, 2.1, z0, 0); for (let k = 0; k < 4; k++) dsol(b, IRON, .04, 2.1, .04, x - .45 + k * .3, 2.0, z0 - .24); }
+    wfBoard('EST. 1888', null, .5, .2, 291.38, 1.6, z0 - .17, PI, '#b89a4a', '#2b2a22', room.base); dtLight(b, room.base, 287.9, 2.9, z0 - .3); dtLight(b, room.base, 291.2, 2.9, z0 - .3);
+    // the clock over the door keeps the town's time: first light is six in the morning, dusk is six at night
+    { const cy = GH + 2.1, cz2 = z0 - .2, g = new T.Group(); g.userData.dyn = true; u.c(0x3a3d42, cylGeo(1, 1, 28), mtx(dx, cy, cz2 + .02, .7, .1, .7, PI / 2, 0, 0)); u.c(0xf6f3ec, cylGeo(1, 1, 28), mtx(dx, cy, cz2 - .02, .61, .1, .61, PI / 2, 0, 0));
+      for (let k = 0; k < 12; k++) { const a = k / 12 * 6.2832; u.c(0x2b2d30, boxG, mtx(dx - Math.sin(a) * .51, cy + Math.cos(a) * .51, cz2 - .075, k % 3 ? .03 : .05, k % 3 ? .09 : .14, .01, 0, 0, a)); }
+      const hand = (w, L) => { const p = new T.Group(), m = new T.Mesh(boxG, new T.MeshBasicMaterial({ color: 0x1b1d20 })); m.scale.set(w, L, .02); m.position.y = L / 2 - .06; p.add(m); p.position.set(dx, cy, cz2 - .09); g.add(p); return p; };
+      DT.hands = [hand(.06, .34), hand(.04, .5)]; u.c(BRASS, cylGeo(1, 1, 10), mtx(dx, cy, cz2 - .1, .05, .04, .05, PI / 2, 0, 0)); room.top.add(g); }
+    // inside: a marble floor, the counter and its brass grille, the vault door, a writing shelf, and six brass plates let into the floor
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) dsol(b, 0x5a5d63, .3, .006, .3, x0 + 1 + i * 1.35 + (j % 2) * .67, .063, z0 + .9 + j * 1.3, 0, PI / 4, 0);
+    const cz = 48.3, cx = 288.5; dsol(b, DARK, 5.2, 1.1, .7, cx, .58, cz); dsol(b, 0xe9e4d8, 5.3, .06, .8, cx, 1.16, cz); dsol(b, BRASS, 5.2, .05, .04, cx, .3, cz - .36); solid(cx - 2.6, cx + 2.6, cz - .36, cz + .36, 1.2);
+    for (let k = 0; k <= 13; k++) if (k % 7 !== 3) dsol(b, BRASS, .03, .9, .03, cx - 2.55 + k * .392, 1.64, cz - .2); dsol(b, BRASS, 5.2, .05, .05, cx, 2.1, cz - .2); for (const q of [-1, 1]) { dsol(b, BRASS, 1.1, .05, .05, cx + q * 1.37 - .2, 1.5, cz - .2); }
+    b.c(0x2f6b4a, cylGeo(.7, 1, 10), mtx(cx + 1.9, 1.52, cz + .1, .16, .1, .16)); b.c(BRASS, cylGeo(1, 1, 8), mtx(cx + 1.9, 1.33, cz + .1, .02, .3, .02)); b.c(BRASS, sphLo, mtx(cx + 2.3, 1.24, cz - .15, .07, .06, .07));
+    { const vx = x1 - .2, vy = 1.5, vz = 46.9; b.c(0x3a3d42, cylGeo(1, 1, 24), mtx(vx + .02, vy, vz, 1.32, .12, 1.32, 0, 0, PI / 2)); b.c(0xaeb3b9, cylGeo(1, 1, 24), mtx(vx - .1, vy, vz, 1.1, .22, 1.1, 0, 0, PI / 2)); b.c(0x8a8f96, cylGeo(1, 1, 24), mtx(vx - .22, vy, vz, .82, .06, .82, 0, 0, PI / 2));
+      b.c(BRASS, cylGeo(1, 1, 12), mtx(vx - .3, vy, vz, .16, .12, .16, 0, 0, PI / 2)); for (let k = 0; k < 5; k++) { const a = k / 5 * 6.2832; b.c(0xc9ced3, boxG, mtx(vx - .3, vy + Math.cos(a) * .3, vz + Math.sin(a) * .3, .05, .6, .05, a, 0, 0)); }
+      for (const q of [-.55, .55]) b.c(0x6b7078, boxG, mtx(vx - .16, vy + q, vz + 1.12, .2, .3, .16)); }
+    { const sx = x0 + .5, sz = 45.6; dsol(b, DARK, .6, .06, 2.2, sx, 1.02, sz); for (const q of [-.9, .9]) dsol(b, DARK, .5, .07, .07, sx, .72, sz + q, 0, 0, .6); b.c(0xf3efe6, boxG, mtx(sx, 1.06, sz - .4, .26, .01, .18, 0, .3, 0)); b.c(0x2f6b4a, cylGeo(.7, 1, 10), mtx(sx, 1.36, sz + .7, .14, .09, .14)); b.c(BRASS, cylGeo(1, 1, 8), mtx(sx, 1.2, sz + .7, .018, .3, .018)); solid(sx - .3, sx + .3, sz - 1.1, sz + 1.1, 1.05); }
+    { const px = x1 - .75, pz = z0 + .75; b.c(0x8a5a3a, cylGeo(1, .8, 10), mtx(px, .28, pz, .28, .5, .28)); for (let k = 0; k < 6; k++) b.c(k % 2 ? 0x3f7a4a : 0x4f8a55, coneG, mtx(px + Math.cos(k * 1.05) * .22, 1.05, pz + Math.sin(k * 1.05) * .22, .12, 1.1, .3, Math.sin(k * 1.05) * .5, 0, -Math.cos(k * 1.05) * .5)); solid(px - .3, px + .3, pz - .3, pz + .3, .6); }
+    u.add(M.lamp, boxG, mtx(xm, GH - .02, K.zm, 3.4, .05, .3)); K.done();
+    for (let k = 0; k < 6; k++) { const x = 287.2 + (k % 3) * 1.7, z = 45.5 + (k > 2 ? 1.5 : 0), mat = new T.MeshStandardMaterial({ color: C(0xb89a4a), roughness: .35, metalness: .7, emissive: C(0xffc24a), emissiveIntensity: 0 }), m = new T.Mesh(boxG, mat); m.scale.set(.9, .03, .9); m.position.set(x, .078, z); m.receiveShadow = true; room.base.add(m);
+      const q = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: C(0xffd27a), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })); q.scale.set(1.9, 1.9, 1); q.position.set(x, .5, z); room.base.add(q); DT.plates.push({ x, z, m, q, lit: 0, col: 0 }); }
+    DT.abara = dtPerson('Mrs. Abara', 288.5, .06, 49.05, PI, { shirt: 0x2f3a4a, pants: 0x23262a, skin: 0x8a5a3c, hair: 0x1c1612, style: 'bun', top: 'jacket', jacket: 0x2b3a55, glasses: true, h: .97, mood: 1 }, 300);
+  }
+
+  // ================= THE DOCKSIDE HOTEL =================
+  { const TAN = wfTint(0xa8845a), GRN = 0x23463a, BUR = 0x6f1c26, Y = DT.yard, K = dtShell({ name: 'hotel', x0: 298.1, x1: 311.4, GH: 3.7, floors: 2, FH: 3.1, mat: WFM.brick, tint: TAN, trim: CREAM, frame: GRN, floor: 0x7a5a3a, door: [5.85, 7.65, 2.6], parapet: .9, gap: Y.A, roof: 0x8a7352, skip: (k, x) => x > 309.5 }), { b, u, room, x0, x1, xm, GH, H } = K, dx = 304.85;
+    DT.R.hotel = K; DT.roof = H;
+    for (const x of [300.6, 309.1]) dtWindow(b, GRN, x, 1.85, 2.8, 1.9, z0, 1);
+    dsol(b, BUR, 3.3, .16, 1.72, dx, 2.98, z0 - .9); dsol(b, BRASS, 3.34, .07, .05, dx, 2.88, z0 - 1.76); for (const q of [-1, 1]) { b.c(BRASS, cylGeo(1, 1, 8), mtx(dx + q * 1.5, 1.5, z0 - 1.62, .045, 2.9, .045)); solid(dx + q * 1.5 - .07, dx + q * 1.5 + .07, z0 - 1.69, z0 - 1.55, 2.9); dsol(b, BUR, .05, .34, 1.72, dx + q * 1.63, 2.76, z0 - .9); }
+    dsol(b, 0x8f2430, 1.9, .012, 1.76, dx, .107, z0 - .9); wfBoard('THE DOCKSIDE HOTEL', 'rooms · roof terrace', 6.2, .56, dx, 3.36, z0 - .17, PI, '#1d3a30', '#e9d9a8', room.base);
+    for (const q of [-1, 1]) { const x = dx + q * 1.75, z = z0 - .5; b.c(0x8a5a3a, cylGeo(1, .8, 10), mtx(x, .36, z, .28, .52, .28)); b.c(0x3f7a4a, sphLo, mtx(x, 1.0, z, .4, .5, .4)); b.c(0x4f8a55, sphLo, mtx(x + .06, 1.42, z, .28, .34, .28)); solid(x - .3, x + .3, z - .3, z + .3, 1.5); dtLight(b, room.base, dx + q * 1.2, 2.5, z0 - .3); }
+    'HOTEL'.split('').forEach((c, k) => wfBoard(c, null, .56, .56, x1 - .75, H - 1.5 - k * .64, z0 - .2, PI, '#1d3a30', '#e9d9a8', room.top)); dsol(u, GRN, .76, 3.5, .08, x1 - .75, H - 2.78, z0 - .16);
+    // inside: the desk and its bell, the key rack, the lift, a sofa by the window, a luggage trolley, two palms and a long red rug
+    for (let x = x0 + .6; x < x1; x += .6) dsol(b, 0x664a2e, .02, .006, z1 - z0 - .4, x, .063, K.zm);
+    dsol(b, 0x5a1a22, 2.4, .02, 4.2, dx, .07, K.zm); dsol(b, 0xc9a84c, 2.2, .022, 4, dx, .07, K.zm); dsol(b, 0x7a1f2a, 1.95, .024, 3.75, dx, .07, K.zm);
+    const cz = 48.3, cx = 301.2; dsol(b, DARK, 4.2, 1.1, .75, cx, .58, cz); dsol(b, 0x2f4a3a, 4.3, .06, .85, cx, 1.16, cz); dsol(b, BRASS, 4.2, .05, .04, cx, .92, cz - .385); solid(cx - 2.1, cx + 2.1, cz - .4, cz + .4, 1.2);
+    b.c(BRASS, cylGeo(.2, 1, 12), mtx(cx + 1.2, 1.26, cz - .12, .13, .12, .13)); b.c(0x2b2d30, cylGeo(1, 1, 12), mtx(cx + 1.2, 1.2, cz - .12, .15, .02, .15)); b.c(0xf3efe6, boxG, mtx(cx - .9, 1.21, cz - .05, .5, .03, .36, 0, .15, 0)); b.c(0x8f2430, boxG, mtx(cx - .9, 1.2, cz - .05, .54, .02, .4, 0, .15, 0));
+    dsol(b, DARK, 2.6, 1.3, .1, cx, 2.0, z1 - .22); for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) { b.c(0x3a2a1c, boxG, mtx(cx - 1.12 + k * .32, 1.62 + r * .38, z1 - .29, .26, .3, .03)); if ((k * 3 + r) % 4) b.c(BRASS, boxG, mtx(cx - 1.12 + k * .32, 1.58 + r * .38, z1 - .31, .03, .12, .01)); }
+    { const lx = 307.4; dsol(b, DARK, 2.2, 2.6, .08, lx, 1.3, z1 - .2); for (const q of [-1, 1]) dsol(b, BRASS, .95, 2.25, .05, lx + q * .49, 1.16, z1 - .26); dsol(b, 0x2b2d30, 1.0, .22, .05, lx, 2.42, z1 - .26); for (let k = 0; k < 4; k++) b.c(k === 0 ? 0xffc24a : 0x6b7078, sphLo, mtx(lx - .3 + k * .2, 2.42, z1 - .29, .04, .04, .02)); }
+    { const sx = x1 - .75, sz = 46.9; dsol(b, 0x2f4a3a, .8, .42, 2.3, sx, .32, sz); dsol(b, 0x2f4a3a, .22, .7, 2.3, sx + .3, .7, sz); for (const q of [-1, 1]) dsol(b, 0x2f4a3a, .8, .58, .2, sx, .42, sz + q * 1.1); solid(sx - .45, sx + .45, sz - 1.2, sz + 1.2, .6);
+      b.c(DARK, cylGeo(1, 1, 14), mtx(sx - 1.35, .42, sz, .45, .05, .45)); b.c(DARK, cylGeo(1, 1, 8), mtx(sx - 1.35, .2, sz, .06, .4, .06)); b.c(0xf3efe6, boxG, mtx(sx - 1.35, .46, sz, .4, .02, .3, 0, .4, 0)); solid(sx - 1.75, sx - .95, sz - .4, sz + .4, .46); }
+    { const tx = 307.3, tz = 45.4; dsol(b, 0x8f2430, 1.3, .06, .7, tx, .22, tz); for (const [ox, oz] of [[-.6, -.3], [.6, -.3], [-.6, .3], [.6, .3]]) { b.c(BRASS, cylGeo(1, 1, 8), mtx(tx + ox, .95, tz + oz, .025, 1.5, .025)); b.c(0x2b2d30, cylGeo(1, 1, 10), mtx(tx + ox, .08, tz + oz, .07, .05, .07, PI / 2, 0, 0)); }
+      for (const oz of [-.3, .3]) wfBar(b, BRASS, tx - .6, 1.7, tz + oz, tx + .6, 1.7, tz + oz, .025); b.c(0x7a5a3a, boxG, mtx(tx - .2, .46, tz, .7, .42, .5)); b.c(0x2f4a6b, boxG, mtx(tx + .32, .4, tz + .05, .34, .3, .46)); b.c(0x3f6b4a, boxG, mtx(tx - .2, .78, tz, .5, .2, .4, 0, .2, 0)); solid(tx - .68, tx + .68, tz - .4, tz + .4, 1.0); }
+    for (const [px, pz] of [[x0 + .75, z0 + .75], [309.2, z1 - .7]]) { b.c(0x8a5a3a, cylGeo(1, .8, 10), mtx(px, .28, pz, .28, .5, .28)); for (let k = 0; k < 7; k++) b.c(k % 2 ? 0x3f7a4a : 0x4f8a55, coneG, mtx(px + Math.cos(k * .9) * .26, 1.15, pz + Math.sin(k * .9) * .26, .12, 1.3, .32, Math.sin(k * .9) * .55, 0, -Math.cos(k * .9) * .55)); solid(px - .3, px + .3, pz - .3, pz + .3, .6); }
+    for (const x of [x0 + 5.3, x1 - 1.6]) { b.add(M.lamp, boxG, mtx(x, 2.5, z1 - .22, .16, .26, .1)); dsol(b, BRASS, .22, .06, .14, x, 2.34, z1 - .22); }
+    u.add(M.lamp, boxG, mtx(xm, GH - .02, K.zm, 5, .05, .3));
+    // ---- the roof terrace: boards, loungers, two parasols, planters, a string of lights, and a telescope in the corner
+    plat(x0, x1, z0, z1, H); u.add(WFM.deck, boxG, mtx(xm, H + .004, K.zm, x1 - x0 - .5, .012, z1 - z0 - .5), 6, 3);
+    for (const [a, c2, c, d] of [[x0 - .05, x1 + .05, z0 - .05, z0 + .22], [x0 - .05, x1 + .05, z1 - .22, z1 + .05], [x0 - .05, x0 + .22, z0, z1], [x1 - .22, x1 + .05, z0, Y.A[0] - .05]]) solid(a, c2, c, d, H + .95, { lo: H });
+    for (const [lx, col] of [[300.3, 0x2f7fb8], [302.3, 0xf0b63a], [306.9, 0xd9412f], [308.9, 0x2f7fb8]]) { const lz = 45.9; dsol(u, 0xf3efe6, .62, .06, 1.9, lx, H + .36, lz); for (const [ox, oz] of [[-.26, -.85], [.26, -.85], [-.26, .85], [.26, .85]]) dsol(u, 0xf3efe6, .05, .34, .05, lx + ox, H + .17, lz + oz); dsol(u, 0xf3efe6, .62, .06, .8, lx, H + .62, lz + 1.18, -.75, 0, 0);
+      for (let k = 0; k < 5; k++) dsol(u, k % 2 ? 0xf6f3ec : col, .56, .05, .34, lx, H + .41, lz - .68 + k * .34); dsol(u, col, .56, .05, .7, lx, H + .66, lz + 1.16, -.75, 0, 0); solid(lx - .32, lx + .32, lz - .95, lz + 1.4, H + .42, { lo: H }); }
+    for (const [px, col] of [[301.3, 0xf0b63a], [307.9, 0x2f7fb8]]) { const pz = 44.95; u.c(0xe8e4da, cylGeo(1, 1, 6), mtx(px, H + .98, pz, .035, 1.96, .035)); u.c(col, coneG, mtx(px, H + 1.86, pz, 1.06, .36, 1.06)); u.c(0xfff4d6, cylGeo(1, 1, 16), mtx(px, H + 1.68, pz, 1.08, .03, 1.08));      // small, low and at the street side: a big one hid you from the camera
+      u.c(0x8a8f96, cylGeo(1, 1, 10), mtx(px, H + .06, pz, .26, .08, .26)); solid(px - .06, px + .06, pz - .06, pz + .06, H + 1.9, { lo: H }); }
+    for (const px of [299.6, 303.3, 306.4, 309.9]) { dsol(u, WOOD, 1.7, .45, .46, px, H + .225, z0 + .56); for (let k = 0; k < 4; k++) u.c(k % 2 ? 0x3f7a4a : 0x4f8a55, sphLo, mtx(px - .6 + k * .4, H + .62, z0 + .56, .3, .28 + (k % 2) * .08, .26)); if (px > 303) for (let k = 0; k < 3; k++) u.c([0xd9412f, 0xf0b63a, 0xf3efe6][k], sphLo, mtx(px - .5 + k * .5, H + .82, z0 + .5, .08, .08, .08)); solid(px - .86, px + .86, z0 + .3, z0 + .82, H + .5, { lo: H }); }
+    { const P4 = [[x0 + .4, z0 + .4], [x1 - .4, z0 + .4], [x1 - .4, 47.9], [x0 + .4, z1 - .4]], top = H + 2.7; for (const [px, pz] of P4) u.c(0x3a3d42, cylGeo(1, 1, 6), mtx(px, H + 1.35, pz, .03, 2.7, .03));
+      for (let k = 0; k < 4; k++) { const [ax, az] = P4[k], [bx, bz] = P4[(k + 1) % 4], L = Math.hypot(bx - ax, bz - az), n = Math.round(L / .75); for (let j = 0; j <= n; j++) { const f = j / n, sag = Math.sin(f * PI) * Math.min(.5, L * .05), x = lerp(ax, bx, f), z = lerp(az, bz, f); if (j < n) { const f2 = (j + 1) / n; wfBar(u, 0x2b2d30, x, top - sag, z, lerp(ax, bx, f2), top - Math.sin(f2 * PI) * Math.min(.5, L * .05), lerp(az, bz, f2), .012); } if (j > 0 && j < n) u.add(M.lamp, sphLo, mtx(x, top - sag - .06, z, .055, .07, .055)); } }
+      for (const [gx, gz] of [[xm, z0 + .4], [xm, z1 - .4], [x0 + .4, K.zm], [x1 - .4, 46]]) { const s = new T.Sprite(lampGlowM); s.scale.set(4.2, 4.2, 1); s.position.set(gx, top - .4, gz); room.top.add(s); } }
+    { const tx = DT.scope.x, tz = DT.scope.z, ty = H + 1.2; for (let k = 0; k < 3; k++) { const a = k * 2.094 + .5; wfBar(u, 0x3a3d42, tx, ty, tz, tx + Math.cos(a) * .42, H + .02, tz + Math.sin(a) * .42, .03); } u.c(BRASS, cylGeo(.8, 1, 12), mtx(tx + .16, ty + .1, tz + .16, .065, .95, .065, 1.25, PI / 4, 0)); u.c(0x2b2d30, cylGeo(1, 1, 12), mtx(tx + .47, ty + .26, tz + .47, .08, .1, .08, 1.25, PI / 4, 0)); u.c(0x2b2d30, sphLo, mtx(tx, ty, tz, .07, .07, .07)); solid(tx - .2, tx + .2, tz - .2, tz + .2, H + 1.3, { lo: H }); }
+    { const tx = 305.6, tz = 48.6; u.c(0xf3efe6, cylGeo(1, 1, 12), mtx(tx, H + .7, tz, .38, .04, .38)); u.c(0xf3efe6, cylGeo(1, 1, 8), mtx(tx, H + .35, tz, .04, .7, .04)); u.c(0xc9ced3, cylGeo(.7, 1, 10), mtx(tx - .1, H + .82, tz, .07, .2, .07)); u.c(0xf6f3ec, cylGeo(1, .8, 10), mtx(tx + .16, H + .76, tz + .08, .045, .07, .045)); solid(tx - .3, tx + .3, tz - .3, tz + .3, H + .74, { lo: H }); }
+    K.done();
+    DT.bea = dtPerson('Bea', 301.2, .06, 49.05, PI, { shirt: 0x8f2430, pants: 0x23262a, skin: 0xe8bd98, hair: 0xb5653a, style: 'pony', top: 'jacket', jacket: 0x6f1c26, h: .95, mood: 1 }, 320);
+    DT.okoro = dtPerson('Mr. Okoro', 304.6, H, 48.9, 0, { shirt: 0xf3efe6, pants: 0xcfc4a8, skin: 0x7a4f33, hair: 0x8a8a86, style: 'short', top: 'long', glasses: true, h: 1.0, mood: 1 }, 170);
+    // ---- the stair yard: brick walls on two sides, a gateway on the street, and three flights of iron stair up to the roof
+    { const y = new Batch(), ya = DT.yard, XA = ya.XA, XB = ya.XB, RUN = (XB - XA) / 12, RISE = H / 36, zA = (ya.A[0] + ya.A[1]) / 2, zB = (ya.B[0] + ya.B[1]) / 2;
+      wfWall(y, WFM.brick, TAN, ya.b, z0, ya.b, z1, 0, 2.4, .3); wfWall(y, WFM.brick, TAN, x1, z1, ya.b, z1, 0, 2.4, .3); dsol(y, CREAM, .44, .1, z1 - z0 + .3, ya.b, 2.45, K.zm); dsol(y, CREAM, ya.b - x1 + .3, .1, .44, (x1 + ya.b) / 2, 2.45, z1);
+      for (const [a, c] of [[x1, 313.2], [317.8, ya.b]]) { wfWall(y, WFM.brick, TAN, a, z0, c, z0, 0, 1.1, .3); dsol(y, CREAM, c - a + .1, .1, .44, (a + c) / 2, 1.15, z0); }
+      for (const px of [313.2, 317.8]) { y.add(WFM.brick, boxG, mtx(px, 1.4, z0, .5, 2.8, .5), 1, 2.8, TAN); dsol(y, CREAM, .62, .14, .62, px, 2.87, z0); solid(px - .25, px + .25, z0 - .25, z0 + .25, 2.9); }
+      wfBar(y, IRON, 313.2, 3.3, z0, 317.8, 3.3, z0, .06); for (const px of [313.2, 317.8]) wfBar(y, IRON, px, 2.9, z0, px, 3.3, z0, .06);
+      wfBoard('ROOF TERRACE', 'up the stair · paws welcome', 3.4, .62, 315.5, 3.66, z0 - .04, PI, '#1d3a30', '#e9d9a8', WF.g);
+      const flight = (lane, zc, y0, dir, hit) => { for (let k = 0; k < 12; k++) { const xa = dir < 0 ? XB - (k + 1) * RUN : XA + k * RUN, top = y0 + (k + 1) * RISE; dsol(y, 0x4a4038, RUN + .03, .05, 1.26, xa + RUN / 2, top - .025, zc); dsol(y, IRON, .03, RISE, 1.2, dir < 0 ? xa + RUN : xa, top - RISE / 2, zc);
+          if (hit) solid(xa, xa + RUN, lane[0], lane[1], top); else plat(xa, xa + RUN, lane[0], lane[1], top); }
+        const xs = dir < 0 ? XB : XA, xe = dir < 0 ? XA : XB; for (const q of [-.66, .66]) { wfBar(y, IRON, xs, y0 - .1, zc + q, xe, y0 + 12 * RISE - .1, zc + q, .05, .2); wfBar(y, IRON, xs, y0 + 1.0, zc + q, xe, y0 + 12 * RISE + 1.0, zc + q, .045); for (let k = 0; k <= 12; k += 3) { const x = lerp(xs, xe, k / 12), yy = y0 + k * RISE; dsol(y, IRON, .04, 1.05, .04, x, yy + .5, zc + q); } } };
+      flight(ya.A, zA, 0, -1, true); flight(ya.B, zB, 12 * RISE, 1, false); flight(ya.A, zA, 24 * RISE, -1, false);
+      const land = (a, c, za, zb, yy) => { dsol(y, 0x4a4038, c - a, .08, zb - za, (a + c) / 2, yy - .04, (za + zb) / 2); dsol(y, IRON, c - a + .04, .14, zb - za + .04, (a + c) / 2, yy - .13, (za + zb) / 2); plat(a, c, za, zb, yy); };
+      land(x1 + .3, XA, ya.B[0], ya.A[1], 12 * RISE); land(XB, ya.b - .2, ya.B[0], ya.A[1], 24 * RISE); land(x1, XA, ya.A[0], ya.A[1], H);
+      for (const [px, pz, top] of [[x1 + .4, ya.B[0] + .08, 12 * RISE], [XA - .1, ya.B[0] + .08, 12 * RISE], [XB + .1, ya.B[0] + .08, 24 * RISE], [ya.b - .3, ya.B[0] + .08, 24 * RISE], [ya.b - .3, ya.A[1] - .08, 24 * RISE], [x1 + .4, ya.A[1] - .08, H], [XA - .1, ya.A[0] + .08, H]]) dsol(y, IRON, .09, top - .1, .09, px, (top - .1) / 2, pz);
+      for (const [ax, az, bx, bz, yy] of [[x1 + .3, ya.B[0], XA, ya.B[0], 12 * RISE], [x1 + .3, ya.B[0], x1 + .3, ya.A[1], 12 * RISE], [XB, ya.B[0], ya.b - .2, ya.B[0], 24 * RISE], [ya.b - .2, ya.B[0], ya.b - .2, ya.A[1], 24 * RISE], [x1, ya.A[0], XA, ya.A[0], H], [x1 + .3, ya.A[1], XA, ya.A[1], 12 * RISE], [XB, ya.A[1], ya.b - .2, ya.A[1], 24 * RISE], [x1, ya.A[1], XA, ya.A[1], H]]) { wfBar(y, IRON, ax, yy + 1.0, az, bx, yy + 1.0, bz, .045); wfBar(y, IRON, ax, yy + .5, az, bx, yy + .5, bz, .03); for (const f of [0, 1]) dsol(y, IRON, .04, 1.05, .04, lerp(ax, bx, f), yy + .5, lerp(az, bz, f)); }
+      y.build(WF.g); shadows(WF.g); }
+  }
+}
+// how far you are from the parade, the bank's clock, and everybody who stands there
+WF.tick.push(dt => { const off = !S.started || S.pound || S.vet; DT.d = off ? 999 : Math.hypot(clamp(P.x, DT.x0, DT.x1) - P.x, clamp(P.z, 42, DT.z1) - P.z);
+  if (DT.hands && DT.d < 120) { const h = (((S.clock - DAY.dawn) / (DAY.len / 24) + 6) % 24 + 24) % 24; DT.hands[0].rotation.z = (h % 12) / 12 * 6.2832; DT.hands[1].rotation.z = (h % 1) * 6.2832; }
+  for (const f of DT.tick) f(dt);
+  if (!off && DT.d < 1 && P.z > 43) discover('parade', 'Found: Dock Street Parade. A butcher, a bank and a hotel with a roof you can walk up to.'); });
+/* ---------- Things to do on Dock Street Parade: a sausage thief to run down for the butcher, the bank's floor alarm to walk in the right order,
+   the morning paper to take up to the hotel roof, and a telescope when you get there. Three more day jobs (gold suns), each once a day. ---------- */
+{
+  const far = (x, z) => Math.hypot(P.x - x, P.z - z), glowS = (hex, s) => { const q = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: C(hex), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .5, fog: false })); q.scale.set(s, s, 1); return q; };
+  const inRoom = n => { const r = wfIn(); return !!r && r.name === n; };
+  // ---- what gets carried: a string of sausages held by the middle, and a rolled newspaper
+  DT.saus = new T.Group(); DT.paper = new T.Group();
+  { const b = new Batch(); for (let k = 0; k < 6; k++) { const u = k - 2.5; b.c(k % 2 ? 0xb5533c : 0xc4664a, cylGeo(1, 1, 7), mtx(u * .14, -.045 * u * u, 0, .042, .135, .042, 0, 0, PI / 2 - u * .32)); if (k < 5) b.c(0xe6d2b0, sphLo, mtx((u + .5) * .14, -.045 * (u + .5) * (u + .5), 0, .018, .018, .018)); } b.build(DT.saus); }
+  { const b = new Batch(); b.c(0xf1ece2, cylGeo(1, 1, 10), mtx(0, 0, 0, .055, .42, .055, 0, 0, PI / 2)); b.c(0x2f4a6b, cylGeo(1, 1, 10), mtx(0, 0, 0, .058, .07, .058, 0, 0, PI / 2)); b.c(0xcfc8b8, cylGeo(1, 1, 10), mtx(.212, 0, 0, .04, .004, .04, 0, 0, PI / 2)); b.build(DT.paper); }
+  for (const g of [DT.saus, DT.paper]) { g.visible = false; g.userData.dyn = true; scene.add(g); shadows(g); }
+
+  // ================= 1. Pickle and the sausages =================
+  const PK = DT.pickle = { name: 'Pickle', a: buildAnimal({ species: 'dog', breed: 'terrier', size: 'small', coat: 'scruffy', color: 0x9a7a52 }), x: 0, z: 0, h: 0, s: 0, dir: 1, v: 0, st: 'off', t: 0, tag: mkTag('Pickle') };
+  PK.a.g.userData.dyn = true; PK.a.g.visible = false; scene.add(PK.a.g); shadows(PK.a.g); PK.voice = () => { const sp = spat(PK); if (sp.vol > .02) { PK.a.jawT = .25; SND.bark(420, sp.vol, sp.pan); } };
+  // the way round the parade: along the pavement, down the far end, back behind the buildings beside the rail yard
+  const LOOP = [[272, 43], [320.15, 43], [320.15, 51.2], [272.5, 51.2]], LEN = LOOP.map((p, k) => { const q = LOOP[(k + 1) % 4]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }), TOT = LEN.reduce((a, c) => a + c, 0);
+  const onLoop = s => { s = ((s % TOT) + TOT) % TOT; for (let k = 0; k < 4; k++) { if (s <= LEN[k]) { const p = LOOP[k], q = LOOP[(k + 1) % 4], f = s / LEN[k]; return [lerp(p[0], q[0], f), lerp(p[1], q[1], f), Math.atan2(q[0] - p[0], q[1] - p[1])]; } s -= LEN[k]; } return [LOOP[0][0], LOOP[0][1], 0]; };
+  const nearLoop = (x, z) => { let best = 0, bd = 1e9, acc = 0; for (let k = 0; k < 4; k++) { const p = LOOP[k], q = LOOP[(k + 1) % 4], f = clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[1]) * (q[1] - p[1])) / (LEN[k] * LEN[k]), 0, 1), d = Math.hypot(lerp(p[0], q[0], f) - x, lerp(p[1], q[1], f) - z); if (d < bd) { bd = d; best = acc + f * LEN[k]; } acc += LEN[k]; } return [best, bd]; };
+  DT.loop = { LOOP, TOT, onLoop, nearLoop };
+  function chaseGo() {
+    const rowe = DT.rowe, T0 = 110; rowe.up = 1.6; rowe.sayT = TG + 12; say(rowe, 'Stop that dog! He has the sausages!', 3.2); SND.cue();
+    Object.assign(PK, { s: 8.6, dir: 1, st: 'run', f: .88, cd: 1.2, burst: 0, t: 0, n: 0 }); const p0 = onLoop(PK.s); PK.x = p0[0]; PK.z = p0[1]; PK.h = p0[2]; PK.voice();
+    playSay('Pickle, the terrier from the rail yard, is off round the block with a string of best pork. Run him down! The alleys between the buildings are a short cut.', 7.5);
+    playStart({ id: 'chase', ph: 0, t: T0, T0,
+      title() { return this.ph ? 'Take the sausages back to Mr. Rowe' : 'Catch Pickle'; },
+      hint() { return this.ph ? 'He is behind the counter at Rowe & Sons.' : `${mmss(this.t)} left. He tires every time you get close.`; },
+      mark() { return this.ph ? [276.9, 46.6] : [PK.x, PK.z]; },
+      upd(dt) {
+        this.t -= dt; if (this.ph === 0) { if (this.t <= 0) return this.stop('late');
+          const d = far(PK.x, PK.z), [sP, dP] = nearLoop(P.x, P.z), ahead = (((sP - PK.s) * PK.dir) % TOT + TOT) % TOT; PK.cd -= dt; PK.burst -= dt;
+          if (PK.cd <= 0 && dP < 2.6 && ahead > .6 && ahead < 5.5) { PK.dir = -PK.dir; PK.cd = 2.4; PK.burst = .55; PK.f = Math.max(.6, PK.f - .05); PK.n++; PK.voice(); }        // headed off: he doubles back
+          else if (PK.cd <= 0 && d < 2.6) { PK.cd = 3; PK.burst = .8; PK.f = Math.max(.6, PK.f - .065); PK.n++; PK.voice(); }                                                           // nearly caught: a burst, and a little less wind after it
+          PK.v = P.run * PK.f * (PK.burst > 0 ? 1.45 : 1); PK.s += PK.dir * PK.v * dt; const q = onLoop(PK.s); PK.x = q[0]; PK.z = q[1]; PK.h = turnToward(PK.h, PK.dir > 0 ? q[2] : q[2] + PI, 14 * dt);
+          if (d < 1.05 && P.y < 1) { this.ph = 1; PK.st = 'sit'; PK.t = 0; PK.v = 0; S.carry = 'sausages'; act('nod', .4); SND.yelp ? SND.yelp(.6, 0) : SND.chime(3); say(PK, '...', 1.6); toast('Got him! Pickle drops the lot and sits down as if it had been your idea. Take them back to Mr. Rowe.', 4.6); drawObjective(); }
+          return; }
+        if (S.carry !== 'sausages') return this.stop('lost'); carryAt(DT.saus, 1); DT.saus.visible = true;
+        if (far(276.9, 46.6) < 2.5 && P.y < 1 && inRoom('butcher')) this.stop('done');
+      },
+      stop(why) {
+        if (S.carry === 'sausages') S.carry = null; DT.saus.visible = false; if (PK.st === 'run') PK.st = 'away';
+        if (why !== 'done') return playEnd(why === 'late' ? 'Pickle is gone, and so is the best pork. Mr. Rowe will make more for tomorrow.' : this.ph ? 'You lost the sausages. Somewhere a terrier is very happy.' : 'Pickle gets clean away.', false);
+        const used = Math.round((this.T0 - this.t) * 10) / 10, D = dl(), was = D.best.chase || 0; if (!was || used < was) D.best.chase = used; rowe.up = 1.6; rowe.sayT = TG + 12; say(rowe, 'Every link! Good ' + (S.species === 'dog' ? 'dog' : 'cat') + '. That one is yours.', 3.4);
+        S.ev.chase = (S.ev.chase || 0) + 1; jobDone('chase', 4); eat(30); saveSoon(); playEnd('Mr. Rowe counts the links, hangs them back in the window and puts a marrow bone on the floor in front of you.', true, 6.5);
+      } });
+  }
+  JOBS.push({ id: 'chase', night: false, once: 1, n: 'Stop, thief!', say: 'shouting from the butcher on Dock Street', at: [276.9, 46.6], y: .06, r: 2, label: 'Ask Mr. Rowe what the shouting is about', where: 'Rowe & Sons, the butcher on Dock Street, across from the park.', go: chaseGo });
+
+  // ================= 2. the floor alarm at the bank =================
+  const PL = DT.plates, NOTE = [0, 1, 2, 3, 4, 5], GOLD = C(0xffc24a), GRN2 = C(0x6fe07a), REDC = C(0xff5a3c);
+  const flash = (k, col, t) => { const p = PL[k]; p.lit = t; p.T = t; p.m.material.emissive.copy(col); p.q.material.color.copy(col); };
+  function vaultGo() {
+    const ab = DT.abara; ab.up = 1.4; ab.sayT = TG + 14; say(ab, 'The new floor alarm wants testing. Watch the plates.', 3.4); SND.cue();
+    playSay('Six brass plates in the floor light up in turn. When they stop, stand on each one in the same order: stop on it for a moment. Three rounds, each one longer.', 8);
+    const mkSeq = n => { const L = []; while (L.length < n) { const k = Math.floor(Math.random() * 6); if (k !== L[L.length - 1]) L.push(k); } return L; };
+    playStart({ id: 'vault', r: 0, seq: mkSeq(3), ph: 'wait', i: 0, t: 2.2, miss: 0, on: -1, dwell: 0, away: 0,
+      mid: [288.9, 46.25], over(cg, lg) { const up = VW < VH ? 7 : 5.2, bk = VW < VH ? 1.6 : 2.2; cg.set(288.9 - Math.sin(camYaw) * bk, up, 46.25 - Math.cos(camYaw) * bk); lg.set(288.9, 0, 46.25); },      // all six plates in view, whichever way you turn
+      title() { return `Floor alarm: round ${this.r + 1} of 3`; },
+      hint() { return this.ph === 'do' ? `Your turn: ${this.i} of ${this.seq.length} done. Stop on each plate for a moment.` : 'Watch the plates light up.'; },
+      mark() { return [289.5, 46.2]; },
+      upd(dt) {
+        if (!inRoom('bank')) { if ((this.away += dt) > 5) return this.stop('left'); } else this.away = 0;
+        if (this.ph === 'wait') { if ((this.t -= dt) <= 0) { this.ph = 'show'; this.i = 0; this.t = 0; drawObjective(); } return; }
+        if (this.ph === 'show') { if ((this.t -= dt) <= 0) { if (this.i >= this.seq.length) { this.ph = 'do'; this.i = 0; this.on = -1; this.dwell = 0; SND.cue(); drawObjective(); return; } const k = this.seq[this.i++]; flash(k, GOLD, .55); SND.chime(NOTE[k]); this.t = .85; } return; }
+        let at = -1; if (P.y < .5) for (let k = 0; k < 6; k++) if (Math.abs(P.x - PL[k].x) < .43 && Math.abs(P.z - PL[k].z) < .43) at = k;
+        if (at !== this.on) { this.on = at; this.dwell = 0; this.fired = false; } if (at < 0 || this.fired) return;
+        if (P.speed > 1.6) { this.dwell = 0; return; } if ((this.dwell += dt) < .28) return; this.fired = true;
+        if (at === this.seq[this.i]) { flash(at, GRN2, .45); SND.chime(NOTE[at]); this.i++; drawObjective();
+          if (this.i >= this.seq.length) { if (this.r >= 2) return this.stop('done'); this.r++; this.seq = mkSeq(3 + this.r); this.ph = 'wait'; this.t = 1.6; SND.good(); toast(`Round ${this.r} right. One more plate this time.`, 2.6); drawObjective(); } }
+        else { flash(at, REDC, .7); SND.bad(); this.miss++; if (this.miss >= 3) return this.stop('fail'); this.ph = 'wait'; this.t = 1.5; toast('Wrong plate. Watch again.', 2.2); drawObjective(); }
+      },
+      stop(why) {
+        if (why !== 'done') return playEnd(why === 'left' ? 'You have left the bank. The alarm can be tested another time.' : 'Three wrong plates, and every bell in the bank goes off. Mrs. Abara turns them off with a sigh.', false);
+        for (let k = 0; k < 6; k++) flash(k, GOLD, .9 + k * .12); ab.up = 1.6; ab.sayT = TG + 14; say(ab, 'Not one bell. Better than the last inspector.', 3.4);
+        S.ev.vault = (S.ev.vault || 0) + 1; jobDone('vault', 3); eat(10); saveSoon(); playEnd(`All three rounds${this.miss ? '' : ', and not a single wrong step'}. Mrs. Abara finds a biscuit in the drawer where she keeps the stamps.`, true, 6);
+      } });
+  }
+  JOBS.push({ id: 'vault', night: false, once: 1, n: 'The floor alarm', say: 'an alarm to test at the Savings Bank', at: [292, 47.75], y: .06, r: 1.5, label: 'Ask Mrs. Abara about the alarm', where: 'The Savings Bank on Dock Street.', go: vaultGo });
+
+  // ================= 3. the morning paper, up to the roof =================
+  function paperGo() {
+    const bea = DT.bea, ok = DT.okoro; bea.up = 1.4; bea.sayT = TG + 14; say(bea, 'The paper for Mr. Okoro. He is up on the roof.', 3.2); S.carry = 'paper'; act('nod', .4); SND.cue();
+    playSay('Bea rolls up the morning paper and holds it out. The roof terrace is up the iron stair in the yard next door: out of the door and turn right.', 7.5);
+    playStart({ id: 'paper',
+      title() { return 'Take the paper up to the roof'; },
+      hint() { return P.y > DT.roof - .4 ? 'Mr. Okoro is by the rail, looking at the trains.' : 'Up the iron stair in the yard beside the hotel, three flights.'; },
+      mark() { return P.y > 3 ? [ok.x, ok.z] : [318.9, 48.9]; },
+      upd() { if (S.carry !== 'paper') return this.stop('lost'); carryAt(DT.paper, 1); DT.paper.visible = true; if (P.y > DT.roof - .4 && far(ok.x, ok.z) < 2.4) this.stop('done'); },
+      stop(why) {
+        if (S.carry === 'paper') S.carry = null; DT.paper.visible = false;
+        if (why !== 'done') return playEnd('You lost the paper. Bea has another under the desk.', false);
+        ok.up = 1.6; ok.sayT = TG + 14; say(ok, 'The paper! And nobody has done the crossword.', 3.4); S.ev.paper = (S.ev.paper || 0) + 1; jobDone('paper', 3); eat(12); saveSoon();
+        playEnd('Mr. Okoro shares his bacon with whoever brings the paper. While you are up here, the telescope by the rail is free.', true, 7);
+      } });
+  }
+  JOBS.push({ id: 'paper', night: false, once: 1, n: 'The morning paper', say: 'a paper to take up to the roof of the Dockside Hotel', at: [301.6, 47.1], y: .06, r: 1.9, label: 'Ring the bell for Bea', where: 'The desk of the Dockside Hotel on Dock Street.', go: paperGo });
+
+  // ================= the telescope on the roof =================
+  const VIEWS = [['Pier 9 Light', 384, 10, 99, 409.5, 9.5, 108], ['The Sea Dog at Sandy Point', 303, 16, 137, 283, 5, 172], ['Dock Street and the park', 306, 17, 54, 297, 0, 24]];
+  function scopeGo() {
+    let t = 0, k = -1; P.head = Math.atan2(DT.scope.x - P.x, DT.scope.z - P.z); P.charge = 0; P.act = null; P.rail = null; P.hop = null; P.sitting = false;
+    P.ride = { id: 'scope', sit: false, step: dt => { t += dt; const n = Math.min(2, Math.floor(t / 3.6)); if (n !== k) { k = n; toast(VIEWS[k][0] + (k ? '' : '. Press Jump to stop looking.'), 3); SND.whoosh(); } return t > 10.8; },
+      end: () => { S.ev.scope = (S.ev.scope || 0) + 1; saveSoon(); }, cam: (cg, lg) => { const v = VIEWS[Math.max(0, k)]; cg.set(v[1], v[2], v[3]); lg.set(v[4], v[5], v[6]); } };
+  }
+  PLAY_CTX.push((dog, low) => !PLAY.now && !S.carry && !P.ride && P.y > DT.roof - .3 && P.y < DT.roof + 1 && far(DT.scope.x, DT.scope.z - .75) < 1.5 ? { t: 'scope', label: 'Look through the telescope' } : null);
+  PLAY_USE.scope = scopeGo;
+
+  // ---- every frame: Pickle (running, sitting where he was caught, or slinking off), the brass plates dimming, and what is carried when nobody carries it
+  const up = { n: 0 };
+  DT.tick.push(dt => {
+    const G = PLAY.now, here = DT.d < 80 && S.started && !S.pound && !S.vet;
+    if (PK.st !== 'off') { PK.t += dt; const run = PK.st === 'run';
+      if (PK.st === 'sit' && PK.t > 9 && !(G && G.id === 'chase')) PK.st = 'away';
+      if (PK.st === 'away') { PK.v = 4.2; PK.s += PK.dir * PK.v * dt; const q = onLoop(PK.s); PK.x = q[0]; PK.z = q[1]; PK.h = turnToward(PK.h, PK.dir > 0 ? q[2] : q[2] + PI, 10 * dt); if (far(PK.x, PK.z) > 38 || PK.t > 30) PK.st = 'off'; }
+      PK.a.g.visible = here && PK.st !== 'off'; if (PK.a.g.visible) { PK.a.g.position.set(PK.x, floorAt(PK.x, PK.z, .5), PK.z); PK.a.g.rotation.y = PK.h; animAnimal(PK.a, dt, PK.st === 'sit' ? 0 : PK.v, PK.st === 'sit', TG, PK.st === 'sit' ? 1 : .3, 0, 0); }
+      updTag(PK, PK.x, .75, PK.z, here && PK.st !== 'off' && far(PK.x, PK.z) < 14, dt);
+      if (run && G && G.id === 'chase' && G.ph === 0) { const y = floorAt(PK.x, PK.z, .5); DT.saus.visible = here; DT.saus.position.set(PK.x + Math.sin(PK.h) * .3, y + .3 + Math.sin(TG * 14) * .02, PK.z + Math.cos(PK.h) * .3); DT.saus.rotation.set(0, PK.h, 0); DT.saus.scale.setScalar(.85); }
+    } else { PK.a.g.visible = false; PK.tag.el.style.display = 'none'; }
+    if (!(G && G.id === 'chase')) DT.saus.visible = false; if (!(G && G.id === 'paper')) DT.paper.visible = false;
+    for (const p of PL) { if (p.lit > 0) p.lit -= dt; const k = p.lit > 0 ? Math.min(1, p.lit / Math.min(.3, p.T || .3)) : 0; p.m.material.emissiveIntensity = k * 1.8; p.q.material.opacity = k * .75; p.q.visible = k > 0; }
+  });
 }
 jobMarks();
 const SPOTS = (() => {
@@ -17558,7 +18001,7 @@ BOOT.armed = true; if (!BOOT.need.size) bootEnd();
 BOOT.t1 = setTimeout(() => { const g = document.getElementById('bootGo'); if (g && !BOOT.done) g.hidden = false; }, 8000); BOOT.t2 = setTimeout(bootEnd, 25000);
 { const g = document.getElementById('bootGo'); if (g) g.addEventListener('click', bootEnd); }
 { let i = 0; for (const k of ['woman', 'man', 'capman', 'longhair', 'oldman', 'oldwoman', 'dress', 'officer', 'cook', 'waitress', 'vet']) mget('p-' + k + '.glb', 20 + i++); for (const id in REAL.cfg) mget(REAL.cfg[id].url.slice(7), 32 + i++); }
-window.porch = { GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V };
+window.porch = { WFQ, DT, enlist, fighters, GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V };
 })();
 </script>
 <script>
