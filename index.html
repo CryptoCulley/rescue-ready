@@ -59,7 +59,47 @@ ul{list-style:none}
 <canvas id="c" aria-label="The neighborhood, seen from behind your stray"></canvas>
 <div id="sense" aria-hidden="true"></div>
 <div id="labels" aria-hidden="true"></div>
+<style>
+html body #tgCard .row{margin:0}
+@media (orientation:portrait) and (max-width:600px){
+html body #toast{left:9px;right:auto;bottom:auto;top:var(--tt,calc(112px + env(safe-area-inset-top)));max-width:calc(100% - var(--em,66px) - 26px);transform:translateY(-6px);font-size:13px}
+html body #toast.on{transform:none}
+html body #objH{transition:visibility 0s linear .9s}
+html body:has(#toast.on) #objH,html body:has(#stChap.on) #objH{visibility:hidden;transition:none}
+html body #stChap{left:9px;top:calc(116px + env(safe-area-inset-top));text-align:left;max-width:calc(100% - var(--em,66px) - 26px);transform:translateY(8px)}
+html body #stChap.on{transform:none}
+html body #stChap b{font-size:28px}
+html body #pad .use:disabled{opacity:0}
+}
+</style>
 <div id="fatal" hidden>This game needs 3D graphics (WebGL), and this browser has it turned off or could not load the 3D library.</div>
+<style>
+#boot{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(120% 90% at 50% 36%,#1c2942 0,#101826 58%,#0a0f19 100%);transition:opacity .5s ease}
+#boot.out{opacity:0;pointer-events:none}
+#fatal:not([hidden])~#boot{display:none}
+#boot .bw{width:min(340px,100%)}
+#boot svg{display:block;width:56px;height:62px;margin:0 auto 14px;filter:drop-shadow(0 0 18px rgba(255,196,94,.45));animation:bootPaw 1.5s ease-in-out infinite}
+#boot h1{font:800 clamp(38px,11vw,56px)/.9 var(--display);letter-spacing:-.03em;color:var(--lamp);text-shadow:0 0 30px rgba(255,196,94,.4);margin:0 0 20px}
+#boot .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+#boot .bar i{display:block;height:100%;border-radius:99px;background:var(--lamp);transform-origin:0 50%;transform:scaleX(.05);transition:transform .35s ease}
+#boot p{margin-top:12px;font:600 14px/1.35 var(--body);color:var(--dim)}
+#boot .bg{min-height:56px}
+#boot button{margin-top:14px;padding:11px 24px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.09);font:700 15px/1 var(--body)}
+@keyframes bootPaw{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.07)}}
+@media (orientation:landscape) and (max-height:520px){#boot svg{width:42px;height:46px;margin-bottom:8px}#boot h1{font-size:38px;margin-bottom:14px}}
+</style>
+<div id="boot"><div class="bw">
+  <svg viewBox="5 0 54 60" aria-hidden="true"><g fill="#f2c53d" stroke="#141c2a" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"><path d="M32 58C20 49 10 41 10 31c0-6 5-10 10-10 5 0 9 3 12 7 3-4 7-7 12-7 5 0 10 4 10 10 0 10-10 18-22 27z"/><ellipse cx="13" cy="15" rx="5" ry="6.5" transform="rotate(-20 13 15)"/><ellipse cx="25.5" cy="8.5" rx="5" ry="6.5" transform="rotate(-7 25.5 8.5)"/><ellipse cx="38.5" cy="8.5" rx="5" ry="6.5" transform="rotate(7 38.5 8.5)"/><ellipse cx="51" cy="15" rx="5" ry="6.5" transform="rotate(20 51 15)"/></g></svg>
+  <h1>Rescue Ready</h1>
+  <div class="bar"><i id="bootBar"></i></div>
+  <p id="bootMsg">Getting the town ready</p>
+  <div class="bg"><button id="bootGo" type="button" hidden>Start now</button></div>
+</div></div>
+<script>
+// If the game cannot take this cover away itself, it must not be left over a page that would otherwise have shown something.
+window.__bootT = setTimeout(function () { var e = document.getElementById("boot"); if (e) e.remove(); }, 40000);
+addEventListener("error", function () { var e = document.getElementById("boot"); if (e && !window.__bootUp) e.remove(); });
+</script>
 
 <style>
 /* The top of the screen belongs to the view: one thin row, and everything else comes out only when asked for. */
@@ -5129,6 +5169,52 @@ for (const k in REAL.cfg) {
   const c = REAL.cfg[k]; if (JAWS[k] && c.eyes) { const [a, b] = c.eyes, l = Math.hypot(b[0] - a[0], b[2] - a[2]), q = b[2] < a[2] ? 1 : -1, J = JAWS[k].map(v => v / 100); c.jaw = { c: a.map((v, i) => (v + b[i]) / 2), f: [-(b[2] - a[2]) / l * q, (b[0] - a[0]) / l * q], h: J.slice(0, 2), t: J.slice(2) }; } c.neck = c.neck || 'Head_0'; c.skull = c.skull || 'Head_1'; c.paw = c.paw || 3; c.z = 0;
   if (!c.eye) { const [a, b] = c.eyes; c.eye = a.map((v, i) => (v + b[i]) / 2); c.gap = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); c.turn = Math.atan((b[0] - a[0]) / (b[2] - a[2])); c.yaw = -c.turn * .92; }
 }
+// ---- model files: every one comes through here, six at a time, whichever the view needs soonest first ----
+// MODEL_V marks each file by its contents, the same marks the service worker keeps them under; the mark rides on the address only where there is a service worker to want it.
+const MODEL_V = {"connor.glb":"0b4eda47","deer.glb":"3fb2afd3","harry.glb":"4a208c76","longhair.glb":"956b2d1d","mack.glb":"05a60871","o-appliances.glb":"86968159","o-bench.glb":"7a2d534d","o-boat.glb":"f0098e35","o-boulder.glb":"5fd86897","o-boxcar.glb":"3f203a48","o-campfire.glb":"05547258","o-carohorse.glb":"8990045b","o-carstack.glb":"a109a51d","o-cattails.glb":"4c6a0509","o-chair.glb":"a69d97f9","o-citybin.glb":"f0b5edfc","o-crane.glb":"fd9d5147","o-crates.glb":"fdea0615","o-crow.glb":"774476d1","o-duck.glb":"aa360f7f","o-dumpster.glb":"9e15766e","o-flowercart.glb":"ecf0c454","o-foodcart.glb":"43492ff1","o-foodtruck.glb":"08ef5c37","o-fountain.glb":"220dffe4","o-goose.glb":"c4689e28","o-harvest.glb":"a26bbd00","o-heron.glb":"f0282b55","o-hydrant.glb":"5e65c3b8","o-lamp.glb":"c66b2242","o-lilypads.glb":"37807248","o-mailbox.glb":"8eb69655","o-maple.glb":"83f36519","o-meter.glb":"12be7551","o-newsbox.glb":"c2339026","o-oak.glb":"7790c0b8","o-pickup.glb":"671eeaba","o-picnic.glb":"a6ab0274","o-pigeon.glb":"3c358746","o-playset.glb":"fb89129d","o-rabbit.glb":"cce37fc1","o-rat.glb":"4dde7343","o-roses.glb":"fdcb0c71","o-rowboat.glb":"e56926f4","o-scarecrow.glb":"bff134b1","o-scrapheap.glb":"996dfcfb","o-sedan.glb":"b63b2e47","o-shrub.glb":"232783d8","o-squirrel.glb":"4b07d434","o-stall.glb":"37734655","o-suv.glb":"6b665380","o-tent.glb":"72bcfc2e","o-tirepile.glb":"eda120fb","o-trashcan.glb":"8412601d","o-treehouse.glb":"3665f30c","o-tulips.glb":"4cec20f1","o-van.glb":"e9ee39cb","o-watertower.glb":"4a742df4","o-wildflowers.glb":"77c40406","o-wreck.glb":"57e0851d","p-capman.glb":"62a435b4","p-cook.glb":"861bae88","p-dress.glb":"c5847729","p-longhair.glb":"822150c8","p-man.glb":"455db16f","p-officer.glb":"b2a04466","p-oldman.glb":"364d8a07","p-oldwoman.glb":"31e11f63","p-vet.glb":"88d0a8ab","p-waitress.glb":"25183127","p-woman.glb":"7665c2a7","pig.glb":"fea712df","raccoon.glb":"ac45275f","retriever.glb":"cc75afd3","shepherd.glb":"900cc41a","siamese.glb":"cfd5fc32","terrier.glb":"10b3a17a","tuxedo.glb":"01d45b4a"}, SWWANT = 'serviceWorker' in navigator && !!document.querySelector('link[rel="manifest"]');
+const MQ = { map: {}, list: [], on: 0, max: 6, refs: [[-59, 14], [-10, -5]] }, mrank = e => typeof e.pri === 'function' ? e.pri() : e.pri;
+function mget(file, pri) {                             // the bytes of one model file. pri: lower is sooner; a function is asked again each time a place in the queue comes free
+  let e = MQ.map[file];
+  if (e && e.st === 4) { delete MQ.map[file]; e = null; }
+  if (!e) { e = MQ.map[file] = { file, pri, st: 0 }; e.p = new Promise((ok, no) => { e.ok = ok; e.no = no; }); e.p.catch(() => {}); MQ.list.push(e); }
+  else if (e.st === 0 && typeof pri !== 'function' && pri < mrank(e)) e.pri = pri;      // somebody needs it sooner than it was going to come
+  mpump(); return e.p;
+}
+function mpump() {
+  while (MQ.on < MQ.max) {
+    let best = null, br = Infinity; for (const e of MQ.list) if (e.st === 0) { const r = mrank(e); if (r < br) { br = r; best = e; } }
+    if (!best) return; best.st = 1; MQ.on++; mfetch(best, 0);
+  }
+}
+function mfetch(e, tries) {
+  const v = SWWANT && MODEL_V[e.file], url = 'assets/' + e.file + (v ? '?' + v : ''), ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => { if (ac) ac.abort(); }, 45000);
+  const alone = v && !navigator.serviceWorker.controller;      // as it was when the request went out: the worker may take over while the file is on its way
+  fetch(url, ac ? { signal: ac.signal } : undefined).then(r => { if (!r.ok) throw 0;
+    // a first visit: the page is not behind the service worker yet, so nothing would keep this file. The page files it itself, where the service worker will look.
+    if (alone && window.caches) { const keep = r.clone(); caches.open('rr-models').then(c => c.put(new URL(url, location.href).href, keep)).catch(() => {}); }
+    return r.arrayBuffer(); })
+  .then(b => { clearTimeout(to); e.st = 2; MQ.on--; e.ok(b); mpump(); },
+    () => { clearTimeout(to); if (tries < 1) { setTimeout(() => mfetch(e, tries + 1), 1200); return; }
+      e.st = 3; MQ.on--; e.no(0); mpump();
+      setTimeout(() => { if (MQ.map[e.file] === e) { delete MQ.map[e.file]; const i = MQ.list.indexOf(e); if (i >= 0) MQ.list.splice(i, 1); } }, 20000); });      // forgotten after a while, so it can be asked for afresh
+}
+function mdone(file) { const e = MQ.map[file]; if (!e) return; e.p = null; e.st = 4; const i = MQ.list.indexOf(e); if (i >= 0) MQ.list.splice(i, 1); }      // read and put to use: the bytes can go
+// The cover over the game while the first view's models arrive. need: files still awaited; armed: everything that will be awaited has been named.
+const BOOT = { need: new Set(), n: 0, got: 0, armed: false, done: false, liftAt: 0, t0: performance.now(), log: [] };
+function bootNeed(file) { if (BOOT.done || BOOT.need.has(file)) return; BOOT.need.add(file); BOOT.n++; }
+function bootGot(file) {
+  if (!BOOT.need.delete(file)) return; BOOT.got++; BOOT.log.push([file, Math.round(performance.now() - BOOT.t0)]);
+  const b = document.getElementById('bootBar'), m = document.getElementById('bootMsg');
+  if (b) b.style.transform = 'scaleX(' + Math.max(.05, BOOT.got / BOOT.n).toFixed(3) + ')'; if (m) m.textContent = 'Getting the town ready: ' + BOOT.got + ' of ' + BOOT.n;
+  if (!BOOT.need.size && BOOT.armed) bootEnd();
+}
+function bootEnd() {
+  if (BOOT.done) return; BOOT.done = true; BOOT.liftAt = performance.now(); BOOT.t = Math.round(BOOT.liftAt - BOOT.t0); window.__bootUp = 1; clearTimeout(window.__bootT); clearTimeout(BOOT.t1); clearTimeout(BOOT.t2);
+  const el = document.getElementById('boot'); if (!el) return; let k = 0, gone = false;
+  const lift = () => { if (gone) return; gone = true; el.classList.add('out'); setTimeout(() => el.remove(), 650); };
+  const step = () => { if (++k >= 4) lift(); else requestAnimationFrame(step); };          // a few frames are drawn with the new models before anybody sees one, so nothing is seen to change
+  requestAnimationFrame(step); setTimeout(lift, 900);
+}
 // Another fur or eye colour, worked out as it is drawn: the coat keeps its own light and dark (stripes, saddle, mask, points),
 // white markings, pink noses and a red collar stay as they are.
 function realMat(D, c, rough, fur, eye) {
@@ -5211,12 +5297,13 @@ function mouthShade(m, D, c) {                          // where the skin stretc
 }
 function realLoad(id) {
   const c = REAL.cfg[id]; if (!c || c.st) return; c.st = 1;
-  fetch(c.url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => {
+  const file = c.url.slice(7); if (!BOOT.done) bootNeed(file);      // wanted before the cover is off: it is part of the first view
+  mget(file, 0).then(b => new Promise((ok, no) => {
     const S0 = realParse(b), img = new Image(), u = URL.createObjectURL(S0.blob);
     img.onload = () => { URL.revokeObjectURL(u); const t = new T.Texture(img); t.flipY = false; t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = ANISO; t.needsUpdate = true;
       S0.tex = t; S0.mats = {}; try { realJaw(S0, c); } catch (e) { c.jaw = null; } ok(S0); };
     img.onerror = no; img.src = u;
-  })).then(S0 => { REAL.src[id] = S0; for (const a of REAL.wait.splice(0)) realWear(a); }).catch(() => { c.st = 0; });
+  })).then(S0 => { REAL.src[id] = S0; mdone(file); for (const a of REAL.wait.splice(0)) realWear(a); bootGot(file); }).catch(() => { c.st = 0; bootGot(file); });
 }
 const _rq = new T.Quaternion(), _rr = new T.Quaternion(), _rv = new T.Vector3(), RAX = { x: new T.Vector3(1, 0, 0), y: new T.Vector3(0, 1, 0), z: new T.Vector3(0, 0, -1) };   // z: the game's +x, in the model's own space
 function realWear(a) {
@@ -5370,12 +5457,13 @@ function skinLook() {
   for (const a of REAL.town) if (a.real && a.real.on) one(a.real.m, a.real.D, a.g);
 }
 const FOLK = { all: [], src: {}, near: 8, tick: 0 };
-function folkLoad(id) {
+function folkLoad(id, pri) {
   if (FOLK.src[id]) return; FOLK.src[id] = { wait: true };
-  fetch('assets/p-' + id + '.glb').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(async b => {
+  const file = 'p-' + id + '.glb'; if (pri === undefined && !BOOT.done) bootNeed(file);      // somebody close by at the very start is part of the first view
+  mget(file, pri === undefined ? 0 : pri).then(async b => {
     const S0 = realParse(b), tex = async (blob, srgb) => { const u = URL.createObjectURL(blob), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); URL.revokeObjectURL(u); const t = new T.Texture(im); t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = srgb ? ANISO : 1; t.needsUpdate = true; return t; };
-    S0.tex = await tex(S0.blob, true); S0.map = await tex(S0.blob2, false); S0.ref = S0.J.asset.extras; FOLK.src[id] = S0;
-  }).catch(() => { FOLK.src[id] = null; });
+    S0.tex = await tex(S0.blob, true); S0.map = await tex(S0.blob2, false); S0.ref = S0.J.asset.extras; FOLK.src[id] = S0; mdone(file); bootGot(file);
+  }).catch(() => { FOLK.src[id] = null; bootGot(file); });
 }
 function folkMat(D, d) {                               // one body, any clothes: the map says what is shirt, trousers, hair and skin
   const m = std({ color: 0xffffff, map: D.tex, roughness: .85 }), v = c => { const q = C(c); return new T.Vector3(q.r, q.g, q.b); }, R = D.ref; m.skinning = true;
@@ -5392,7 +5480,7 @@ function folkMat(D, d) {                               // one body, any clothes:
 }
 const _fv = new T.Vector3(), _fq = new T.Quaternion(), _fr = new T.Quaternion();
 function folkWear(p) {
-  const D = FOLK.src[p.kind]; if (!D) { folkLoad(p.kind); return; } if (D.wait) return;
+  const D = FOLK.src[p.kind]; if (!D) { folkLoad(p.kind); return; } if (D.wait) { mget('p-' + p.kind + '.glb', 0); return; }
   const N = D.J.nodes.map(n => { const b = new T.Bone(); b.name = n.name || ''; if (n.translation) b.position.fromArray(n.translation); return b; }), B = {};
   D.J.nodes.forEach((n, i) => { (n.children || []).forEach(k => N[i].add(N[k])); B[n.name] = N[i]; });
   const R = new T.Group(), s = 1.79; R.rotation.y = -PI / 2; R.scale.set(s * (p.d.wide || 1) ** .6, s, s * (p.d.wide || 1) ** .6); R.add(N[0]);
@@ -5539,16 +5627,32 @@ function propRoll() {
     _rf.set(L.m.elements[8], L.m.elements[9], L.m.elements[10]).transformDirection(L.g.matrixWorld); L.roll.array[0] = (L.roll.array[0] + (dx * _rf.x + dz * _rf.z) / AXLES[L.kind][0]) % (2 * PI); L.roll.needsUpdate = true; }
 }
 function propLoad() {
-  const got = {}, need = { flowers: ['wildflowers', 'tulips'], shrub: ['shrub', 'roses'], tree: ['oak', 'maple'], car: ['sedan', 'suv', 'pickup'] };
-  for (const kind of PROPS.kinds) fetch('assets/o-' + kind + '.glb').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(async b => {
-    const S0 = propParse(b), u = URL.createObjectURL(S0.blob), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); URL.revokeObjectURL(u);
-    const t = new T.Texture(im); t.flipY = false; t.encoding = T.sRGBEncoding; t.anisotropy = ANISO; t.needsUpdate = true; S0.mat = objMat(kind, t); if (AXLES[kind]) wheelCut(kind, S0); if (kind === 'rat') ratGait(S0.mat); if (kind === 'oak' || kind === 'maple') { try { trunkFix(S0); } catch (e) { /* the tree is drawn as it came */ } } PROPS.src[kind] = S0; got[kind] = 1;
-    const G = PGROUP[kind] || kind; if (!(need[G] || [kind]).every(k => got[k])) return;              // a mixed kind changes over all at once
-    for (const k of need[G] || [kind]) propCells(k); if (G === 'shrub') bushGrow();
-    for (const m of PROPS.oldMesh[G] || []) { scene.remove(m); m.geometry.dispose(); }
-    for (const L of PROPS.live) if ((need[G] || [kind]).includes(L.kind)) propLive(L);
-    PROPS.tick = 0;
-  }).catch(() => {});
+  const got = {}, need = { flowers: ['wildflowers', 'tulips'], shrub: ['shrub', 'roses'], tree: ['oak', 'maple'], car: ['sedan', 'suv', 'pickup'] }, grp = k => need[PGROUP[k]] || [k], file = k => 'o-' + k + '.glb';
+  // where each kind stands, and (worked out when asked) whatever of that kind moves about
+  const at = {}; for (const k of PROPS.kinds) at[k] = (PROPS.all[k] || []).map(p => [p.m.elements[12], p.m.elements[14]]);
+  const sv = S.started ? null : loadLocal(); if (sv && sv.pl) MQ.refs.push([sv.pl[0], sv.pl[2]]);                   // coming back: where you left off counts as part of the first view
+  if (sv && sv.cfg && REAL.cfg[sv.cfg.breed]) realLoad(sv.cfg.breed);                                              // ...and so does your own animal
+  const near = (k, pad) => { let bd = 1e9; const R = S.started ? [[P.x, P.z]] : MQ.refs;
+    for (const c of at[k]) for (const r of R) { const d = Math.hypot(c[0] - r[0], c[1] - r[1]); if (d < bd) bd = d; }
+    for (const L of PROPS.live) if (L.kind === k) { L.g.getWorldPosition(_plv); if (!_plv.x && !_plv.z) continue;      // not put anywhere yet
+      for (const r of R) { const d = Math.hypot(_plv.x - r[0], _plv.z - r[1]) + pad; if (d < bd) bd = d; } }
+    return bd; };
+  const nearG = (k, pad) => Math.min(...grp(k).map(q => near(q, pad)));
+  // the first view: whatever stands within 80 m of the home street (or of where you left off), anything that moves within 40 m, and the vans
+  const first = new Set(PROPS.kinds.filter(k => k === 'van' || nearG(k, 40) < 80)); let n = 0;
+  const go = kind => {
+    const f1 = first.has(kind) && !BOOT.done; if (f1) bootNeed(file(kind));
+    mget(file(kind), f1 ? 1 + (PGROUP[kind] === 'tree' || PGROUP[kind] === 'car' ? 0 : .5) + n++ * .001 : () => 10 + nearG(kind, 0) / 10).then(async b => {
+      const S0 = propParse(b), u = URL.createObjectURL(S0.blob), im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = u; }); URL.revokeObjectURL(u);
+      const t = new T.Texture(im); t.flipY = false; t.encoding = T.sRGBEncoding; t.anisotropy = ANISO; t.needsUpdate = true; S0.mat = objMat(kind, t); if (AXLES[kind]) wheelCut(kind, S0); if (kind === 'rat') ratGait(S0.mat); if (kind === 'oak' || kind === 'maple') { try { trunkFix(S0); } catch (e) { /* the tree is drawn as it came */ } } PROPS.src[kind] = S0; got[kind] = 1; mdone(file(kind));
+      const G = PGROUP[kind] || kind; if (!(need[G] || [kind]).every(k => got[k])) return;              // a mixed kind changes over all at once
+      for (const k of need[G] || [kind]) propCells(k); if (G === 'shrub') bushGrow();
+      for (const m of PROPS.oldMesh[G] || []) { scene.remove(m); m.geometry.dispose(); }
+      for (const L of PROPS.live) if ((need[G] || [kind]).includes(L.kind)) propLive(L);
+      PROPS.tick = 0; for (const k of grp(kind)) bootGot(file(k));
+    }).catch(() => { for (const k of grp(kind)) bootGot(file(k)); go.n[kind] = (go.n[kind] || 0) + 1; if (go.n[kind] < 4) setTimeout(() => { if (!PROPS.src[kind]) go(kind); }, 25000); });      // it did not come: the old drawing stays, and it is asked for again in a while
+  };
+  go.n = {}; for (const kind of PROPS.kinds) go(kind);
 }
 function propLive(L) {                                 // something that moves: its own copy in three details, hung in its own group
   const S0 = PROPS.src[L.kind]; if (!S0 || L.done) return; L.done = true;
@@ -6018,8 +6122,13 @@ function toast(msg, dur) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => el.classList.remove('on'), (dur || 3.6) * 1000);
 }
+const upright = () => VW < VH && VW <= 600;
 function clearControls(el) {
   el.style.bottom = el.style.left = '';
+  if (upright()) {                                                    // a phone held upright: under the objective (or the target card, or a chapter name), never down where the animal is
+    let y = 0; for (const id of ['objline', 'hud', 'tgCard', 'stChap']) { const e = $(id); if (!e || e.hidden || (id === 'stChap' && !e.classList.contains('on'))) continue; const r = e.getBoundingClientRect(); if (r.height && r.bottom < VH * .5) y = Math.max(y, r.bottom); }
+    el.style.setProperty('--tt', Math.round(y + 6) + 'px'); return;
+  }
   const rs = [...$('pad').children].filter(e => e.id !== 'rail' && e.id !== 'bEmote').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   if (!rs.length) return;
   let m = el.getBoundingClientRect();
@@ -7751,7 +7860,7 @@ function hitRival(r, dmg) {
   r.hp -= dmg; r.hitT = .4; r.calmT = 0;
   say(r, r.hit, 1.2);
   const dx = r.x - P.x, dz = r.z - P.z, d = Math.hypot(dx, dz) || 1;
-  r.x += dx / d * .7; r.z += dz / d * .7;
+  r.kx = (r.kx || 0) + dx / d * .7; r.kz = (r.kz || 0) + dz / d * .7;      // knocked back: slid there over the next few frames, in updRival
   S.ev.fought = 1;
   if (r.war) WAR.hits[r.war.side]++;                              // you have taken a side in their fight
   if (r.hp <= 0) {
@@ -7780,6 +7889,7 @@ function updRival(r, dt) {
   if (!r.vis || d > 80) { r.tag.el.style.display = 'none'; return; }
   for (const k of ['cd', 'tol', 'lunge', 'hitT', 'swipe']) if (r[k] > 0) r[k] -= dt;
   r.calmT += dt;
+  if (r.kx || r.kz) { const f = 1 - Math.exp(-16 * dt), mx = r.kx * f, mz = r.kz * f; r.kx -= mx; r.kz -= mz; if (!blocked(r.x + mx, r.z + mz, 0, .3, false, r.x, r.z)) { r.x += mx; r.z += mz; } if (Math.abs(r.kx) + Math.abs(r.kz) < .02) r.kx = r.kz = 0; }
   if (r.beaten <= 0 && r.hp < r.maxHp && r.calmT > 6) r.hp = Math.min(r.maxHp, r.hp + dt / 4);      // left alone, it shakes off what you did to it
   if (r.beaten > 0 && r.beaten < 1e8) r.beaten -= dt;
   r.mv = 0;
@@ -8530,7 +8640,8 @@ function fightPose(dt) {
       a.inner.rotation.z = th;
       a.inner.position.x = Math.sin(th) * a.ch;                     // keeps the body over the spot where it stood
       if (L > 0) { a.inner.rotation.x = 0; a.inner.position.y = L * (a.cr - a.ch * Math.cos(L * 1.45)); }
-      a.inner.position.z = (L > 0 ? 0 : a.inner.position.z) - reel * .16;
+      if (a.reelZ && Math.abs(a.inner.position.z - a.reelW) < 1e-6) a.inner.position.z += a.reelZ;      // nobody has moved the body since: take the last shove back out first, or it adds up frame after frame
+      a.reelZ = L > 0 ? 0 : reel * .16; a.inner.position.z = L > 0 ? -reel * .16 : a.inner.position.z - a.reelZ; a.reelW = a.inner.position.z;
       if (L > .3) { for (const lg of a.legs) { lg.hip.rotation.x = lg.front ? -.3 : .25; lg.knee.rotation.x = .45; } a.head.rotation.x = .2; a.head.rotation.y = 0; }
     } else if (e.goose) {
       e.obj.rotation.z = L * 1.4 * e.side;
@@ -11733,9 +11844,19 @@ function eatMouse(m, msg) {
   toast(msg);
   SND.squeak(); SND.crunch(2);
 }
+// Who the ring says a blow is meant for: a rival that is squaring up to you, or a rival or Tank that you picked yourself by tapping it.
+function lockOn() {
+  const c = TARGET.cur, e = c && c.ref; if (!e) return null;
+  const kind = c.key.startsWith('r:') ? 'rival' : c.key === 'tank' ? 'tank' : null;      // not the alley cats: a cat mousing among them must not clout one by mistake
+  if (!kind || e.dead > 0 || e.down > 0 || e.vis === false) return null;
+  if (!c.manual && !(kind === 'rival' && (e.state === 'warn' || e.state === 'fight' || e.state === 'wind' || e.state === 'rest'))) return null;
+  return { e, kind, d: Math.hypot(e.x - P.x, e.z - P.z), rad: kind === 'rival' ? .4 : .5 };
+}
+const myReach = () => (S.species === 'dog' ? 1.5 : 1.25) * (S.size === 'large' ? 1.15 : 1);
 function attack() {                                     // the wind-up. The blow itself lands a beat later, in attackHit
   if (!S.started || S.paused || P.busy > 0 || S.atkCd > 0) return;
   if (window.__tgAttack) window.__tgAttack();
+  { const L = lockOn(); if (L && L.d < myReach() + L.rad + .7 && L.d > .05) P.head = Math.atan2(L.e.x - P.x, L.e.z - P.z); }      // square up to the one you have picked
   S.atkCd = .65; P.sitting = false; P.atkT = ATK_DUR; P.atkHit = false; P.atkSide = P.atkSide > 0 ? -1 : 1;
   if (P.act && P.act.type !== 'voice') P.act = null;
 }
@@ -11754,8 +11875,9 @@ function attackHit() {
   }
   playDid('attack');
   const dog = S.species === 'dog', reach = (dog ? 1.5 : 1.25) * (S.size === 'large' ? 1.15 : 1);
-  const fx = Math.sin(P.head), fz = Math.cos(P.head);
   let best = null, bd = 1e9;
+  { const L = lockOn(); if (L && L.d <= reach + L.rad) { if (L.d > .05) P.head = Math.atan2(L.e.x - P.x, L.e.z - P.z); best = { e: L.e, kind: L.kind }; bd = -1; } }      // in reach of your target: that is who gets it
+  const fx = Math.sin(P.head), fz = Math.cos(P.head);
   const consider = (e, kind, rad) => {
     if (e.dead > 0 || e.down > 0) return;                  // nothing to gain from hitting what is already down
     const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
@@ -12422,6 +12544,7 @@ function viewSpace() {                                          // the open stri
   const hud = r('hud'), card = r('tgCard'), pad = r('pad'), talk = r('stTalk');
   VIEW.top = Math.max(hud ? hud.bottom : 0, card && card.top < VH * .4 ? card.bottom : 0) + 6;
   VIEW.bot = VH - 14;
+  if (upright() && !talk) { const o = r('objline'); if (o) VIEW.top = Math.max(VIEW.top, o.bottom) + 68; }      // room kept for a message, whether or not there is one
   if (pad && pad.left < VW / 2 + 30) VIEW.bot = pad.top - 60;                                      // a phone held upright (the stick follows the thumb, so it does not count)
   if (talk && talk.top > VIEW.top + 120 && talk.left < VW / 2 && talk.right > VW / 2) VIEW.bot = Math.min(VIEW.bot, talk.top - 8);
 }
@@ -12534,6 +12657,7 @@ function sim(dt) {
   else if (P.y > 2.5) ch += 1.3;                                // up high: lift the camera so the ridge does not hide you
   if (!inFeed) { ch = Math.max(.35, ch * camZoom * (1 + camTilt * 1.9)); cd *= camZoom * (1 - Math.max(0, camTilt) * .28); }      // tilt swings it from ground level to nearly overhead
   if (RSC.placing) { const big = DEFS[RSC.placing.it.id].sh ? 1 : 0; cd *= 1.25 + big * .75; ch *= 1.3 + big * 1.6; }
+  if (!inFeed && upright()) { cd *= .8; ch *= .86; }              // a phone held upright: closer, or the animal is lost among the buttons
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   for (let k = 0; k < 6 && !inFeed; k++) {                      // keep the camera out of houses
     if (!insideBig(P.x - fx * cd, P.z - fz * cd, P.y + ch)) break;
@@ -13869,7 +13993,7 @@ function onStreet() {                                                  // called
 }
 
 /* ---------- run ---------- */
-const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); gfxRender(); };
+const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); if (!BOOT.done && document.getElementById('boot')) return; gfxRender(); };
 let last = 0, fAcc = 0, fN = 0, pixelRatio = renderer.getPixelRatio();
 const PR = { max: pixelRatio, bad: Infinity, badT: -1e9, good: 0 };
 function setPR(v) { pixelRatio = v; renderer.setPixelRatio(v); renderer.setSize(VW, VH, false); }
@@ -13880,7 +14004,7 @@ function loop(now) {
   tick(dt);
   render();
   // If the phone cannot hold about 30 frames a second, trade sharpness for speed.
-  if (raw < .25) { fAcc += raw; fN++; }
+  if (raw < .25 && BOOT.done && now - BOOT.liftAt > (MQ.list.some(e => e.st < 2) ? 6000 : 1500)) { fAcc += raw; fN++; } else if (!BOOT.done) { fAcc = 0; fN = 0; }
   if (fAcc >= 2) {
     const ft = fAcc / fN;
     if (ft > 1 / 28) {                                                 // too slow: a quarter step down, then smaller shadows
@@ -17195,6 +17319,7 @@ propFinish();
 // The film is worked out from its own clock: each place, pose, light and line is a function of CUT.t alone.
 // So a tap can jump ahead, a test can look at any moment, and nothing is ever left half done.
 const CUT_AT = [0, 4.8, 10.4, 18.4, 25.6, 30.2];                        // where each beat starts; the last number is the end
+const CUT_GO = 11.6;                                                  // the blink: everybody is in, and they go
 const CUT_EYE = { x: OLDHOME.x - .5, y: .69, z: OLDHOME.z - 6.02 };   // sat at the top of the porch steps, at a pet's height
 const CUT_SAY = [                                                      // from, to, who, the line
   [.7, 2.5, '', 'Maple Lane.'], [2.8, 4.55, '', 'Moving day.'],
@@ -17274,7 +17399,6 @@ function cutBuild() {
   const L0 = [H.x + .55, H.z - 7.25];
   K.walks = { lily0: L0,
     lilyIn: cutWalk([[-55, 8.4], [-56.6, 10.6], L0], .3, 1.2),
-    lilyRun: cutWalk([L0, [-56.2, 9.9], [-53.3, 7.85]], 10.85, 3.4),
     dadA: cutWalk([[H.x + .25, H.z - 7.5], [-57.2, 9.2], [-55.9, 7.6], [-55.45, 6.35]], -.5, 1.5),
     dadB: cutWalk([[-55.45, 6.35], [-55.3, 5], [-54.2, 4.75], [-53.2, 4.75]], 11.3, 1.9),
     movA: cutWalk([[-51.6, 5.4], [-49.4, 2.6], [-48.9, 2, 0], [-46.3, 2, .9], [-44.6, 2, .9]], -2.2, 1.7),
@@ -17313,17 +17437,14 @@ function cutApply(t, dt) {
   for (const w of tr.wheels) w.rotation.z = -ts / .48;
   tr.ramp.rotation.z = .33 * (1 - sm(6.2, 6.6, t)); tr.ramp.position.x = -4.68 + 2.76 * sm(6.6, 7.05, t);
   for (const d of tr.doors) d.rotation.y = d.userData.s * 1.5 * PI * (1 - sm(7, 7.5, t));
-  const cg = Math.max(0, t - 14.6), cs = cg < 3.2 ? 1.7 * cg * cg : 17.408 + 10.88 * (cg - 3.2), cp = K.car.at(cs);
+  const cg = Math.max(0, t - 13.4), cs = cg < 3.2 ? 1.7 * cg * cg : 17.408 + 10.88 * (cg - 3.2), cp = K.car.at(cs);
   K.car.g.position.set(cp.x, 0, cp.z); K.car.g.rotation.y = Math.atan2(-cp.dx, -cp.dz); K.car.g.visible = !gone;
   CUT.v[0] = Math.min(10.58, 2.3 * tg); CUT.v[1] = Math.min(10.88, 3.4 * cg);
-  // -- Lily: at the foot of the steps with you, then away to the car, one last wave, and in
-  { const L0 = W.lily0, I = W.lilyIn, R = W.lilyRun, run = R.at(t), fe = face(L0[0], L0[1], E.x, E.z); let o;
+  // -- Lily: at the foot of the steps with you until she is called; after the blink she is in the car
+  { const L0 = W.lily0, I = W.lilyIn, fe = face(L0[0], L0[1], E.x, E.z); let o;
     if (t < I.t1) o = I.at(t);
     else if (t < 10.4) o = { x: L0[0], z: L0[1], head: turn(I.at(t).head, fe, sm(I.t1, I.t1 + .5, t)) + Math.sin(t * .9) * .03, reach: sm(7.7, 8.4, t) * (1 - sm(9.6, 10.3, t)) };
-    else if (t < R.t0) o = { x: L0[0], z: L0[1], head: turn(fe, run.head, sm(10.4, R.t0, t)) };
-    else if (t < R.t1) o = Object.assign(run, { run: true });
-    else { const inn = sm(14.05, 14.35, t), back = face(run.x, run.z, E.x, E.z);
-      o = { x: run.x + .25 * inn, z: run.z - .8 * inn, head: turn(run.head, back, sm(R.t1, R.t1 + .45, t) * (1 - inn)), wave: t > R.t1 + .4 && t < 13.95, vis: t < 14.35 }; }
+    else o = { x: L0[0], z: L0[1], head: turn(fe, face(L0[0], L0[1], -55.45, 6.35), sm(10.5, 11.1, t)), vis: t < CUT_GO };
     cutPose(K.lily, o); }
   // -- her father: a last box into the boot, a wait, a word, and round to the driver's door
   { const A = W.dadA, Bw = W.dadB, a = A.at(t), b = Bw.at(t), fe = face(a.x, a.z, W.lily0[0], W.lily0[1]); let o;
@@ -17331,7 +17452,7 @@ function cutApply(t, dt) {
     else if (t < Bw.t0) o = { x: a.x, z: a.z, head: turn(a.head, fe, sm(A.t1 + .5, A.t1 + 1.2, t)), carry: t < A.t1 + .5, beckon: sm(10.1, 10.4, t) * (1 - sm(11, Bw.t0, t)) };
     else if (t < Bw.t1) o = b;
     else { const inn = sm(Bw.t1, Bw.t1 + .3, t); o = { x: b.x, z: b.z + .7 * inn, head: b.head, vis: inn < 1 }; }
-    cutPose(K.dad, o); }
+    if (t >= CUT_GO) o.vis = false; cutPose(K.dad, o); }
   // -- the mover: the last box up the ramp, out again, the doors, and round to the cab
   { const A = W.movA, Bw = W.movB, Cw = W.movC;
     const o = t < Bw.t0 ? Object.assign(A.at(t), { carry: t < A.t1 + .2 }) : t < Cw.t0 ? Bw.at(t) : Cw.at(t);
@@ -17342,18 +17463,19 @@ function cutApply(t, dt) {
     camera.position.set(lerp(-62.8, -61.8, e), lerp(8.4, 7.6, e), lerp(17.5, 16, e)); A.set(lerp(-51.6, -50.4, e), 1.1, lerp(6.3, 5, e)); fov = tall ? 62 : 44;
   } else if (shot === 1) { const lp = K.lily.g.position;
     if (t < 10.4) A.set(lp.x, .92, lp.z);
-    else if (t < 14.4) A.set(lp.x, .8, lp.z);
+    else if (t < CUT_GO) A.set(lp.x, .8, lp.z);
+    else if (t < 14.4) A.set(-49.5, 1.25, 4.6);                                       // the car at the kerb and the truck ahead of it
     else A.set(E.x + 13.9, E.y + 1.7, E.z - 14.4);                                  // then it only sits and looks at the street they went down
     camera.position.set(E.x, E.y + Math.sin(t * 1.25) * .007, E.z); fov = tall ? 70 : 58;
   } else { const u = (t - B[4]) / (B[5] - B[4]);
     camera.position.set(lerp(-63.5, -63.3, u), 1.2, lerp(3.8, 4.7, u)); A.set(-61.3, 1.9, 12); fov = tall ? 54 : 38; }
-  if (CUT.snap || !dt || shot !== CUT.shot) CUT.look.copy(A); else CUT.look.lerp(A, 1 - Math.exp(-3.4 * dt));
+  if (CUT.snap || !dt || shot !== CUT.shot || (t >= CUT_GO && t - dt < CUT_GO)) CUT.look.copy(A); else CUT.look.lerp(A, 1 - Math.exp(-3.4 * dt));
   CUT.snap = false; CUT.shot = shot;
   camera.fov = fov; camera.setViewOffset(VW, VH, 0, (CUT.bb - CUT.bt) / 2, VW, VH); camera.lookAt(CUT.look);
   // -- the words, and the black the film comes out of, blinks through at each cut, and goes back into
   let ci = -1; for (let i = 0; i < CUT_SAY.length; i++) if (t >= CUT_SAY[i][0] && t < CUT_SAY[i][1]) ci = i;
   if (ci !== CUT.cap) { const el = $('cutCap'); if (ci >= 0) { el.firstChild.textContent = CUT_SAY[ci][2]; el.lastChild.textContent = CUT_SAY[ci][3]; CUT.said = ci; } el.classList.toggle('on', ci >= 0); CUT.cap = ci; }
-  const fd = clamp(Math.max(1 - t / .9, (t - (B[5] - .75)) / .65, 1 - Math.abs(t - B[1]) / .24, 1 - Math.abs(t - B[4]) / .3), 0, 1);
+  const fd = clamp(Math.max(1 - t / .9, (t - (B[5] - .75)) / .65, 1 - Math.abs(t - B[1]) / .24, 1 - Math.abs(t - CUT_GO) / .3, 1 - Math.abs(t - B[4]) / .3), 0, 1);
   if (fd !== CUT.fade) { CUT.fade = fd; $('cutFade').style.opacity = fd.toFixed(3); }
 }
 function cutBars() { const el = $('cut'); CUT.bt = el.querySelector('.ct').offsetHeight; CUT.bb = el.querySelector('.cbm').offsetHeight; }
@@ -17373,10 +17495,10 @@ function cutTick(dt) {
   cutApply(t, dt);
   const hit = (at, fn) => { if (t0 < at && t >= at && t - t0 < .3) fn(); }, far = g => Math.hypot(g.position.x - camera.position.x, g.position.z - camera.position.z);
   SND.ambience(dt, S.n);
-  const e1 = t > 11.2 && K.truck.g.visible ? clamp(1 - far(K.truck.g) / 75, 0, 1) * (CUT.v[0] > .2 ? 1 : .5) : 0, e2 = t > 14.4 && K.car.g.visible ? clamp(1 - far(K.car.g) / 60, 0, 1) * .75 : 0;
+  const e1 = t > 11.2 && K.truck.g.visible ? clamp(1 - far(K.truck.g) / 75, 0, 1) * (CUT.v[0] > .2 ? 1 : .5) : 0, e2 = t > 12.9 && K.car.g.visible ? clamp(1 - far(K.car.g) / 60, 0, 1) * .75 : 0;
   SND.engine(Math.max(e1, e2), e1 >= e2 ? CUT.v[0] : CUT.v[1]);
   if (CUT.said >= 0) { const who = CUT_SAY[CUT.said][2]; if (who) SND.talk(who === 'Lily' ? 430 : 150, false, who === 'Lily' ? .7 : .45, who === 'Lily' ? .1 : -.3); CUT.said = -1; }
-  hit(3.2, () => SND.clonk(.3, .4)); hit(7.48, () => SND.thump()); hit(13.3, () => SND.clonk(.25, -.2)); hit(14.35, () => SND.clonk(.3, .1)); hit(B[4] + .6, () => SND.lone());
+  hit(3.2, () => SND.clonk(.3, .4)); hit(7.48, () => SND.thump()); hit(11.5, () => SND.clonk(.25, -.2)); hit(11.75, () => SND.clonk(.3, .1)); hit(B[4] + .6, () => SND.lone());
   if (t >= B[5]) cutEnd();
 }
 function cutNext() { const n = CUT_AT.find(x => x > CUT.t + .05); if (n === undefined || n >= CUT_AT[CUT_AT.length - 1]) cutEnd(); else { CUT.t = n; CUT.snap = true; } }
@@ -17431,8 +17553,12 @@ addEventListener('keydown', e => {
 addEventListener('resize', () => { if (CUT.on) cutBars(); });
 if (S.started) $('title').hidden = true;                               // picked up straight into a run
 else if (NET.invited) cutChooser(false);                               // a friend is waiting: straight to choosing
-else { titleShow(); if (typeof folkLoad === 'function') for (const k of ['woman', 'man', 'capman']) folkLoad(k); setTimeout(() => { if (!S.started && !CUT.kit) cutBuild(); }, 900); }
-window.porch = { GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot };
+else { titleShow(); if (typeof folkLoad === 'function') for (const k of ['woman', 'man', 'capman']) folkLoad(k, 2); setTimeout(() => { if (!S.started && !CUT.kit) cutBuild(); }, 900); }
+BOOT.armed = true; if (!BOOT.need.size) bootEnd();
+BOOT.t1 = setTimeout(() => { const g = document.getElementById('bootGo'); if (g && !BOOT.done) g.hidden = false; }, 8000); BOOT.t2 = setTimeout(bootEnd, 25000);
+{ const g = document.getElementById('bootGo'); if (g) g.addEventListener('click', bootEnd); }
+{ let i = 0; for (const k of ['woman', 'man', 'capman', 'longhair', 'oldman', 'oldwoman', 'dress', 'officer', 'cook', 'waitress', 'vet']) mget('p-' + k + '.glb', 20 + i++); for (const id in REAL.cfg) mget(REAL.cfg[id].url.slice(7), 32 + i++); }
+window.porch = { GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V };
 })();
 </script>
 <script>
