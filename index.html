@@ -1552,14 +1552,14 @@ function baseShade(m, h, k) {
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1. - uBase.y * (1. - smoothstep(0., uBase.x, vBaseY));');
   });
 }
-const SEE = { focus: new T.Vector3(), on: { value: 0 }, trunks: [0, 1, 2, 3].map(() => new T.Vector4()) };
+const SEE = { focus: new T.Vector3(), on: { value: 0 }, wide: { value: 1 }, trunks: [0, 1, 2, 3].map(() => new T.Vector4()) };
 function seeThrough(m) {                                   // dither a material away where it blocks the view of the player
   m.onBeforeCompile = sh => {
-    sh.uniforms.uFocus = { value: SEE.focus }; sh.uniforms.uSeeOn = SEE.on; sh.uniforms.uSeeCone = { value: m.userData.trunk ? 0 : 1 }; sh.uniforms.uTrunk = { value: SEE.trunks };
+    sh.uniforms.uFocus = { value: SEE.focus }; sh.uniforms.uSeeOn = SEE.on; sh.uniforms.uSeeW = SEE.wide; sh.uniforms.uSeeCone = { value: m.userData.trunk ? 0 : 1 }; sh.uniforms.uTrunk = { value: SEE.trunks };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeeW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 seeW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseeW = instanceMatrix * seeW;\n#endif\nvSeeW = (modelMatrix * seeW).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 uFocus; uniform float uSeeOn; uniform float uSeeCone; uniform vec4 uTrunk[4]; varying vec3 vSeeW;
+uniform vec3 uFocus; uniform float uSeeOn; uniform float uSeeW; uniform float uSeeCone; uniform vec4 uTrunk[4]; varying vec3 vSeeW;
 float seeBayer(vec2 p) { vec2 q = mod(floor(p), 4.0); int i = int(q.x + q.y * 4.0);
   float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
   for (int k = 0; k < 16; k++) if (k == i) return (b[k] + .5) / 16.; return .5; }`)
@@ -1568,8 +1568,11 @@ if (uSeeOn > .5) {
   vec3 ab = uFocus - cameraPosition; float L2 = max(dot(ab, ab), 1e-3);
   float t = clamp(dot(vSeeW - cameraPosition, ab) / L2, 0., 1.);
   float dd = distance(vSeeW, cameraPosition + ab * t);
-  float r0 = .25 + .32 * t;                          // leaves: a cone, narrow by the lens, as wide as the animal at the animal
-  float k = (t < .94 && uSeeCone > .5) ? smoothstep(r0, r0 + .26, dd) : 1.;
+  float r0 = (.25 + .32 * t) * uSeeW;                          // leaves: a cone, narrow by the lens, as wide as the animal at the animal
+  float k = (t < .94 && uSeeCone > .5) ? smoothstep(r0, r0 + .26 * uSeeW, dd) : 1.;
+#if __VERSION__ >= 300
+  { vec3 gn = cross(dFdx(vSeeW), dFdy(vSeeW)); if (abs(gn.y) > .9 * length(gn) && vSeeW.y < uFocus.y - .12) k = 1.; }
+#endif
   k = min(k, smoothstep(.55, .78, distance(vSeeW, cameraPosition)));
   if (uSeeCone < .5) for (int i = 0; i < 4; i++) if (uTrunk[i].w > .5 && distance(vSeeW.xz, uTrunk[i].xy) < uTrunk[i].z) k = 0.;   // a trunk in the way goes, all of it
   if (k < 1. && seeBayer(gl_FragCoord.xy) > k * .92) discard;
@@ -11593,8 +11596,15 @@ function perchJump(rail) {                              // true if it leapt or d
   }
   return false;
 }
+const FEEL = { stop: 0, coyote: 0, buffered: 0, stops: 0 };
 function jump() {
-  if (!S.started || S.paused || P.busy > 0 || !P.grounded) return;
+  if (!S.started || S.paused || P.busy > 0) return;
+  if (!P.grounded) {
+    if (P.rail || P.ride || P.hop || P.gather > 0) return;
+    if (TG - (P.leftT === undefined ? -9 : P.leftT) < .101 && P.vy <= 0) { P.leftT = -9; P.grounded = true; P.vy = 0; FEEL.coyote++; }
+    else { P.wantT = TG; return; }
+  }
+  P.wantT = -9;
   if (P.rail) { railJump(); return; }
   if (P.ride) { SPOTS.off(); return; }
   if (P.hop) { P.jumpQ = TG; return; }                              // pressed while still climbing: go straight on to the next ledge
@@ -11904,7 +11914,7 @@ function attackHit() {
   }
   if (!best) return;
   const e = best.e;
-  if (best.kind === 'rival') { hitRival(e, myDamage()); return; }
+  if (best.kind === 'rival') { hitRival(e, myDamage()); FEEL.stop = e.down > 0 || e.state === 'down' || e.beaten > 0 ? .09 : .045; FEEL.stops++; return; }
   if (best.kind === 'folk' || best.kind === 'cop') {                // hurting people downtown brings animal control
     S.hits++; repHit(8);
     addHeat(best.kind === 'cop' ? 70 : 45, best.kind === 'cop' ? 'You went for an officer.' : dog ? 'You bit somebody in the street.' : 'You scratched somebody in the street.');
@@ -12214,6 +12224,8 @@ function movePlayer1(dt) {
     if (FEATURES.falls && P.y > FALL_VET + .5) tip('highup', 'Careful up here. A drop of more than three storeys is a trip to the vet: come down the way you went up, a ledge at a time.');
   }
   if (wasUp && P.grounded && P.y > 1.2) railLand();
+  if (!P.grounded) { if (!wasUp && P.vy <= 0) P.leftT = TG; else if (P.vy > 0) P.leftT = -9; }
+  else if (wasUp && TG - (P.wantT === undefined ? -9 : P.wantT) < .121) { P.wantT = -9; if (!P.rail) { FEEL.buffered++; jump(); } }
   P.speed = P.edge && Math.hypot(P.x - ox0, P.z - oz0) < sp * dt * .3 ? 0 : sp;
 
   // the camera drifts around behind you unless you are steering it yourself
@@ -12557,7 +12569,7 @@ function viewClear(dt) {
   if (VIEW.bot < VH - 60) {
     if (camera.view && camera.view.enabled) { camera.view.offsetY = 0; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
-    const mid = PLAY.now && PLAY.now.over && PLAY.now.mid; if (mid) VIEW.v.set(mid[0], .1, mid[1]).project(camera); else VIEW.v.set(P.x, P.y + .42 * P.scale, P.z).project(camera);
+    const mid = PLAY.now && PLAY.now.over && !(PLAY.now.away > 0) && PLAY.now.mid; if (mid) VIEW.v.set(mid[0], .1, mid[1]).project(camera); else VIEW.v.set(P.x, P.y + .42 * P.scale, P.z).project(camera);
     const y = (1 - VIEW.v.y) / 2 * VH, aim = VIEW.top + (VIEW.bot - VIEW.top) * .56;                 // a little below the middle, so you still see where you are going
     want = VIEW.v.z < 1 ? clamp(y - aim, -VH * .1, VH * .36) : VIEW.off;
   }
@@ -12663,10 +12675,11 @@ function sim(dt) {
   if (!inFeed && upright()) { cd *= .8; ch *= .86; }              // a phone held upright: closer, or the animal is lost among the buttons
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   for (let k = 0; k < 6 && !inFeed; k++) {                      // keep the camera out of houses
-    if (!insideBig(P.x - fx * cd, P.z - fz * cd, P.y + ch)) break;
+    const qx = P.x - fx * cd, qz = P.z - fz * cd; if (!insideBig(qx, qz, P.y + ch) && !(P.x > 150 && P.y + ch < 6 && !wfIn() && WF.rooms.some(r => qx > r.a - .5 && qx < r.b + .5 && qz > r.c - .5 && qz < r.d + .5))) break;
     cd *= .72;
   }
   runAhead += ((inFeed || camTilt > .9 ? 0 : (P.speed > 4 ? 2.4 : .5) * Math.min(1, camZoom * camZoom)) - runAhead) * (1 - Math.exp(-2.5 * dt));    // at a run the view reaches further up the road
+  if (P.x > 150 && !inFeed && cd < 2.2 && P.y < 3 && !wfIn() && WF.rooms.some(r => P.x > r.a - 5 && P.x < r.b + 5 && P.z > r.c - 5 && P.z < r.d + 5)) ch = Math.max(ch, 3.2);      // squeezed up against one of them: look down from above instead
   camGoal.set(P.x - fx * cd, P.y + ch, P.z - fz * cd);
   let camSnap = false;
   if (S.pound && inDuctZone(P.x, P.z, P.y)) {                           // up in the ducts: just behind, just above, never through the sheet metal
@@ -12682,13 +12695,13 @@ function sim(dt) {
   } else if (S.vet) {
     camGoal.x = clamp(camGoal.x, VET.a + .3, VET.b - .3); camGoal.z = clamp(camGoal.z, VET.c + .3, VET.d - .3); camGoal.y = Math.min(camGoal.y, 3.2);
   }
-  else if (DT.d < 2) { const r = wfIn(); if (r && DT.rooms.includes(r.name)) {
-    camGoal.x = clamp(camGoal.x, r.a + .45, r.b - .45); camGoal.z = clamp(camGoal.z, r.c + .45, r.d - .45); const q = Math.hypot(camGoal.x - P.x, camGoal.z - P.z); camGoal.y = P.y + Math.max(ch, Math.min(3.3, Math.sqrt(Math.max(0, 15 - q * q)) * .9)); } }
-  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal); else if (PLAY.now && PLAY.now.over) PLAY.now.over(camGoal, lookGoal);
+  else { const r = P.x > 150 && !P.ride ? wfIn() : null; if (r) {
+    camGoal.x = clamp(camGoal.x, r.a + 1.35, r.b - 1.35); camGoal.z = clamp(camGoal.z, r.c + 1.35, r.d - 1.35); const q = Math.hypot(camGoal.x - P.x, camGoal.z - P.z); camGoal.y = P.y + Math.max(ch, Math.min(3.3, Math.sqrt(Math.max(0, 15 - q * q)) * .9)); } }
+  const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal); else if (PLAY.now && PLAY.now.over && !(PLAY.now.away > 0)) PLAY.now.over(camGoal, lookGoal);
   if (camSnap) camera.position.copy(camGoal); else camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
   camLook.lerp(lookGoal, 1 - Math.exp(-12 * dt));
   camera.lookAt(camLook);
-  SEE.focus.set(P.x, P.y + .45 * P.scale, P.z); SEE.on.value = 1;
+  SEE.focus.set(P.x, P.y + .45 * P.scale, P.z); SEE.on.value = 1; SEE.wide.value = P.x > 150 && wfIn() ? .42 : 1;
   {                                                             // the trunks standing between the camera and the animal
     const c = camera.position, ax = SEE.focus.x - c.x, az = SEE.focus.z - c.z, L = Math.hypot(ax, az) || 1;
     let n = 0;
@@ -12718,7 +12731,7 @@ function sim(dt) {
 }
 function tick(dt) {
   TG += dt;
-  if (S.started) { if (!S.paused) sim(dt); netTick(dt); }
+  if (S.started) { if (!S.paused) { let d = dt; if (FEEL.stop > 0) { const h = Math.min(FEEL.stop, dt); FEEL.stop -= h; d = Math.max(.0005, dt - h); } sim(d); } netTick(dt); }
   else if (CUT.on) cutTick(dt);                                 // the opening film
   else {                                                        // title screen: a slow pass over the street at dusk
     const a = TG * .05 + .6;
@@ -15642,7 +15655,7 @@ function sleepOver() {
 function napTick(dt) {
   const z = DL.nap; if (!z) return; const e = $('snooze'); z.t += dt; P.stickMag = 0; P.busy = Math.max(P.busy, z.t < 2.7 ? .1 : 0); e.hidden = false; e.style.opacity = z.t < 1.1 ? z.t / 1.1 : z.t < 2.7 ? 1 : Math.max(0, 1 - (z.t - 2.7) / .9);
   if (!z.did && z.t > 1.7) {
-    z.did = 1; const aim = z.to === 'dark' ? DAY.dusk + 46 : DAY.dawn + 46; S.clock += (aim - S.clock % DAY.len + DAY.len) % DAY.len; S.health = 100; coolHeat(100); S.hunger = Math.max(Math.min(S.hunger, 15), S.hunger - 14); SND.good(); saveSoon();
+    z.did = 1; WF7.bowl.cd = 0; const aim = z.to === 'dark' ? DAY.dusk + 46 : DAY.dawn + 46; S.clock += (aim - S.clock % DAY.len + DAY.len) % DAY.len; S.health = 100; coolHeat(100); S.hunger = Math.max(Math.min(S.hunger, 15), S.hunger - 14); SND.good(); saveSoon();
   }
   if (z.t > 3.6) { e.hidden = true; DL.nap = null; }
 }
@@ -16290,6 +16303,8 @@ WF.tick.push(dt => {
     for (let k = 0; k < 8; k++) { const p = pt(k / 8), q = pt((k + 1) / 8), m = hose.children[k]; v.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const len = v.length() || .01; m.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); m.quaternion.setFromUnitVectors(up, v.multiplyScalar(1 / len)); m.scale.set(.045, len * 1.04, .045); }
     const nz = hose.children[8]; nz.position.set(mx2 + Math.sin(P.head) * .12, my, mz2 + Math.cos(P.head) * .12); nz.rotation.set(PI / 2, 0, 0); nz.rotateZ(-P.head); nz.scale.set(.05, .3, .05); }
   if (WF7.bowl.cd > 0) WF7.bowl.cd -= dt;
+  if (!WF7.bowl.bare) { const m = WF7.bowl.bare = new T.Mesh(cylGeo(1, 1, 16), std({ color: 0x8f969c, roughness: .5 })); m.userData.dyn = true; WF.g.add(m); }
+  { const O = WF7.bowl; O.bare.scale.set(.148, .014, .148); O.bare.position.set(O.x, .182, O.z); O.bare.visible = O.cd > 0 && WF.near; }
 });
 JOBS.push({ id: 'drill', night: false, n: 'Fire drill', say: 'a fire drill at Firehouse No. 7', at: [WF7.board.x, WF7.board.z + .7], r: 2.3, label: 'Start the fire drill', where: 'The drill yard beside Firehouse No. 7, on Wharf Road.', go: wfDrillGo });
 // the station keeps a bed and a bowl for whoever turns up
@@ -18001,7 +18016,7 @@ BOOT.armed = true; if (!BOOT.need.size) bootEnd();
 BOOT.t1 = setTimeout(() => { const g = document.getElementById('bootGo'); if (g && !BOOT.done) g.hidden = false; }, 8000); BOOT.t2 = setTimeout(bootEnd, 25000);
 { const g = document.getElementById('bootGo'); if (g) g.addEventListener('click', bootEnd); }
 { let i = 0; for (const k of ['woman', 'man', 'capman', 'longhair', 'oldman', 'oldwoman', 'dress', 'officer', 'cook', 'waitress', 'vet']) mget('p-' + k + '.glb', 20 + i++); for (const id in REAL.cfg) mget(REAL.cfg[id].url.slice(7), 32 + i++); }
-window.porch = { WFQ, DT, enlist, fighters, GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V };
+window.porch = { WFQ, DT, enlist, fighters, GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, cutBuild, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V, FEEL };
 })();
 </script>
 <script>
