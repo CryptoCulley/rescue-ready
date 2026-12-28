@@ -359,7 +359,9 @@ body #panel{right:50px;width:min(350px,calc(100% - 60px))}
 .jl b{display:block;font-weight:700}.jl li.no b{color:var(--dim);font-weight:600}.jl li.rec b{font-weight:500}
 .jl span{display:block;font-size:12.5px;color:var(--dim)}
 .mini{margin-top:5px;padding:7px 11px;border:1px solid rgba(255,196,94,.5);border-radius:99px;background:none;color:var(--lamp);font-weight:700;font-size:12px}
-#btnSound{width:36px;height:32px;display:grid;place-items:center;padding:0;background:none;border:1px solid var(--line);border-radius:99px}
+#jset{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#jset button{height:33px;display:flex;align-items:center;gap:5px;padding:0 10px 0 8px;background:none;border:1px solid var(--line);border-radius:99px;font:600 12.5px/1 var(--body);color:var(--ink);white-space:nowrap}#jset svg{width:16px;height:16px;flex:none}#jset #btnMenu{padding:0 11px;margin-left:auto}
+#btnShake[aria-pressed="false"]{color:var(--dim)}#btnShake[aria-pressed="false"] .w{display:none}
+@media (max-width:350px){#jset #btnMenu{margin-left:0}}
 #btnSound .x{display:none}#btnSound[aria-pressed="false"]{color:var(--dim)}#btnSound[aria-pressed="false"] .w{display:none}#btnSound[aria-pressed="false"] .x{display:inline}
 .frlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.frlist li{display:flex;align-items:center;gap:9px;min-height:46px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:12px}
 .frlist i{width:11px;height:11px;border-radius:50%}.frlist span{flex:1;font-size:12.5px;color:var(--dim)}
@@ -376,7 +378,8 @@ body #panel{right:50px;width:min(350px,calc(100% - 60px))}
 #plays{margin:10px 0 0;font-size:13px;color:var(--dim)}
 </style>
 <aside id="panel" hidden aria-label="Journal">
-  <div class="phead"><h2>Journal</h2><div><button id="btnSound" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="btnMenu" type="button">Save and quit</button><button id="btnClose" type="button">Close</button></div></div>
+  <div class="phead"><h2>Journal</h2><div><button id="btnClose" type="button">Close</button></div></div>
+  <div id="jset"><button id="btnSound" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="w" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Sound on</span></button><button id="btnShake" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="w" d="M4.500 8.500v7M1.800 10.500v3M19.500 8.500v7M22.200 10.500v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Shake on</span></button><button id="btnMenu" type="button">Save and quit</button></div>
   <p id="jline"></p>
   <div id="jtabs" role="tablist"><button type="button" role="tab" data-t="kit">Kit</button><button type="button" role="tab" data-t="people">People</button><button type="button" role="tab" data-t="missions">Missions</button><button type="button" role="tab" data-t="ach">Achievements</button><button type="button" role="tab" data-t="hints">Hints</button></div>
   <div id="jbody"></div>
@@ -7108,7 +7111,7 @@ function toVet(why) {
 function hurt(n, fx, fz, kb) {
   if (S.inv > 0 || S.paused || !S.started) return;
   S.health = Math.max(0, S.health - n);
-  S.inv = .6; S.flash = .5; S.calm = 0;
+  S.inv = .6; S.flash = .5; S.calm = 0; jolt(clamp(.36 + n * .016, .4, .8));
   const dx = P.x - fx, dz = P.z - fz, d = Math.hypot(dx, dz) || 1;
   P.px = dx / d * (kb || 8); P.pz = dz / d * (kb || 8); P.sitting = false;
   if (P.rail) { P.rail = null; P.railCd = .6; }                    // knocked off the fence
@@ -8010,7 +8013,7 @@ function updRival(r, dt) {
   const inZone = P.y < 2.2 && ((r.aggro && d < r.aggro) || (r.zone && inRect(P.x, P.z, r.zone)));
   const hostile = r.beaten <= 0 && r.tol <= 0 && r.hates();
   const far = Math.hypot(r.x - r.hx, r.z - r.hz) > r.range;
-  if (P.charge > 0 && d < 1.1 && hostile) { P.charge = 0; hitRival(r, 1); r.state = 'rest'; r.t = -1.2; }          // a charging dog bowls it over
+  if (P.charge > 0 && d < 1.1 && hostile) { P.charge = 0; hitRival(r, 1); r.state = 'rest'; r.t = -1.2; jolt(.55); }          // a charging dog bowls it over
   if (r.shoo > 0) r.mv = shooStep(r, dt, 2.6);
   else if (r.war) warStep(r, dt);                                         // busy with the turf war: see edna.js
   else if (r.state === 'idle') {
@@ -9034,6 +9037,7 @@ function playerPose(a, dt) {
   if (tailUp > 0) a.tail[0].rotation.x = lerp(a.tail[0].rotation.x, dog ? -.5 : -.35, tailUp);
   if (wagK) { a.tail[0].rotation.z = Math.sin(TG * 18) * .7 * wagK; if (a.tail[1]) a.tail[1].rotation.z = Math.sin(TG * 18 - .6) * .5 * wagK; }
   if (!dog) leapPose(a, dt);
+  squash(a, dt);
 }
 
 /* ---------- Mack: a boxer who lives by the park bench and likes everybody. Not there when you are playing as him. ---------- */
@@ -11706,6 +11710,45 @@ function perchJump(rail) {                              // true if it leapt or d
   return false;
 }
 const FEEL = { stop: 0, coyote: 0, buffered: 0, stops: 0 };
+const SHAKE = { on: true, t: 0, n: 0, dt: 0, hits: 0, key: 'rr-shake-1' };       // t: how much is left, 0 to 1
+try { const q = localStorage.getItem(SHAKE.key); SHAKE.on = q ? q === 'on' : !(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches); } catch (e) { /* no storage: on, until the page closes */ }
+function jolt(x) { if (!SHAKE.on || !S.started) return; SHAKE.t = Math.min(1, SHAKE.t + x); SHAKE.hits++; }
+const LAID = { list: null, y: 0, goal: 0, x: 1e9, z: 1e9, ray: new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 1) };
+function laidAt(x, z) {                                  // how high the thin ground coverings are here: 0 on bare ground
+  const L = LAID;
+  if (!L.list) { L.list = []; scene.updateMatrixWorld(true); scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.userData.flat || o.material.transparent) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); if (b.max.y > .012 && b.max.y < .085) L.list.push({ o, b, top: b.max.y, plain: o.geometry.type === 'PlaneGeometry' }); }); L.list.sort((p, q) => q.top - p.top); }
+  for (const { o, b, top, plain } of L.list) { if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue; if (plain) return top;
+    L.ray.ray.origin.set(x, .5, z); const h = L.ray.intersectObject(o, false); if (h.length) return h[0].point.y; }
+  return 0;
+}
+function pawsY(dt) {
+  const L = LAID, near = P.y < .09 && !P.ride && !S.pound && !S.vet;
+  if (!near) L.goal = 0; else if (Math.abs(P.x - L.x) + Math.abs(P.z - L.z) > .12 || !L.near) { L.x = P.x; L.z = P.z; L.goal = laidAt(P.x, P.z); }
+  if (near && !L.near) L.y = L.goal;                     // down off a sidewalk or out of the air: straight on to it
+  L.near = near; L.y += (L.goal - L.y) * (1 - Math.exp(-22 * dt));
+  return near ? Math.max(P.y, L.y) : P.y;                // in the air the body takes over from it as soon as it is higher
+}
+function shakeCam() {                                    // straight after the camera has been aimed
+  if (!(SHAKE.t > 0)) return;
+  const q = SHAKE.t * SHAKE.t, n = SHAKE.n += SHAKE.dt, w = k => Math.sin(n * 57 + k) * .6 + Math.sin(n * 89 + k * 2.7) * .4;
+  camera.rotateX(w(1) * q * .032); camera.rotateY(w(4) * q * .032); camera.rotateZ(w(7) * q * .04);
+  SHAKE.t = Math.max(0, SHAKE.t - SHAKE.dt * 1.7);
+}
+const SQ = { y: 0, v: 0, z: 0, vy: 0, up: false };       // y: flattened (below 0) or drawn up; z: drawn out along the body
+function squash(a, dt) {
+  if (!(dt > 0)) return;
+  const q = SQ, up = !P.grounded && !P.ride;
+  if (up) { if (!q.up && P.vy > 2) q.v += 1; q.vy = P.vy; }                                                            // a little pop as it leaves the ground
+  else if (q.up) q.v -= Math.pow(clamp((Math.max(Math.abs(q.vy), S.species === 'cat' ? LEAP.sink || 0 : 0) - 3) / 12, 0, 1), .55) * 4.7;      // down: nothing off a kerb, a little after a jump, a tenth flatter at the very most
+  q.up = up;
+  for (let i = 0; i < 4; i++) { const d = dt / 4; q.v += (-q.y * 441 - q.v * 17.6) * d; q.y += q.v * d; }
+  q.y = clamp(q.y, -.13, .07);
+  const zT = up ? .075 * clamp(Math.hypot(P.speed, P.vy) / 9, 0, 1) : 0; q.z += (zT - q.z) * (1 - Math.exp(-(zT > q.z ? 16 : 24) * dt));
+  if (Math.abs(q.y) < 4e-4 && Math.abs(q.v) < .01 && q.z < 4e-4) { q.y = q.v = q.z = 0; a.inner.scale.set(1, 1, 1); return; }
+  const y = 1 + q.y, w = 1 / Math.sqrt(y), z = 1 + q.z, t = 1 / Math.sqrt(z);                                          // what it loses one way it gains the other
+  a.inner.scale.set(w * t, y * t, w * z);
+}
 function jump() {
   if (!S.started || S.paused || P.busy > 0) return;
   if (!P.grounded) {
@@ -12023,7 +12066,7 @@ function attackHit() {
   }
   if (!best) return;
   const e = best.e;
-  if (best.kind === 'rival') { hitRival(e, myDamage()); FEEL.stop = e.down > 0 || e.state === 'down' || e.beaten > 0 ? .09 : .045; FEEL.stops++; return; }
+  if (best.kind === 'rival') { hitRival(e, myDamage()); const out = e.down > 0 || e.state === 'down' || e.beaten > 0; FEEL.stop = out ? .09 : .045; FEEL.stops++; jolt(out ? .62 : .32); return; }
   if (best.kind === 'folk' || best.kind === 'cop') {                // hurting people downtown brings animal control
     S.hits++; repHit(8);
     addHeat(best.kind === 'cop' ? 70 : 45, best.kind === 'cop' ? 'You went for an officer.' : dog ? 'You bit somebody in the street.' : 'You scratched somebody in the street.');
@@ -12191,8 +12234,8 @@ function context() {
 
 /* ---------- player movement ---------- */
 function bump(c) {
-  if (c.gate && !c.gate.open) openGate(c.gate);
-  else if (c.trash) topple(c.trash);
+  if (c.gate && !c.gate.open) { openGate(c.gate); jolt(c.gate.heavy ? .6 : .45); }
+  else if (c.trash) { if (!(c.trash.cd > 0)) jolt(.45); topple(c.trash); }
   else if (c.prop) knock(c.prop, Math.sin(P.head), Math.cos(P.head), 1.7);
 }
 // ---------- the cat's assisted climb ----------
@@ -12325,7 +12368,7 @@ function movePlayer1(dt) {
   P.y += P.vy * dt;
   const f = floorAt(P.x, P.z, P.y);
   const wasUp = !P.grounded;
-  if (P.y <= f) { if (!P.grounded && P.vy < -5) SND.land(); P.y = f; P.vy = 0; P.grounded = true; } else P.grounded = false;
+  if (P.y <= f) { if (!P.grounded && P.vy < -5) { SND.land(); if (P.vy < -12) jolt(clamp((-P.vy - 8) * .04, .2, .55)); } P.y = f; P.vy = 0; P.grounded = true; } else P.grounded = false;
   if (P.grounded) {
     const drop = (P.fallFrom === undefined ? P.y : P.fallFrom) - P.y;
     P.fallFrom = P.y;
@@ -12365,7 +12408,7 @@ function updPerson(p, dt) {
       const soft = p.trust >= 70;
       adj(p, soft ? -3 : -12, soft ? 'Oof! Down!' : 'Hey! Watch it!');
       p.x -= dx / d * 1.2; p.z -= dz / d * 1.2;
-      cd.bump = 2; P.charge = 0;
+      cd.bump = 2; P.charge = 0; jolt(.42);
     }
     if (P.sitting && P.y < 1) {
       const mult = (p.temper === 'warm' ? 1.4 : p.temper === 'wary' ? 1 : .65) * (1 + (S.rep || 0) / 100 + (S.ready ? .3 : 0));      // a good name, and a rescue tag, make people quicker to warm to you
@@ -12477,7 +12520,7 @@ function updTank(dt) {
   if (P.charge > 0 && d < 1.1 && t.stun <= 0) {                 // shoulder-checked by a charging dog
     t.stun = 2; t.x -= dx / d * 1.4; t.z -= dz / d * 1.4;
     say(t, '*oof*', 1.2);
-    P.charge = 0;
+    P.charge = 0; jolt(.55);
   }
   if (t.stun > 0) { /* winded */ }
   else if (t.cowed > 0) {                                        // backs into the corner farthest from you
@@ -12759,7 +12802,7 @@ function sim(dt) {
   ctx = context();
 
   const a = P.a;
-  a.g.position.set(P.x, P.y, P.z);
+  a.g.position.set(P.x, pawsY(dt), P.z);
   a.g.rotation.y = P.head;
   let lookYaw = 0, nearest = 81;                                 // glance at whoever is closest
   for (const p of people) { const dd = d2(p); if (dd < nearest) { nearest = dd; lookYaw = angDiff(Math.atan2(p.x - P.x, p.z - P.z), P.head); } }
@@ -12809,7 +12852,7 @@ function sim(dt) {
   const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, P.y + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal); else if (PLAY.now && PLAY.now.over && !(PLAY.now.away > 0)) PLAY.now.over(camGoal, lookGoal);
   if (camSnap) camera.position.copy(camGoal); else camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
   camLook.lerp(lookGoal, 1 - Math.exp(-12 * dt));
-  camera.lookAt(camLook);
+  camera.lookAt(camLook); shakeCam();
   SEE.focus.set(P.x, P.y + .45 * P.scale, P.z); SEE.on.value = 1; SEE.wide.value = P.x > 150 && wfIn() ? .42 : 1;
   {                                                             // the trunks standing between the camera and the animal
     const c = camera.position, ax = SEE.focus.x - c.x, az = SEE.focus.z - c.z, L = Math.hypot(ax, az) || 1;
@@ -12840,6 +12883,7 @@ function sim(dt) {
 }
 function tick(dt) {
   TG += dt;
+  SHAKE.dt = dt; if (S.paused && SHAKE.t > 0) { SHAKE.t = 0; camera.lookAt(camLook); }      // the picture stands straight while the game waits
   if (S.started) { if (!S.paused) { let d = dt; if (FEEL.stop > 0) { const h = Math.min(FEEL.stop, dt); FEEL.stop -= h; d = Math.max(.0005, dt - h); } sim(d); } netTick(dt); }
   else if (CUT.on) cutTick(dt);                                 // the opening film
   else {                                                        // title screen: a slow pass over the street at dusk
@@ -13067,7 +13111,10 @@ $('btnAgain').addEventListener('click', () => {
 });
 $('btnNeighbors').addEventListener('click', () => { emoOpen(false); togglePanel(); });
 $('btnClose').addEventListener('click', () => togglePanel(false));
-$('btnSound').addEventListener('click', () => { $('btnSound').setAttribute('aria-pressed', SND.toggle() ? 'true' : 'false'); });
+const setSwitch = (id, on, name) => { const b = $(id); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.querySelector('span').textContent = name + (on ? ' on' : ' off'); };
+$('btnSound').addEventListener('click', () => setSwitch('btnSound', SND.toggle(), 'Sound'));
+$('btnShake').addEventListener('click', () => { SHAKE.on = !SHAKE.on; SHAKE.t = 0; setSwitch('btnShake', SHAKE.on, 'Shake'); try { localStorage.setItem(SHAKE.key, SHAKE.on ? 'on' : 'off'); } catch (e) { /* it lasts until the page closes */ } });
+setSwitch('btnShake', SHAKE.on, 'Shake');
 document.addEventListener('click', () => { if (S.started) SND.init(); }, true);      // browsers only let audio start from a tap
 document.addEventListener('visibilitychange', () => SND.hush(document.hidden));
 
@@ -17989,7 +18036,7 @@ BOOT.armed = true; if (!BOOT.need.size) bootEnd();
 BOOT.t1 = setTimeout(() => { const g = document.getElementById('bootGo'); if (g && !BOOT.done) g.hidden = false; }, 8000); BOOT.t2 = setTimeout(bootEnd, 25000);
 { const g = document.getElementById('bootGo'); if (g) g.addEventListener('click', bootEnd); }
 { let i = 0; for (const k of ['woman', 'man', 'capman', 'longhair', 'oldman', 'oldwoman', 'dress', 'officer', 'cook', 'waitress', 'vet']) mget('p-' + k + '.glb', 20 + i++); for (const id in REAL.cfg) mget(REAL.cfg[id].url.slice(7), 32 + i++); }
-window.porch = { WFQ, DT, enlist, fighters, GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V, FEEL };
+window.porch = { laidAt, LAID, WFQ, DT, enlist, fighters, GFX, RELIEF, REFL, BLOOM, SHAL, gfxFrame, gfxRender, gfxCam, gfxSlow, gfxFast, SANDY, SP, SPA, SP_ACTS, playDid, COASTER, coasterAct, spShore, spInWater, spSouth, spDune, WHARF, WF, wfOnPier, WF7, WFP, GULLS, gullsUp, wfIn, wfDoors, wfDrillGo, wfPostGo, CUT, CUT_AT, CUT_SAY, CUT_EYE, cutStart, cutSeek, cutNext, cutEnd, titleShow, walt, WHEEL, wheelOpen, wheelAt, wheelSeat, emoName, DAY, DL, dl, JOBS, isNight, untilFlip, FLIT, MEAD, DUCK, KICK, PITCH, RAID, raidBins, COLD, STRAYS, NOOKS, guestCap, coldPet, NOSE, TREAS, UNDER, underAt, sleepOver, LOTS: LOT, WANT, nets, netLeft, addHeat, addRep, repHit, BUSHES, BUSH, hidFrom, MIS, MISK, misDo, misContext, misDist, witness, FIND, RD, roadAt, vanHome, vanNext, indoors, copRange, PROPSRC: () => PROPS.src, RSC, DEFS, LOT, rscOf, rscPut, rscSync, rscMake, dayNo, openShop, rscBoardOpen, rails, mack, MICE: mice, ratStep, ratCompany, BOOTH, boothStart, PLAYNOW: () => PLAY.now, strikeRun, strikePose, warn, WARN_OFF, followers, EMO, EMOTES, emote, emoOpen, emoteHint, RIVER, RIVALS: rivals, FLOORAT: floorAt, BLOCKED: blocked, COLS: cols, PLATS: plats, WIRES, TREE_AT, SPOTS, SPOT, NATURE, PROPS, rebuild: configure, wear: ids => { fun().wear = ids; dressPlayer(); }, REAL, FOLK, MAKER, SEE, RIG, texReady: () => DETAIL.rrReady, toVet, vetDoc: () => VET_DOC, VET_WAKE, FALL_VET, STORY, FEATURES, toast, TARGET, CITYLIFE, VANS, vanSpot, scene, M, OLDHOME, TOWERS, WIRES, ALLEYS, TURF, turfAt, markTurf, scent, trick, wipeSave, dogWalkers, CITYPARK, vetStart, VET, vetProps, vetNurse, caught, PND, pndDoor, PND_GUARDS, pndInAlcove, NET, GSET, DASH, DEE_CPS, TASKS, QUESTS, PAW_AT, LOSTS, game: () => GAME, gameStart, joinRoom, KEEP, ACH, blocked, floorAt, PLAY, camera, toggleMap, putMe, renderer, cam: (t, z) => { if (t !== undefined) camTilt = t; if (z !== undefined) camZoom = z; return [camTilt, camZoom]; }, S, P, joy, people, tank, alley, mice, houses, gates, trash, tick, render, start, cars, folk, cop, rivals, MISSIONS, keysItem, hurt, info: () => renderer.info.render, snd: SND, actions: { jump, sit, voice, attack, power, use }, context: () => ctx, setYaw: v => { camYaw = v; }, saveLocal, loadLocal, clearLocal, offerResume, boot, snapshot, MQ, BOOT, MODEL_V, FEEL, SHAKE, SQ, jolt };
 })();
 </script>
 <script>
