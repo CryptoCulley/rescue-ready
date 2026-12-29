@@ -6419,7 +6419,7 @@ const SND = (() => {
   const notes = (list, gap, dur, vol, wave) => list.forEach((f, i) => tn({ t: i * gap, wave: wave || 'triangle', f0: f, dur, vol }));
   // A sound that fails to play must never interrupt the game.
   // The recordings are decoded once sound is unlocked. Until then, and wherever a browser cannot decode them, the synthesized voices stand in.
-  const REC = {}, lastRec = {};
+  const REC = {}, lastRec = {}, FILES = {};
   const BIG = ['bigA', 'bigB', 'bigC'], MID = ['midA', 'midB'], SMALL = ['smallA', 'smallB', 'smallC'], MEOW = ['meowA', 'meowB', 'meowC'];
   function loadRec() {
     for (const k in SAMPLES) {
@@ -6625,6 +6625,33 @@ const SND = (() => {
     siren: guard((vol, pan) => { tn({ wave: 'triangle', f0: 610, f1: 1010, f2: 610, dur: 1.05, att: .05, vol: vol * .17, pan }); tn({ wave: 'sawtooth', f0: 612, f1: 1014, f2: 612, dur: 1.05, att: .05, vol: vol * .03, pan, filt: { type: 'lowpass', f0: 1800 } }); }),
     whistle: guard(() => { tn({ f0: 2300, f1: 2900, dur: .18, vol: .16 }); tn({ t: .24, f0: 2300, f1: 3100, dur: .3, vol: .16 }); }),
     goose: guard((vol, pan) => { for (let k = 0; k < 2; k++) tn({ t: k * .2, wave: 'sawtooth', f0: 520, f1: 380, dur: .14, att: .01, vol: vol * .28, pan, filt: { f0: 1300, q: 2 } }); }),
+    // ---- longer recordings, kept as files of their own and fetched when they are first wanted. True once every one of them is ready
+    want(list) {
+      if (!ac) return false;
+      let all = true;
+      for (const n of list) {
+        const q = FILES[n];
+        if (q && q.b) continue;
+        all = false;
+        if (q && (q.busy || q.again > Date.now())) continue;
+        FILES[n] = { busy: 1 };
+        fetch('assets/' + n + '.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(u => new Promise((y, x) => { const p = ac.decodeAudioData(u, y, x); if (p && p.catch) p.catch(x); }))
+          .then(b => { FILES[n] = { b }; }).catch(() => { FILES[n] = { again: Date.now() + 20000 }; });
+      }
+      return all;
+    },
+    // A desk for something that goes on sounding. It has to be held open a few times a second, so it falls silent by itself when the game stops for the Journal or a menu.
+    desk: () => {
+      if (!ok()) return null;
+      const g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; let at = -1;
+      g.gain.value = 0; if (p) { g.connect(p); p.connect(master); } else g.connect(master);
+      const node = (name, vol) => { const s = ac.createBufferSource(), v = ac.createGain(); s.buffer = FILES[name].b; v.gain.value = vol; s.connect(v); v.connect(g); return [s, v]; };
+      return {
+        hold(vol, pan) { if (!ok()) return; const t = ac.currentTime; if (t - at < .09 && t >= at) return; at = t; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(vol, t, .05); g.gain.setTargetAtTime(0, t + .5, .07); if (p) p.pan.setTargetAtTime(clamp(pan || 0, -1, 1), t, .1); },
+        once(name, vol, from, fade) { if (!ok()) return; const [s, v] = node(name, vol), t = ac.currentTime; s.start(t, from || 0); if (fade) { v.gain.setValueAtTime(0, t); for (const [q, x] of fade) v.gain.linearRampToValueAtTime(x * vol, t + q); s.stop(t + fade[fade.length - 1][0] + .05); } },
+        loop(name, len) { if (!ok()) return null; const [s, v] = node(name, 0); s.loop = true; s.loopStart = .1; s.loopEnd = .1 + len; s.start(0, .1); return { set(vol, rate, k) { const t = ac.currentTime; v.gain.setTargetAtTime(vol, t, k || .06); if (rate) s.playbackRate.setTargetAtTime(rate, t, .08); }, stop() { const t = ac.currentTime; v.gain.cancelScheduledValues(t); v.gain.setTargetAtTime(0, t, .06); s.stop(t + .5); } }; },
+      };
+    },
     // Wind all day, birds by day, crickets at night. n runs from 0 (day) to 1 (night).
     ambience: guard((dt, n) => {
       const now = ac.currentTime;
@@ -16764,11 +16791,32 @@ const COASTER = (() => {
     if (!k) { cb.c(0xd9a05a, sphS, mtx(0, .86, 1.12, .3, .28, .3)); cb.c(0xf2e6c6, sphS, mtx(0, .78, 1.36, .17, .14, .2)); cb.c(DK, sphLo, mtx(0, .84, 1.55, .06, .05, .05)); for (const q of [-1, 1]) { cb.c(0x6b4630, boxG, mtx(q * .29, .82, 1.06, .07, .34, .2, 0, 0, q * -.35)); cb.c(DK, sphLo, mtx(q * .12, .96, 1.36, .035, .04, .03)); } cb.c(0xb3261e, boxG, mtx(0, .6, 1.12, .5, .08, .34)); }      // the lead car has a dog's head for a figurehead
     cb.build(cg); shadows(cg); SP.g.add(cg); cars.push(cg); }
   const CO = { L, at, FR, N, KEY, HY, ST, FN, cars, s: HOME, v: 0, st: 'home', t: 0, lap: 0, rider: false, wait: 26, clack: 0, runs: 0, scream: 0 }, _m = new T.Matrix4(), _o = {}, _x = V(0, 0, 0);
-  const place = () => { for (let k = 0; k < 3; k++) { const f = at(CO.s - k * 2.45, _o); _m.makeBasis(_x.copy(f.rt).multiplyScalar(-1), f.up, f.t); _m.setPosition(f.p.x + f.up.x * .1, f.p.y + f.up.y * .1, f.p.z + f.up.z * .1); cars[k].matrix.copy(_m); cars[k].matrixWorldNeedsUpdate = true; } };
+  // ---- what it sounds like. How far round each sound starts, worked out so that the roar peaks at the foot of the drop and the clunk of the brakes lands on the stop
+  const SD = ['sd-start', 'sd-lift', 'sd-run', 'sd-drop', 'sd-scream', 'sd-brake'], LV = { start: .5, lift: .5, run: .72, drop: .64, dip: .2, scream: .46, brake: .58 }, DIP = [[0, 0], [.8, 1], [1.3, 1], [2.1, 0]];
+  const CUES = [[57.7, d => d.once('sd-drop', LV.drop)], [59.4, d => CO.rider && d.once('sd-scream', LV.scream)], ...[84.6, 109, 128.4, 167.8, 186.8].map(s => [s, d => d.once('sd-drop', LV.dip, 1.06, DIP)]), [260.2, d => d.once('sd-brake', LV.brake)]];
+  const au = { desk: null, run: null, lift: null, st: 'home', cue: 0, until: 0, n: 0 };
+  const hear = () => {
+    if (SP.d > 170 && !CO.rider) { if (au.run) { au.run.stop(); au.run = null; } if (au.lift) { au.lift.stop(); au.lift = null; } CO.own = false; au.st = CO.st; return; }
+    CO.own = SND.want(SD); if (!CO.own) { au.st = CO.st; return; }
+    if (!au.desk && !(au.desk = SND.desk())) return;
+    const c = cars[0].matrix.elements, dx = c[12] - P.x, dz = c[14] - P.z, far = Math.hypot(dx, c[13] - P.y, dz), k = clamp(1 - far / 90, 0, 1), vol = CO.rider ? 1 : k * k * .7, pan = CO.rider || far < 1 ? 0 : clamp((dx * -Math.cos(camYaw) + dz * Math.sin(camYaw)) / far, -1, 1) * .6, on = vol > .012, S1 = CO.s + (CO.lap ? L : 0);
+    if (CO.st === 'load' && au.st !== 'load') { au.cue = 0; if (on) { au.desk.hold(vol, pan); au.desk.once('sd-start', LV.start, CO.rider ? 0 : 1); } }      // an empty train only rings its bell
+    if (CO.st === 'run' && au.st !== 'run') au.cue = 0;
+    if (CO.st !== au.st) au.until = TG + 6;
+    au.st = CO.st;
+    if (CO.st !== 'home' || TG < au.until) au.desk.hold(vol, pan);
+    if (CO.st === 'run') while (au.cue < CUES.length && S1 >= CUES[au.cue][0]) { const q = CUES[au.cue++]; if (on && S1 - q[0] < 4) q[1](au.desk); }
+    const go = CO.st === 'run' && on, up = go && !CO.lap && CO.s > 9 && CO.s < 39.5;
+    if (go && !au.run) au.run = au.desk.loop('sd-run', 4.19184); else if (!go && au.run) { au.run.stop(); au.run = null; }
+    if (up && !au.lift) { au.lift = au.desk.loop('sd-lift', 4.77891); if (au.lift) au.lift.set(LV.lift, 0, .04); } else if (!up && au.lift) { au.lift.stop(); au.lift = null; }
+    if (au.run && ++au.n % 3 === 0) au.run.set(Math.pow(clamp(CO.v / 13, 0, 1.15), 1.15) * LV.run, .72 + .5 * CO.v / 14);
+  };
+  CO.hear = () => { try { hear(); } catch (e) { CO.own = false; CO.hear = () => {}; } }; CO.au = au;      // a sound that fails must never stop the ride
+  const place = () => { let q = CO.s; for (let k = 0; k < 3; k++) { if (k) q -= 2.45 * Math.sqrt(Math.max(.2, 1 - at(q - 1.1, _o).t.y ** 2)); if (k === 1) CO.q1 = q; const f = at(q, _o); _m.makeBasis(_x.copy(f.rt).multiplyScalar(-1), f.up, f.t); _m.setPosition(f.p.x + f.up.x * .1, f.p.y + f.up.y * .1, f.p.z + f.up.z * .1); cars[k].matrix.copy(_m); cars[k].matrixWorldNeedsUpdate = true; } };
   place();
   // one frame of the train: the chain takes it up the lift at a walk, after that it is all gravity until the brakes on the way home
   CO.step = dt => {
-    if (CO.st === 'load') { CO.t += dt; if (CO.t > 1.5) { CO.st = 'run'; CO.lap = 0; CO.v = 0; CO.runs++; const sp = spat({ x: 290, z: 153 }); if (sp.vol > .05) SND.chime(3); } }
+    if (CO.st === 'load') { CO.t += dt; if (CO.t > 1.5) { CO.st = 'run'; CO.lap = 0; CO.v = 0; CO.runs++; const sp = spat({ x: 290, z: 153 }); if (sp.vol > .05 && !CO.own) SND.chime(3); } }
     if (CO.st !== 'run') return;
     const f = at(CO.s, _o), lift = !CO.lap && CO.s < 39.5;
     if (lift) CO.v += (3.1 - CO.v) * Math.min(1, 2.2 * dt); else CO.v += (-G * f.t.y - .1 - .0012 * CO.v * CO.v) * dt;
@@ -16777,10 +16825,10 @@ const COASTER = (() => {
     if (!lift && left < 26) CO.v = Math.min(CO.v, Math.sqrt(Math.max(0, 2 * 3.4 * left)) + .5);
     CO.s += CO.v * dt; if (CO.s >= L) { CO.s -= L; CO.lap = 1; }
     if (CO.lap && CO.s >= HOME - .04) { CO.s = HOME; CO.v = 0; CO.st = 'home'; CO.wait = 34 + Math.random() * 30; }
-    if (lift && CO.s > 9) { CO.clack -= dt; if (CO.clack <= 0) { CO.clack = .27; const sp = CO.rider ? { vol: .8, pan: 0 } : spat({ x: f.p.x, z: f.p.z }); if (sp.vol > .03) SND.clonk(.2 * sp.vol, sp.pan); } }
+    if (lift && CO.s > 9 && !CO.own) { CO.clack -= dt; if (CO.clack <= 0) { CO.clack = .27; const sp = CO.rider ? { vol: .8, pan: 0 } : spat({ x: f.p.x, z: f.p.z }); if (sp.vol > .03) SND.clonk(.2 * sp.vol, sp.pan); } }
     place();
   };
-  WF.tick.push(dt => { const d = Math.hypot(clamp(P.x, FN.a, FN.b) - P.x, clamp(P.z, FN.c, FN.d) - P.z); SP.d = d; if (CO.rider) return;
+  WF.tick.push(dt => { const d = Math.hypot(clamp(P.x, FN.a, FN.b) - P.x, clamp(P.z, FN.c, FN.d) - P.z); SP.d = d; CO.hear(); if (CO.rider) return;
     if (CO.st === 'home') { CO.wait -= dt; if (CO.wait <= 0 && d < 130 && S.started && Math.hypot(P.x - 288.5, P.z - 151.3) > 7) { CO.st = 'load'; CO.t = 1; } } else CO.step(dt); });
   return CO;
 })();
@@ -16789,11 +16837,11 @@ const coasterAct = { id: 'coaster', x: 288.5, z: 151.3, r: 2.7, cd: 2, get label
   go: () => { const CO = COASTER, dog = S.species === 'dog', a = P.a.g, o = {}, og = {};
     if (CO.st !== 'home') { toast('The train is out on the track. It will be back in a moment.', 3); return; }
     CO.rider = true; CO.st = 'load'; CO.t = 0; CO.scream = 0; a.rotation.order = 'YXZ'; toast('In you get. Paws inside the car.', 2.6);
-    return { step: dt => { CO.step(dt); const f = CO.at(CO.s - .5, o); P.x = f.p.x + f.up.x * .62; P.y = f.p.y + f.up.y * .62; P.z = f.p.z + f.up.z * .62; P.head = Math.atan2(f.t.x, f.t.z); camYaw += angDiff(P.head, camYaw) * Math.min(1, 6 * dt);
+    return { step: dt => { CO.step(dt); const f = CO.at(CO.s, o), SB = S.size === 'large' ? 0 : .18; P.x = f.p.x + f.up.x * .62 - f.t.x * SB; P.y = f.p.y + f.up.y * .62 - f.t.y * SB; P.z = f.p.z + f.up.z * .62 - f.t.z * SB; P.head = Math.atan2(f.t.x, f.t.z); camYaw += angDiff(P.head, camYaw) * Math.min(1, 6 * dt);
         a.rotation.x = -Math.asin(clamp(f.t.y, -1, 1)); a.rotation.z = -f.ph; P.speed = 0;
-        if (!CO.scream && CO.st === 'run' && CO.s > 59 && CO.s < 70) { CO.scream = 1; SND.whoosh(); if (dog) SND.bark(S.size === 'large' ? 130 : 230, .9, 0, 0); else SND.meow(520, .9, 0, .9); say(player, dog ? 'AWOOOOOO!' : 'MRRROOOWW!', 2.4); }
-        if (CO.scream === 1 && CO.s > 118) { CO.scream = 2; SND.whoosh(); }
-        if (CO.guest) CO.guest(CO.at(CO.s - 2.75, og));                    // somebody riding in the car behind
+        if (!CO.scream && CO.st === 'run' && CO.s > 59 && CO.s < 70) { CO.scream = 1; if (!CO.own) SND.whoosh(); if (dog) SND.bark(S.size === 'large' ? 130 : 230, .9, 0, 0); else SND.meow(520, .9, 0, .9); say(player, dog ? 'AWOOOOOO!' : 'MRRROOOWW!', 2.4); }
+        if (CO.scream === 1 && CO.s > 118) { CO.scream = 2; if (!CO.own) SND.whoosh(); }
+        if (CO.guest) { const c = CO.at(CO.q1, og); c.p.addScaledVector(c.t, -.3); CO.guest(c); }                    // somebody riding in the car behind
         return CO.st === 'home' && CO.lap === 1; },
       cam: (cg, lg) => { const f = CO.at(CO.s - .5, o), B = 2.5, U = 1.95; cg.set(f.p.x - f.t.x * B + f.up.x * U, f.p.y - f.t.y * B + f.up.y * U + .45, f.p.z - f.t.z * B + f.up.z * U); lg.set(f.p.x + f.t.x * 7 + f.up.x * .5, f.p.y + f.t.y * 7 + f.up.y * .5, f.p.z + f.t.z * 7 + f.up.z * .5); },      // just behind and above the front car, looking where the track goes
       can: () => CO.st === 'load' && CO.t < 1.2,
