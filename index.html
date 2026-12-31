@@ -2,6 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+/* One address for everybody: from plain http to https before anything is loaded or counted, with the saved game along. */
+(function (host, keys) {
+  try {
+    if (location.protocol === 'http:' && location.hostname === host) {
+      var o = {}, any = false, h = '';
+      try { keys.forEach(function (k) { var v = localStorage.getItem(k); if (v) { o[k] = v; any = true; } }); } catch (e) { /* nothing to bring */ }
+      if (any) { h = '#moved=' + encodeURIComponent(JSON.stringify(o)); if (h.length > 200000) h = ''; }
+      document.documentElement.style.background = '#101826';
+      location.replace('https://' + host + location.pathname + location.search + h);
+      document.write('<plaintext style="display:none">');      /* the rest of this page is only text now: nothing in it runs */
+    } else if (location.hash.indexOf('#moved=') === 0) {
+      var t = location.hash.slice(7); history.replaceState(null, '', location.pathname + location.search);
+      if (/^http:\/\/game\.rescueready\.shop(\/|$)/.test(document.referrer) && !localStorage.getItem('rr-moved-1')) {      /* only from our own old address, and only once */
+        var m = JSON.parse(decodeURIComponent(t));
+        keys.forEach(function (k) { if (typeof m[k] !== 'string' || localStorage.getItem(k) !== null) return; if (k !== 'rr-shake-1') JSON.parse(m[k]); localStorage.setItem(k, m[k]); });
+        localStorage.setItem('rr-moved-1', '1');
+      }
+    }
+  } catch (e) { /* the game opens all the same */ }
+})('game.rescueready.shop', ['rescue-ready-save-1', 'rr-keep-1', 'rr-wheel-1', 'rr-shake-1']);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#101826">
 <meta name="mobile-web-app-capable" content="yes">
@@ -646,7 +668,8 @@ const canvas = $('c');
 let renderer;
 try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch (e) { fatal(); return; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));   // phones too: the run loop steps it down if one can't keep up
+// phones at two dots a point; a tablet has three times the picture and starts at what its size can carry. The run loop steps it down if one can't keep up
+renderer.setPixelRatio(Math.max(1, Math.min(window.devicePixelRatio || 1, 2, coarse ? Math.round(Math.sqrt(2.1e6 / Math.max(1, innerWidth * innerHeight)) * 20) / 20 : 2)));
 renderer.outputEncoding = T.sRGBEncoding;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -660,7 +683,7 @@ const hemi = new T.HemisphereLight(0xffffff, C(0x56643f), .8);
 scene.add(hemi);
 const sun = new T.DirectionalLight(0xffffff, 1.25);
 sun.castShadow = true;
-const shadowSize = 2048;
+const shadowSize = coarse ? 1536 : 2048;      // the shadow map is drawn anew every frame
 sun.shadow.mapSize.set(shadowSize, shadowSize);
 {
   const sc = sun.shadow.camera;
@@ -1206,6 +1229,10 @@ const GFX = { fogUp: new Float32Array(4), fogS: new Float32Array(4), fogX: new F
 try { GFX.phone = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); } catch (e) {}
 {
   const SC = T.ShaderChunk;
+  // ---- light that adds nothing is not worked out: the lamp when it is off or out of reach, the sun and its shadow on whatever faces away from it
+  { const D = 'RE_Direct( directLight, geometry, material, reflectedLight );', a = SC.lights_fragment_begin, i = a.indexOf(D), j = a.indexOf('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );'), k = a.indexOf(D, j);
+    if (i > 0 && j > i && k > j) { const g = 'getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );';
+      SC.lights_fragment_begin = '#ifdef TOON\n#define RR_WRAP 2.0\n#endif\n#ifndef RR_WRAP\n#define RR_WRAP 0.0\n#endif\n' + a.slice(0, i) + 'if ( directLight.visible ) ' + a.slice(i, j) + g + '\n\t\tif ( dot( geometry.normal, directLight.direction ) > - RR_WRAP ) {' + a.slice(j + g.length, k) + 'if ( directLight.color.g > 0.0 ) ' + D + '\n\t\t} else directLight.color = vec3( 0.0 );' + a.slice(k + D.length); } }
   // ---- the sun's shadow: sharp where a thing stands on the ground and softer the further the shadow has fallen, as a real one is.
   // Eight looks find how far above the ground whatever blocks the sun is; sixteen more, spread that wide, give the edge.
   // Where nothing blocks the sun the eight are all it costs. The ground's own slope toward the sun is allowed for, so a wide look never shades itself
@@ -1309,7 +1336,7 @@ normal = rrBump( -vViewPosition, normal, ( rrRel.rg * 2.0 - 1.0 ) * uRelK.x, fac
 function rimLit(m, k, wrap, thin) {
   if (!m || m.userData.rim) return m; m.userData.rim = 1;
   return hookShader(m, 'rim', sh => { sh.uniforms.uRim = GFX.rim; sh.uniforms.uRimUp = { value: GFX.fogUp }; sh.uniforms.uRimK = { value: new T.Vector3(k === undefined ? 1 : k, wrap === undefined ? .25 : wrap, thin === undefined ? .7 : thin) };
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform vec3 uRimK; uniform vec4 uRimUp;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim; uniform vec3 uRimK; uniform vec4 uRimUp;\n#define RR_WRAP uRimK.y')
       .replace('#include <lights_physical_pars_fragment>', T.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );', 'float dotNL = saturate( ( dot( geometry.normal, directLight.direction ) + uRimK.y ) / ( 1.0 + uRimK.y ) );'))
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
@@ -1572,9 +1599,8 @@ function seeThrough(m) {                                   // dither a material 
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 seeW = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nseeW = instanceMatrix * seeW;\n#endif\nvSeeW = (modelMatrix * seeW).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform vec3 uFocus; uniform float uSeeOn; uniform float uSeeW; uniform float uSeeCone; uniform vec4 uTrunk[4]; varying vec3 vSeeW;
-float seeBayer(vec2 p) { vec2 q = mod(floor(p), 4.0); int i = int(q.x + q.y * 4.0);
-  float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
-  for (int k = 0; k < 16; k++) if (k == i) return (b[k] + .5) / 16.; return .5; }`)
+float seeB2(vec2 a) { a = mod(floor(a), 2.); return fract(a.x * .5 + a.y * .75); }
+float seeBayer(vec2 p) { return seeB2(p) + .25 * seeB2(p * .5) + .03125; }`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 if (uSeeOn > .5) {
   vec3 ab = uFocus - cameraPosition; float L2 = max(dot(ab, ab), 1e-3);
@@ -5817,16 +5843,17 @@ function propFinish() {                                // called once the town i
   for (const G in PROPS.old) { PROPS.oldMesh[G] = []; for (const b of PROPS.old[G].values()) PROPS.oldMesh[G].push(...b.build(scene)); }
   propLoad();
 }
+PROPS.D = GFX.phone ? [4, 30, 9, 30] : [12, 48, 13, 45];      // cell near, cell middle, moving thing near, moving thing middle
 function propTick() {                                  // full detail close by, a middle version down the street, the lightest beyond
   if (PROPS.tick++ % 12) return;
   for (const c of PROPS.cells) {
     const dx = Math.max(0, Math.abs(camera.position.x - c.cx) - PROPS.N / 2), dz = Math.max(0, Math.abs(camera.position.z - c.cz) - PROPS.N / 2), d = Math.hypot(dx, dz), h = c.lv === undefined ? 0 : 5;
-    let lv = d < 12 ? 0 : d < 48 ? 1 : d < PROPS.far ? 2 : 3;
-    if (h && lv > c.lv && d < [12, 48, PROPS.far][c.lv] + h) lv = c.lv;
+    let lv = d < PROPS.D[0] ? 0 : d < PROPS.D[1] ? 1 : d < PROPS.far ? 2 : 3;
+    if (h && lv > c.lv && d < [PROPS.D[0], PROPS.D[1], PROPS.far][c.lv] + h) lv = c.lv;
     if (lv === 2 && (PSMALL.has(c.kind) && d > 85 || PGREEN.has(c.kind) && d > (c.kind === 'shrub' || c.kind === 'roses' ? 100 : 45))) lv = 3; if (PGREEN.has(c.kind) && lv < 3) lv = Math.max(lv, d < 3 ? 0 : d < 20 ? 1 : 2);                                           // small things are not worth drawing so far off
     if (lv !== c.lv) { c.lv = lv; c.pair.forEach((m, i) => { m.visible = i === lv; }); }
   }
-  for (const L of PROPS.live) if (L.ims) { L.g.getWorldPosition(_plv); const d = _plv.distanceTo(camera.position), lv = d < 13 ? 0 : d < 45 ? 1 : 2; if (lv !== L.lv) { L.lv = lv; L.ims.forEach((m, i) => { m.visible = i === lv; }); } }
+  for (const L of PROPS.live) if (L.ims) { L.g.getWorldPosition(_plv); const d = _plv.distanceTo(camera.position), lv = d < PROPS.D[2] ? 0 : d < PROPS.D[3] ? 1 : 2; if (lv !== L.lv) { L.lv = lv; L.ims.forEach((m, i) => { m.visible = i === lv; }); } }
 }
 function animAnimal(a, dt, speed, sit, t, wag, air, lookYaw) {
   a.spd = speed; a.spdAt = TG;
@@ -6953,13 +6980,14 @@ function updCar(c, dt) {
   // you, in the road ahead: the driver brakes and leans on the horn
   const px = P.x - c.x, pz = P.z - c.z, f = px * c.dx + pz * c.dz, l = pz * c.dx - px * c.dz;
   const onRoad = S.started && P.y < .06;                               // sidewalks sit a step up, and a step up is safe
-  const lit = S.wing && !S.wingOff && S.n > .45;                                // wings glowing on the road: drivers see you from twice as far
+  const easy = TG - vetAt < 8, lit = easy || S.wing && !S.wingOff && S.n > .45;                                // wings glowing on the road, or just out of the hospital: drivers see you from twice as far
   if (onRoad && Math.abs(l) < (lit ? 2.4 : 1.7) && f > 0 && f < (lit ? 26 : 13)) {
     target = 0;
     if (c.honk <= 0 && c.v > 2) { c.honk = 2.5; const sp = spat(c); SND.honk(sp.vol, sp.pan); }
   }
   if (onRoad && Math.abs(l) < 1.15 && Math.abs(f) < 2.4 && px * px + pz * pz < 9 && c.hit <= 0) {
     c.hit = 1.2;
+    if (easy && c.v > 2.5) { SND.screech(); c.v = 0; }
     if (c.v > 2.5) {
       S.ev.carhit = (S.ev.carhit || 0) + 1;
       SND.screech();
@@ -7100,8 +7128,13 @@ function netUi() {                                      // the nets under the me
   box.className = 'n' + n + (cool ? ' cool' : ''); [...box.children].forEach((e, i) => e.style.setProperty('--f', i < n - 1 ? 1 : i === n - 1 ? .14 + f * .86 : 0));
   box.setAttribute('aria-label', `Wanted level ${n} of 3`);
 }
+function letGo() {                                    // whatever you were in the middle of is over
+  FT.mv = FT.sm = FT.dz = FT.q = null; FT.hurtT = FT.flip = FT.slow = 0; FT.inv = 0; FT.held = false; FT.down = -1; ftLet(2); FEEL.stop = 0;
+  if (UNDER.now) { UNDER.now = null; UNDER.dirty = true; } if (DL.nap) { DL.nap = null; $('snooze').hidden = true; } if (P.hid) hideOut();
+  if (WHEEL.open) wheelOpen(false);
+}
 function relocate(x, z, msg) {                       // fade to black, wake up somewhere else
-  S.fade = 1.4;
+  letGo(); S.fade = 1.4;
   Object.assign(P, { x, z, y: 0, vy: 0, px: 0, pz: 0, ride: null, charge: 0, sitting: false, busy: 0, dig: null, act: null, loot: null, atkT: 0, rail: null, hop: null, fallFrom: 0 });
   camera.position.set(x - 6, 3, z);
   camLook.set(x, .6, z);
@@ -7116,7 +7149,7 @@ function knockout() {
   relocate(-30, 6.6, 'You limp off and sleep it off under a porch. Everything hurts.');
 }
 // ---- The animal hospital on Main Street: after a car, a long fall or a beating you come round on its step ----
-const VET_WAKE = { x: 125.75, z: -13.35 };
+const VET_WAKE = { x: 125.5, z: -10.7, yaw: PI - .19 };
 const FALL_VET = 3.4 + 2.45 * 2;                       // three storeys of the city: the shop floor and two above it. Higher than that hurts.
 let vetAt = -99;
 function toVet(why) {
@@ -7134,7 +7167,8 @@ function toVet(why) {
   const doc = VET_DOC;
   if (doc.down > 0) doc.down = .001;                   // back on his feet for his patient
   relocate(VET_WAKE.x, VET_WAKE.z, '');
-  camYaw = PI / 2;                                     // looking at the hospital front, with the vet by the door
+  camYaw = VET_WAKE.yaw;                               // along the pavement: the vet and the door ahead, and forward is open
+  camera.position.set(P.x - Math.sin(camYaw) * 6, 3, P.z - Math.cos(camYaw) * 6); P.busy = .55;
   P.head = Math.atan2(doc.x - P.x, doc.z - P.z);
   doc.g.rotation.y = Math.atan2(P.x - doc.x, P.z - doc.z);
   const dog = S.species === 'dog', W = (c, d) => dog ? d : c;
@@ -8778,6 +8812,7 @@ function hitFx(e) {
 // A blow lands on e. Returns true if that one put them down.
 function strike(e, dmg) {
   if (e.down > 0) return false;
+  if (!e.fk) enlist(e, 'folk');                        // came to town after the list was made
   hitFx(e);
   e.hp -= dmg; e.hitT = .4; e.calmT = 0;
   if (e.hp > 0) return false;
@@ -8785,7 +8820,7 @@ function strike(e, dmg) {
   return true;
 }
 function layOut(e) {
-  e.hp = 0; e.down = e.downMax = KO[e.fk][1] * (e.boss ? 1.25 : 1);
+  e.hp = 0; e.down = e.downMax = (KO[e.fk] || KO.folk)[1] * (e.boss ? 1.25 : 1);
   e.side = Math.random() < .5 ? 1 : -1;
   if (e.g && e.legs) { e.y0 = e.g.position.y; e.laid = true; }
   S.ev.downed = (S.ev.downed || 0) + 1;
@@ -13579,7 +13614,17 @@ function tick(dt) {
 }
 
 /* ---------- interface ---------- */
+const PAGE = { t: 0, meta: null };
+function pageStraight() {                              // a phone can push the page out of place under a game that fills it: the buttons are then below the edge
+  const v = window.visualViewport; if (window.scrollX || window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) { window.scrollTo(0, 0); document.documentElement.scrollTop = document.body.scrollTop = 0; }
+  if (coarse && v && v.scale > 1.02 && TG > PAGE.t) { PAGE.t = TG + 1; const m = PAGE.meta || (PAGE.meta = document.querySelector('meta[name="viewport"]')); if (m) { const was = m.getAttribute('content'); m.setAttribute('content', was + ', minimum-scale=1'); setTimeout(() => m.setAttribute('content', was), 60); } }
+}
+addEventListener('scroll', pageStraight, { passive: true }); if (window.visualViewport) for (const n of ['resize', 'scroll']) visualViewport.addEventListener(n, pageStraight, { passive: true });
+function handsReady() {                                // the controls are there whenever you are playing, whatever took them away
+  if (!S.started || S.paused) return; const p = $('pad'), z = $('stickZone'); if (p.hidden) p.hidden = false; if (p.style.visibility) p.style.visibility = ''; if (z.hidden === coarse) z.hidden = !coarse; if ($('hud').hidden) $('hud').hidden = false; pageStraight();
+}
 function drawHud() {
+  handsReady();
   $('hungerFill').style.width = S.hunger.toFixed(0) + '%';
   $('hungerMeter').classList.toggle('low', S.hunger < 20);
   $('healthFill').style.width = S.health.toFixed(0) + '%';
@@ -13804,28 +13849,44 @@ $('emoGrid').addEventListener('click', e => { const b = e.target.closest('button
 canvas.addEventListener('pointerdown', () => { if (!$('emotes').hidden) emoOpen(false); });
 press('bUse', use); press('bPower', power); press('bAttack', () => { FT.down = TG; FT.held = true; attack(); }); press('bHeavy', () => ftPress('heavy')); for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { FT.held = false; FT.down = -1; }, true); press('bVoice', voice); press('bSit', sit); press('bWarn', warn); press('bJump', jump);
 
+// All fingers off: the stick, the view, a held attack. The first finger of a new touch means no other is down, whatever the phone forgot to mention.
+const HANDS = [], handsOff = () => { for (const f of HANDS) f(); };
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.isPrimary) handsOff(); }, true);
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (e.touches && !e.touches.length) handsOff(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) handsOff(); });
 // Floating thumb stick: it appears wherever the left thumb lands.
 {
   const zone = $('stickZone'), stick = $('stick'), knob = $('knob'), R = 52;
   let id = null, cx = 0, cy = 0;
   const home = () => { stick.style.left = innerWidth < 370 ? '2px' : '22px'; stick.style.bottom = '26px'; stick.style.top = 'auto'; knob.style.transform = ''; };
-  zone.addEventListener('pointerdown', e => {
-    if (id !== null) return;
-    id = e.pointerId;
+  let late = null, seen = 0, was = null;                   // a finger that came down while the stick was taken; when the one on it last stirred; who had it before
+  const take = (i, x, y) => {
+    id = i; late = null; seen = performance.now(); joy.x = joy.y = 0; knob.style.transform = '';
     try { zone.setPointerCapture(id); } catch (err) { /* fine without capture */ }
-    cx = e.clientX; cy = e.clientY;
+    cx = x; cy = y;
     stick.style.left = (cx - 66) + 'px'; stick.style.top = (cy - 66) + 'px'; stick.style.bottom = 'auto';
+  };
+  zone.addEventListener('pointerdown', e => {
+    if (id !== null && performance.now() - seen < 2000) { late = [e.pointerId, e.clientX, e.clientY]; return; }      // (one that has not stirred for two seconds gives way at once)
+    was = id;
+    take(e.pointerId, e.clientX, e.clientY);
     e.preventDefault();
   });
+  // the phone's own list of fingers: if this new one is the only finger down here, whoever held the stick has gone without a word
+  zone.addEventListener('touchstart', e => { if (!late) return; let n = 0; for (const t of e.touches) if (t.target && zone.contains(t.target)) n++; if (n <= 1) take(...late); else late = null; }, { passive: true });
+  HANDS.say = () => `stick ${id === null ? 'free' : 'held by ' + id}, view ${looks.size}, ${joy.x.toFixed(1)} ${joy.y.toFixed(1)}`;
+  HANDS.push(() => { late = was = null; if (id === null && !joy.x && !joy.y) return; id = null; joy.x = joy.y = 0; home(); });
   zone.addEventListener('pointermove', e => {
+    if (id === null && was !== null && e.pointerId === was) take(was, e.clientX, e.clientY);      // it was there all along: it has the stick again
     if (e.pointerId !== id) return;
+    seen = performance.now();
     let x = e.clientX - cx, y = e.clientY - cy;
     const m = Math.hypot(x, y);
     if (m > R) { x *= R / m; y *= R / m; }
     joy.x = x / R; joy.y = y / R;
     knob.style.transform = `translate(${x}px,${y}px)`;
   });
-  const end = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; home(); };
+  const end = e => { if (e.pointerId === was) was = null; if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; home(); };
   zone.addEventListener('pointerup', end);
   zone.addEventListener('pointercancel', end);
 }
@@ -13854,6 +13915,9 @@ canvas.addEventListener('pointermove', e => {
   p.x = e.clientX; p.y = e.clientY;
 });
 const endDrag = e => { looks.delete(e.pointerId); pinch = 0; if (!looks.size) drag = null; };
+HANDS.push(() => { looks.clear(); drag = null; pinch = 0; FT.held = false; FT.down = -1; clearTimeout(pinchT); document.body.classList.remove('zooming'); });
+// a new finger on the view: any we still count that the phone no longer does are gone, or one finger would zoom instead of turning the camera
+canvas.addEventListener('touchstart', e => { let n = 0; for (const t of e.touches) if (t.target === canvas) n++; for (const k of [...looks.keys()]) { if (looks.size <= Math.max(1, n)) break; looks.delete(k); } }, { passive: true });
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', e => { if (S.started) { camZoom = clamp(camZoom * (e.deltaY > 0 ? 1.1 : .91), .55, 2.4); e.preventDefault(); } }, { passive: false });
@@ -14375,10 +14439,20 @@ function objArrow() {
 const MPC = Object.assign({ url: 'wss://hbmniyysdeabhtpvpxkd.supabase.co/realtime/v1/websocket', rest: 'https://hbmniyysdeabhtpvpxkd.supabase.co/rest/v1/rpc/hit', key: 'sb_publishable_n5R-_YLddb48oE2IEvBlLg_A-N9m8jH', max: 4,
   ice: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], relayOnly: false }, window.RR_TEST || {});
 const SRC = /\/beta\//.test(location.pathname) ? 'beta' : 'live';
-// the counter: a tally by day of visits, games started and store taps. No names, no ids, nothing about who.
+// the counter: a tally by day of visits, games started and store taps, and of how many different phones that was.
+// A phone is a random number it makes up for itself and keeps. No names, no addresses, no place, nothing about who.
+const PHONE = (() => {
+  try {
+    const k = 'rr-phone-1', ok = v => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v || ''), was = localStorage.getItem(k); if (ok(was)) return was;
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    const v = [...b].map(x => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    localStorage.setItem(k, v); return ok(localStorage.getItem(k)) ? v : null;
+  } catch (e) { return null; }                             // nothing can be kept here: counted as a visit, not as a phone
+})();
 function count(kind) {
   if (navigator.webdriver && !window.RR_TEST) return Promise.resolve(0);
-  return fetch(MPC.rest, { method: 'POST', headers: { apikey: MPC.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kind: kind, p_src: SRC }), keepalive: true })
+  const send = dev => fetch(MPC.rest, { method: 'POST', headers: { apikey: MPC.key, 'Content-Type': 'application/json' }, body: JSON.stringify(dev ? { p_kind: kind, p_src: SRC, p_dev: dev } : { p_kind: kind, p_src: SRC }), keepalive: true });
+  return send(PHONE).then(r => PHONE && r.status >= 400 && r.status < 500 ? send(null) : r)      // turned away with the number: the plain count, as before
     .then(r => r.ok ? r.json() : 0).catch(() => 0);
 }
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href*="rescueready.shop"]'); if (a) count('store'); }, true);
@@ -14847,34 +14921,104 @@ function onStreet() {                                                  // called
   friendsDraw();
 }
 
+/* ---------- too small to see, or too far to matter: not drawn ---------- */
+// Every single thing in the town is looked at a few times a second: how many points high would it be on this screen? Parts of a body smaller than a grain are left out,
+// and a whole body past TINY.far as well. They stay in the world, walk about and do what they do. The test sits where three.js asks whether a thing is in view.
+const TINY = { on: true, px: GFX.phone ? 1.7 : 1.3, far: GFX.phone ? 100 : 150, L: [], own: [], i: 0, at: new T.Vector3(1e9, 0, 0), t: -1e9, out: 0 };
+{ const see = T.Frustum.prototype.intersectsObject; T.Frustum.prototype.intersectsObject = function (o) { return o.tiny === true ? false : see.call(this, o); };
+  const up = T.Skeleton.prototype.update; T.Skeleton.prototype.update = function () { if (this.tiny !== true) up.call(this); }; }
+function tinyScan() {                                    // the list of what to look at, made anew every few seconds: people come and go
+  const own = new Map(), add = q => { if (q && q.isObject3D && !own.has(q)) own.set(q, own.size); }; for (const L of [folk, people, rivals, alley]) for (const e of L) add(e.g || e.obj || e.a && e.a.g); for (const p of FOLK.all) add(p.g); for (const a of REAL.town) add(a.g); if (P.a) own.delete(P.a.g);
+  const O = [...own.keys()].map(g => ({ g, far: false, by: true, M: [] })), L = [];
+  const go = (o, b) => { if (o === P.a.g) return; const w = own.get(o); if (w !== undefined) b = w; if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry && o.geometry.attributes.position) { const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); const r = G.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (b >= 0) O[b].M.push(o); if (b >= 0 || r < 3) { L.push([o, b >= 0 ? O[b] : null, G.boundingSphere]); } else if (o.tiny) tinySet(o, false); } for (const c of o.children) go(c, b); };
+  if (P.a) { for (const w of TINY.own) if (w.far) for (const o of w.M) tinySet(o, false); go(scene, -1); } TINY.own = O; TINY.L = L; TINY.i = 0; tinyOwn();
+}
+function tinySet(o, t) { o.tiny = t; if (o.skeleton) o.skeleton.tiny = t; }
+function tinyOwn() {                                     // whole bodies, by how far off they are: out of the picture and back in it all at once
+  const c = camera.position; for (const w of TINY.own) {
+    const e = w.g.matrixWorld.elements, d = Math.hypot(e[12] - c.x, e[14] - c.z), far = d > TINY.far + (w.far ? -4 : 4), by = d < (w.by ? 48 : 44);      // by: near enough that every part of it is drawn, however small
+    if (far !== w.far) { w.far = far; for (const o of w.M) tinySet(o, far); } if (by !== w.by) { w.by = by; if (by) for (const o of w.M) tinySet(o, false); }
+  }
+}
+function tinyLook() {
+  if (!TINY.on || !S.started) return; const c = camera.position, jump = c.distanceToSquared(TINY.at) > 36; TINY.at.copy(c); if (TG - TINY.t > 4 || TG < TINY.t) { TINY.t = TG; tinyScan(); }
+  tinyOwn();
+  const L = TINY.L, n = L.length, K = VH / 2 * camera.projectionMatrix.elements[5] * 2 / TINY.px; let m = jump ? n : Math.ceil(n / 9);
+  while (m-- > 0 && n) { const i = TINY.i = (TINY.i + 1) % n, [o, w, B] = L[i]; if (w && (w.far || w.by)) continue;
+    const e = o.matrixWorld.elements, q = B.center, dx = e[0] * q.x + e[4] * q.y + e[8] * q.z + e[12] - c.x, dy = e[1] * q.x + e[5] * q.y + e[9] * q.z + e[13] - c.y, dz = e[2] * q.x + e[6] * q.y + e[10] * q.z + e[14] - c.z;
+    const r = B.radius * K * (o.tiny ? .88 : 1), t = dx * dx + dy * dy + dz * dz > r * r * Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]); if (o.tiny !== t) tinySet(o, t); }
+}
+/* ---------- the shaders, built ahead ---------- */
+// The first time a kind of surface is drawn its shader has to be built, and the picture waits for it. While the title, the film and the choosing are on the screen they are built one at a time, with a rest after each.
+const WARM = { L: [], done: new Set(), at: 0, scan: -1, n: 0, ms: 0, pick: [], S: null };
+function warmStep(now) {
+  if (S.started || !BOOT.done || now < WARM.at || document.hidden) return;
+  if (!WARM.L.length && now - WARM.scan > 1500) {
+    WARM.scan = now; const seen = new Set(); scene.traverse(o => { if (!o.material || !o.geometry) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { const k = m.uuid + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + (o.isSkinnedMesh ? 's' : '') + (o.receiveShadow ? 'r' : ''); if (WARM.done.has(k) || seen.has(k)) continue; seen.add(k); WARM.L.push([k, o]); } });
+  }
+  if (!WARM.S) WARM.S = { isScene: true, fog: scene.fog, background: null, environment: null, overrideMaterial: null, traverseVisible: f => { f(hemi); f(sun); f(porchLamp); }, traverse: f => { for (const o of WARM.pick) f(o); } };
+  const t0 = performance.now(), n0 = renderer.info.programs.length; WARM.S.fog = scene.fog;
+  while (WARM.L.length) { const [k, o] = WARM.L.shift(); if (WARM.done.has(k)) continue; WARM.done.add(k); WARM.pick = [o]; try { renderer.compile(WARM.S, camera); } catch (e) {} if (renderer.info.programs.length > n0 || performance.now() - t0 > 4) break; }      // those that share a shader already built cost next to nothing
+  const ms = performance.now() - t0; WARM.n += renderer.info.programs.length - n0; WARM.ms += ms; WARM.at = now + Math.min(250, ms * 1.6);
+}
+// The numbers, on the device itself: open the game with ?speed on the end of the address.
+const SPD = /[?&]speed\b/.test(location.search) ? { e: null, n: 0, t: 0, worst: 0, step: 0, pic: 0, at: 0 } : null;
+function spdFrame(now, raw, a, b) {
+  const Q = SPD; if (!Q.e) { const e = Q.e = document.createElement('div'); e.style.cssText = 'position:fixed;left:8px;top:44%;z-index:70;pointer-events:none;white-space:pre;font:600 11px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff;background:rgba(8,12,20,.74);padding:6px 8px;border-radius:8px'; document.body.appendChild(e); Q.at = now; }
+  Q.n++; Q.t += raw; Q.worst = Math.max(Q.worst, raw); Q.step += a; Q.pic += b; if (now - Q.at < 1000) return;
+  const i = renderer.info.render; Q.e.textContent = `${(Q.n / Math.max(.001, Q.t)).toFixed(0)} pictures a second, longest ${(Q.worst * 1000).toFixed(0)} ms\nstep ${(Q.step / Q.n).toFixed(1)}  picture ${(Q.pic / Q.n).toFixed(1)} ms\n${VW}x${VH}, sharpness ${pixelRatio.toFixed(2)} of ${(window.devicePixelRatio || 1).toFixed(1)}\nextras ${GFX.lvl}, shadows ${sun.shadow.mapSize.x}, held back ${GOV.hold > now ? 'yes' : 'no'}\n${i.calls} drawings, ${Math.round(i.triangles / 1000)}k triangles\nfingers ${typeof HANDS !== 'undefined' && HANDS.say ? HANDS.say() : ''}\nfault ${typeof TRIP !== 'undefined' && TRIP.last || 'none'}`;
+  Q.n = 0; Q.t = Q.worst = Q.step = Q.pic = 0; Q.at = now;
+}
+if (coarse) { const e = document.createElement('style'); e.textContent = `#panel,.card,#tgCard,#stTalk{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}#stTalk{background:rgba(24,27,31,.95)!important}#tgCard{background:rgba(24,27,31,.93)}#tgCard.fight{background:rgba(38,20,20,.94)}
+#pad .jump svg,#pad .jump:active svg,#pad #bEmote svg{filter:none}@keyframes swell{50%{transform:scale(1.09)}}@keyframes dimB{50%{opacity:.5}}#pad.fight #bPower.hot,#pad .rb.hot{animation:swell .9s ease-in-out infinite}.meter.low .bar{animation:dimB 1s ease-in-out infinite}#nets.n3:not(.cool){animation:dimB .9s ease-in-out infinite}`; document.head.appendChild(e); }
 /* ---------- run ---------- */
-const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); if (!BOOT.done && document.getElementById('boot')) return; gfxRender(); };
+const render = () => { realAll(); folkAll(); propTick(); propRoll(); ratTick(); skinLook(); tinyLook(); if (!BOOT.done && document.getElementById('boot')) return; gfxRender(); };
 let last = 0, fAcc = 0, fN = 0, pixelRatio = renderer.getPixelRatio();
-const PR = { max: pixelRatio, bad: Infinity, badT: -1e9, good: 0 };
+const PR = { max: Math.min(window.devicePixelRatio || 1, 2), bad: Infinity, badT: -1e9, good: 0, upT: -1e9, fail: 0 };      // a strong tablet may climb to full sharpness; two climbs that did not hold, and it stops trying
+const GOV = { slow: GFX.phone ? 1 / 49 : 1 / 40, skip: [0, 0, 0], soft: false, was: 0, undo: null, miss: 0, hold: 0, rest: 0, ft: 0 };
 function setPR(v) { pixelRatio = v; renderer.setPixelRatio(v); renderer.setSize(VW, VH, false); }
+const TRIP = { n: 0, all: 0 };
+function trip(e) {
+  TRIP.last = String(e && e.message || e).slice(0, 80); if (TRIP.all++ < 5) console.error('frame', e); if (++TRIP.n !== 30 && TRIP.n % 300) return;                     // half a second of nothing but bad frames: let go of everything and carry on
+  try { letGo(); } catch (x) {} try { ftReset(); } catch (x) {} try { PLAY.now = null; if (typeof MEET !== 'undefined' && MEET.now) meetOver(60); } catch (x) {} try { Object.assign(P, { ride: null, rail: null, hop: null, act: null, busy: 0, vy: 0, px: 0, pz: 0 }); if (!(P.x === P.x) || !(P.z === P.z)) { P.x = -30; P.z = 6.6; P.y = 0; } } catch (x) {}
+}
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000 || 0, dt = Math.min(.05, raw);
   last = now;
-  tick(dt);
-  render();
-  // If the phone cannot hold about 30 frames a second, trade sharpness for speed.
-  if (raw < .25 && BOOT.done && now - BOOT.liftAt > (MQ.list.some(e => e.st < 2) ? 6000 : 1500)) { fAcc += raw; fN++; } else if (!BOOT.done) { fAcc = 0; fN = 0; }
-  if (fAcc >= 2) {
-    const ft = fAcc / fN;
-    if (ft > 1 / 28) {                                                 // too slow: a quarter step down, then smaller shadows
-      PR.good = 0;
-      if (gfxSlow(now)) { /* the mirror in the water, then the glow at night, are given up before any sharpness */ }
-      else if (pixelRatio > 1) { PR.bad = pixelRatio; PR.badT = now; setPR(Math.max(1, Math.round((pixelRatio - .25) * 4) / 4)); }
-      else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    } else if (ft < 1 / 50) {                                          // plenty in hand: a quarter step back up, but not
-      const up = Math.min(PR.max, Math.round((pixelRatio + .25) * 4) / 4);                    // straight back to a level that was too slow
-      if (up > pixelRatio && (up < PR.bad || now - PR.badT > 60000) && ++PR.good >= 3) { PR.good = 0; setPR(up); }
+  const q0 = SPD ? performance.now() : 0; try { tick(dt); TRIP.n = 0; } catch (e) { trip(e); }
+  const q1 = SPD ? performance.now() : 0; try { render(); } catch (e) { trip(e); }
+  if (SPD) spdFrame(now, raw, q1 - q0, performance.now() - q1); if (!S.started) warmStep(now);
+  // If the device cannot hold about 50 frames a second (a computer: 40), trade a little of the picture for speed: the mirror in the water, the glow at night, then sharpness and shadow size.
+  // A step that brought nothing is given back, and nothing more is tried for a while: the phone is then held back by something else (a power saver keeps every page at 30).
+  if (raw < .25 && BOOT.done && now - BOOT.liftAt > (MQ.list.some(e => e.st < 2) ? 6000 : 1500)) { fAcc += Math.min(raw, .1); fN++; } else if (!BOOT.done) { fAcc = 0; fN = 0; }
+  if (fAcc >= (GOV.was ? 1.2 : 1.6)) {
+    const ft = fAcc / fN; GOV.ft = ft;
+    if (GOV.was && now > GOV.rest) {                                     // did the last step help?
+      if (ft > GOV.was * .95 && ft > GOV.slow) { if (GOV.undo) GOV.undo(); if (!GOV.soft && ++GOV.miss >= 2) { GOV.hold = now + 90000; GOV.miss = 0; } } else if (ft < GOV.was * .95) GOV.miss = 0;
+      GOV.was = 0; GOV.undo = null;
+    } else if (ft > GOV.slow && now > GOV.hold && S.started && !document.hidden) {
+      PR.good = 0; const was = pixelRatio, low = GFX.phone ? 1.25 : 1; GOV.undo = null;
+      const lv = GFX.lvl, x = lv >= 2 && GFX.act.refl && now > GOV.skip[2] ? 2 : lv >= 1 && GFX.act.bloom && now > GOV.skip[1] ? 1 : 0; GOV.soft = x > 0;
+      if (x) { GFX.lvl = x - 1; GFX.badT = now; GFX.good = 0; GOV.was = ft; GOV.undo = () => { GFX.lvl = lv; GOV.skip[x] = now + 3e5; }; }
+      else if (pixelRatio > (ft > 1 / 30 ? 1 : low)) { PR.bad = pixelRatio; PR.badT = now; const dn = Math.max(1, Math.round((pixelRatio - .25) * 20) / 20); if (now - PR.upT < 20000 && ++PR.fail >= 2) PR.max = dn; setPR(dn); GOV.was = ft; GOV.undo = () => { PR.bad = Infinity; setPR(was); }; }
+      else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } GOV.was = ft; }
+      GOV.rest = now + 500;
+    } else if (ft < 1 / 56) {                                          // plenty in hand: a quarter step back up, but not
+      const up = Math.min(PR.max, Math.round((pixelRatio + .25) * 20) / 20);                  // straight back to a level that was too slow
+      if (up > pixelRatio && (up < PR.bad || now - PR.badT > 90000) && ++PR.good >= 5) { PR.good = 0; PR.upT = now; setPR(up); }
       else if (up <= pixelRatio) gfxFast(now);
     } else PR.good = 0;
     fAcc = 0; fN = 0; GFX.act.refl = GFX.act.bloom = 0;
   }
 }
+// The phone wants its graphics memory back: the picture would stand still for good. Save, open again with lighter graphics, and go on from there. Three times in ten minutes at most.
+const AGAIN = { key: 'rr-again-1', get() { try { return JSON.parse(sessionStorage.getItem(this.key) || 'null') || { n: 0, t: 0 }; } catch (e) { return { n: 9, t: 0 }; } }, set(v) { try { sessionStorage.setItem(this.key, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+canvas.addEventListener('webglcontextlost', () => {
+  const a = AGAIN.get(); if (Date.now() - a.t > 6e5) a.n = 0; try { saveLocal(); } catch (e) {}
+  if (a.n >= 3 || !S.started || !AGAIN.set({ n: a.n + 1, t: Date.now(), go: 1 })) { if (S.started) toast('The phone took the graphics back. Close some other apps and open the game again: your game is saved.', 12); return; }
+  $('fade').style.opacity = 1; setTimeout(() => location.reload(), 350);
+}, false);
 readChoices(); drawSetup();
 tick(0);
 requestAnimationFrame(loop);
@@ -14954,6 +15098,7 @@ if ($('btnResume')) {
   });
 }
 offerResume();
+{ const a = AGAIN.get(); if (a.go) { AGAIN.set({ n: a.n, t: a.t }); const d = !S.started && Date.now() - a.t < 6e4 && loadLocal(); if (d) { try { makerStop(); boot(d); } catch (e) {} addEventListener('pointerdown', () => SND.init(), { once: true, capture: true }); } } }      // back after the phone took the graphics: straight on
 
 // Write the save out often enough that a crash costs seconds, not a session.
 setInterval(saveLocal, 5000);
