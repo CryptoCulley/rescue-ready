@@ -2029,7 +2029,7 @@ const inDuctZone = (x, z, y) => y > 1.5 && x > 271.5 && x < 338.5 && z > -330.5 
 // something to head for, shown as the objective for a while: Pig's nose, today's stray, this week's event
 const TRACK = { job: null, until: 0, cur() { const j = this.job; if (!j) return null; if (TG > this.until || j.live && !j.live()) { this.job = null; return null; } return j; }, set(job, secs) { this.job = job; this.until = TG + (secs || 60); drawObjective(); drawMap(); }, clear() { if (this.job) { this.job = null; drawObjective(); } } };
 const SQZ = { on: false, t: -9, fx: -9, slip: -999 };      // Harry between the boards
-const EVT = { cur: null, fw: null, said: false };          // this week's event, set once the game is up
+const EVT = { cur: null, fw: null, said: false, up: 0, still: 0, tilt: 0 };          // this week's event, set once the game is up
 // the skateboard's state: here, ahead of everything, because moving, jumping and letting go all ask about it
 const SK_HOME = { x: 221.4, z: 33.4, head: 1.5708 };
 const SK = { on: false, v: 0, gvy: 0, air: null, tr: null, q: null, combo: [], grind: null, bail: 0, pitch: 0, x: SK_HOME.x, z: SK_HOME.z, y: 0, head: SK_HOME.head, g: null, inn: null, mark: null, bs: 1, sess: 0, lab: {}, spin: 0, flip: 0, shuv: 0, turn: 0, rollT: 0, spark: 0, cheer: -99, wantJ: -9, landT: -9, popT: 0, camSnap: -9, bumpT: -9, qps: null };
@@ -10011,7 +10011,8 @@ function updFollower(f, dt) {
     if (d > 22 || (P.grounded && P.y > 1.7)) {                               // lost you, or you went where it cannot
       f.st = 'wait'; f.cd = 0;
       if (!f.pack) toast(`${f.name} has stopped. Go back for ${f.him}.`, 4);
-    } else if (d > 2.2) {
+    } else if (f.pack) packWalk(f, d, dt);
+    else if (d > 2.2) {
       const bx = f.x, bz = f.z;
       stepTo(f, P.x - dx / d * 1.5, P.z - dz / d * 1.5, Math.min(f.speed, 1.2 + d * 1.2), dt);
       if (Math.hypot(f.x - bx, f.z - bz) < .2 * dt) f.snag = (f.snag || 0) + dt; else f.snag = 0;
@@ -10027,7 +10028,7 @@ function updFollower(f, dt) {
   }
   f.a.g.position.set(f.x, f.gy = floorAt(f.x, f.z, f.py === undefined ? .45 : f.py + .3), f.z);
   f.a.g.rotation.y = turnToward(f.a.g.rotation.y, f.head, 9 * dt);
-  animAnimal(f.a, dt, f.mv, f.st !== 'follow' && !f.mv && d > 3, TG, f.st !== 'wait' || d < 5, false, d < 9 ? angDiff(Math.atan2(dx, dz), f.a.g.rotation.y) : 0);
+  animAnimal(f.a, dt, f.mv, f.st !== 'follow' && !f.mv && d > 3 || !!f.pack && f.st === 'follow' && P.sitting && !f.mv && d < 6, TG, f.st !== 'wait' || d < 5, false, d < 9 ? angDiff(Math.atan2(dx, dz), f.a.g.rotation.y) : 0);
   updTag(f, f.x, (f.gy || 0) + (f.a.dog ? 1.15 : .8) * (f.sc || 1), f.z, d < 10 || (f.mark && d < 45), dt);
 }
 
@@ -13466,7 +13467,7 @@ function viewClear(dt) {
     if (camera.view && camera.view.enabled) { camera.view.offsetX = camera.view.offsetY = 0; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(); ftSide(dt);
     const mid = PLAY.now && PLAY.now.over && !(PLAY.now.away > 0) && PLAY.now.mid; if (mid) VIEW.v.set(mid[0], .1, mid[1]).project(camera); else { const k = FT.k > 0 && FT.lx !== undefined ? FT.k * .5 * Math.min(1, 3.4 / (Math.hypot(FT.lx - P.x, FT.lz - P.z) || 1)) : 0; VIEW.v.set(lerp(P.x, FT.lx || 0, k), P.y + .42 * P.scale, lerp(P.z, FT.lz || 0, k)).project(camera); }
-    const y = (1 - VIEW.v.y) / 2 * VH, aim = VIEW.top + (VIEW.bot - VIEW.top) * .56;                 // a little below the middle, so you still see where you are going
+    const y = (1 - VIEW.v.y) / 2 * VH, aim = lerp(VIEW.top + (VIEW.bot - VIEW.top) * .56, VIEW.bot + 28, EVT.up * EVT.up * (3 - 2 * EVT.up));                 // a little below the middle, so you still see where you are going
     want = VIEW.v.z < 1 ? clamp(y - aim, -VH * .1, VH * .36) : VIEW.off;
   }
   VIEW.off += (want - VIEW.off) * (1 - Math.exp(-8 * dt));
@@ -13596,6 +13597,7 @@ function sim(dt) {
   else { const r = P.x > 150 && !P.ride ? wfIn() : null; if (r) {
     camGoal.x = clamp(camGoal.x, r.a + 1.35, r.b - 1.35); camGoal.z = clamp(camGoal.z, r.c + 1.35, r.d - 1.35); const q = Math.hypot(camGoal.x - P.x, camGoal.z - P.z); camGoal.y = P.y + Math.max(ch, Math.min(3.3, Math.sqrt(Math.max(0, 15 - q * q)) * .9)); } }
   const bcam = PLAY.now && PLAY.now.cam && P.ride; lookGoal.set(P.x + fx * runAhead, Math.min(P.y, FT.sm ? .35 : 1e9) + .45 * P.scale + .2 + runAhead * .12, P.z + fz * runAhead); ftLook(lookGoal); if (bcam) PLAY.now.cam(camGoal, lookGoal); else if (P.ride && P.ride.cam) P.ride.cam(camGoal, lookGoal); else if (PLAY.now && PLAY.now.over && !(PLAY.now.away > 0)) PLAY.now.over(camGoal, lookGoal);
+  fwLook(dt);
   if (camSnap) camera.position.copy(camGoal); else camera.position.lerp(camGoal, 1 - Math.exp(-7 * dt));
   camLook.lerp(lookGoal, 1 - Math.exp(-12 * dt));
   camera.lookAt(camLook); shakeCam();
@@ -19512,7 +19514,7 @@ function partyPlace(fresh) {
   const Y = partyOf();
   for (const w of PWHO) { const f = pBody(w), t = Y.at[w.k]; if (w.k === Y.cur || !t) { f.vis = false; f.st = 'wait'; continue; } f.x = t[0]; f.z = t[2]; f.py = t[1] > .5 ? t[1] : undefined; f.head = t[3]; f.a.g.rotation.y = t[3]; f.vis = true; f.st = Y.fol[w.k] && Math.hypot(P.x - f.x, P.z - f.z) < 22 && !f.py ? 'follow' : 'wait'; }
   for (const w of PFRI) { const f = pBody(w); if (!fresh && f.vis) continue; const h = f.home || (f.home = pOpen(w.at[0], w.at[1])); f.hx = h[0]; f.hz = h[1]; f.vis = true; f.py = undefined;
-    if (Y.fol[w.k]) { const q = pOpen(P.x - Math.sin(P.head) * 2, P.z - Math.cos(P.head) * 2); f.x = q[0]; f.z = q[1]; f.st = 'follow'; } else { f.x = h[0]; f.z = h[1]; f.st = 'wait'; f.head = 0; } }
+    if (Y.fol[w.k]) { const an = P.head + (PFRI.indexOf(w) % 3 - 1) * .75, q = pOpen(P.x - Math.sin(an) * 2, P.z - Math.cos(an) * 2); f.x = q[0]; f.z = q[1]; f.st = 'follow'; f.stay = 0; } else { f.x = h[0]; f.z = h[1]; f.st = 'wait'; f.head = 0; } }
 }
 function pLabels() {                                      // each of the four has one thing only it can do
   const b = $('bPower'); if (!b) return;
@@ -19550,8 +19552,15 @@ function partyTick(dt) {
     if (f.four) { const tk = partyTaken(k); if (tk && f.vis) { f.vis = false; f.tk = true; } else if (!tk && f.tk) { f.tk = false; f.vis = k !== Y.cur; } }
     if (!f.vis) continue;
     if (f.a.realId && d < 70) { f.a.pri = 6; if (!f.a.real) realWear(f.a); else if (!f.a.real.on) realSwap(f.a, true); }
-    if (want && f.st === 'wait' && d < 11 && P.y < 1.7 && P.grounded && !S.jail && !S.pound && !S.vet) { f.st = 'follow'; f.py = undefined; f.snag = 0; }
-    else if (!want && f.st === 'follow') f.st = 'wait';
+    if (want && P.y < 1.7 && P.grounded && !S.jail && !S.pound && !S.vet && !P.ride) {
+      if (f.st === 'wait' && d < (f.stay ? 11 : 24)) { f.st = 'follow'; f.py = undefined; f.snag = f.lost = f.stay = f.no = 0; }
+      if (f.stay) { /* you left it with the one you were: it waits there until you come back */ }
+      else if (d > 24) f.lost = (f.lost || 0) + dt;                                                   // you outran it, or a ride or the hospital set you down somewhere else
+      else if (f.st === 'follow' && d > 4) { if ((f.nt = (f.nt || 0) + dt) > .8) { f.nt = 0; const m = Math.hypot(f.x - (f.nx || 0), f.z - (f.nz || 0)); f.nx = f.x; f.nz = f.z; f.no = m < .8 ? (f.no || 0) + 1 : 0; if (f.no > 1) { f.no = 0; f.lost = 9; } } }      // getting nowhere: a wall, a fence, a parked car in between
+      else f.lost = f.no = f.nt = 0;
+      if (f.lost > 1.2) { f.lost = packCome(f) ? 0 : .4; }
+    }
+    if (!want && f.st === 'follow') f.st = 'wait';
     if (!f.four && !Y.fr[k]) {                             // not a friend yet: sit close and wait
       if (d < 3.4 && P.sitting) { f.warm += dt; if (TG - f.said > 1.1) { f.said = TG; FX.stars(f, () => (f.gy || 0) + .9, 1); } if (f.warm > 2.6) packFriend(f); }
       else { f.warm = Math.max(0, f.warm - dt * .5); if (d < 7 && TG - f.said > 14) { f.said = TG; say(f, f.a.dog ? '*watches you*' : '*ears forward*', 2); tip('friend', `That is ${f.name}. Sit down close by and wait a moment: trust takes a little patience.`); } }
@@ -19560,6 +19569,7 @@ function partyTick(dt) {
       if (!f.four && !want && d > 95 && (Math.abs(f.x - f.hx) > 1 || Math.abs(f.z - f.hz) > 1)) { f.x = f.hx; f.z = f.hz; }      // left somewhere: it finds its own way home
     }
   }
+  packSpace(dt);
   if ((PARTY.t -= dt) > 0) return; PARTY.t = 1;
   for (const w of PWHO) { const f = PARTY.body[w.k]; if (f && f.vis && w.k !== Y.cur && f.st === 'follow') Y.at[w.k] = [f.x, f.gy || 0, f.z, f.head]; }
   if (NET.room && partyTaken(Y.cur)) {                     // two of the same in one town: whoever came later takes one that is free
@@ -19570,6 +19580,47 @@ function partyTick(dt) {
     if (PARTY.clash > 4 || Math.abs(TG - (PARTY.gave === undefined ? -99 : PARTY.gave)) < 8 ? low : first) { const f = PWHO.find(w => w.k !== Y.cur && !partyTaken(w.k)); if (f) { PARTY.gave = TG; partySwap(f.k, true); } }
   } else PARTY.clash = 0;
   if (!$('party').hidden) partyDraw();
+}
+// ---- a pack is not a pile: everybody in it has a place of their own beside or behind you, and nobody stands inside anybody else
+const PSLOT = [[[-1.2, .5]], [[-1.2, .4], [1.2, .4]], [[-1.2, .3], [1.25, .3], [-.7, 1.95]]], pRad = f => f.a.dog ? (f.big ? .56 : .42) : .37;      // [to the side, behind] for one, two and three
+const pClear = (x, z, sm) => !blocked(x, z, 0, .42, sm, NaN, NaN) && Math.abs(floorAt(x, z, P.y + .45) - P.y) < .8 && !(typeof spInWater === 'function' && spInWater(x, z));
+function packCome(f) {                                     // it turns up again behind you, out of the picture, where it can walk the rest of the way
+  const sm = !!f.small; for (const R of [11, 8.5, 6.5, 5, 3.6, 2.4, 1.5]) for (const da of [0, .4, -.4, .8, -.8]) {
+    const sx = Math.sin(camYaw + da), cz = Math.cos(camYaw + da), x = P.x - sx * R, z = P.z - cz * R; if (!pClear(x, z, sm)) continue;
+    let ok = true; for (let q = .6; q < R - .3; q += .45) if (blocked(P.x - sx * q, P.z - cz * q, 0, .34, sm, NaN, NaN)) { ok = false; break; } if (!ok) continue;
+    f.x = x; f.z = z; f.py = undefined; f.head = f.a.g.rotation.y = Math.atan2(P.x - x, P.z - z); f.st = 'follow'; f.snag = f.no = f.nt = 0; f.go = true; return true; }
+  return false;
+}
+function packPlace(q, i, k) { const h = PARTY.th === undefined ? P.head : PARTY.th, fx = Math.sin(h), fz = Math.cos(h), sd = q[0] * k + Math.sin(TG * .6 + i * 2.1) * .1, bk = q[1] * k + Math.sin(TG * .47 + i * 1.3) * .12; return [P.x - fx * bk - fz * sd, P.z - fz * bk + fx * sd, fx, fz]; }
+const PERM = { 1: [[0]], 2: [[0, 1], [1, 0]], 3: [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] };
+function packDeal(dt) {                                    // who gets which place: whichever way they have the least to walk
+  const L = PARTY.line, n = L.length; if (!n || n > 3) return; if (PARTY.dn === n && (PARTY.dt = (PARTY.dt || 0) - dt) > 0) return; const same = PARTY.dn === n && L.every(f => f.slot < n); PARTY.dn = n; PARTY.dt = .3;
+  const T0 = PSLOT[n - 1].map((q, i) => packPlace(q, i, PARTY.wide || 1)), cost = p => p.reduce((c, sl, i) => c + Math.hypot(T0[sl][0] - L[i].x, T0[sl][1] - L[i].z), 0); let best = PERM[n][0], bc = 1e9; for (const p of PERM[n]) { const c = cost(p); if (c < bc) { bc = c; best = p; } }
+  if (!same || bc < cost(L.map(f => f.slot)) - .7) L.forEach((f, i) => { f.slot = best[i]; });
+}
+function packWalk(f, d, dt) {
+  const L = PARTY.line || (PARTY.line = [f]), n = Math.min(3, Math.max(1, L.length)), i = f.slot >= 0 && f.slot < n ? f.slot : Math.max(0, L.indexOf(f)) % n, k = PARTY.wide || 1, open = (x, z) => !blocked(x, z, 0, .3, !!f.small, NaN, NaN);
+  let [tx, tz, fx, fz] = packPlace(PSLOT[n - 1][i], i, k);
+  if (!open(tx, tz)) { const b = 1.35 + i * .95; tx = P.x - fx * b; tz = P.z - fz * b; if (!open(tx, tz)) { const e = 1.3 + i * .8; tx = P.x + (f.x - P.x) / d * e; tz = P.z + (f.z - P.z) / d * e; } }      // no room there: in single file, or wherever it comes from
+  const ds = Math.hypot(tx - f.x, tz - f.z);
+  if (f.hold > 0 && (P.speed > .6 || ds > 3)) f.hold = 0; if (f.hold > 0) f.hold -= dt;
+  if (!(f.hold > 0) && (f.go ? ds > .34 : ds > (P.speed > .6 ? .5 : 1))) {
+    f.go = true; const bx = f.x, bz = f.z; stepTo(f, tx, tz, Math.min(Math.max(f.speed, P.speed + 1.5), P.speed * .9 + .8 + ds * 2.2), dt);
+    if (Math.hypot(f.x - bx, f.z - bz) < .3 * dt) f.idle = (f.idle || 0) + dt; else f.idle = 0; if (f.idle > .35 && P.speed < .6) { f.go = false; f.idle = 0; f.hold = 2.5; f.mv = 0; }      // as near as it can get: it stands there instead of walking on the spot
+  }
+  else { f.go = false; f.head = turnToward(f.head, P.speed > .6 ? P.head : Math.atan2(P.x + fx * 2.4 - f.x, P.z + fz * 2.4 - f.z), 5 * dt); }
+}
+function packSpace(dt) {
+  const A = PARTY.all || (PARTY.all = []); A.length = 0; let L = PARTY.line || (PARTY.line = []); L.length = 0; let big = S.species === 'dog' && S.size === 'large';
+  for (const k in PARTY.body) { const f = PARTY.body[k]; if (!f.vis) continue; if (f.big === undefined) { const w = pAny(k); f.big = !!(w && w.size === 'large'); } if (f.st === 'follow') { L.push(f); if (f.a.dog && f.big) big = true; } if (f.py === undefined && Math.hypot(P.x - f.x, P.z - f.z) < 90) A.push(f); }
+  PARTY.wide = big ? 1.08 : .86; if (PARTY.th === undefined) PARTY.th = P.head; if (P.speed > .8) PARTY.th = turnToward(PARTY.th, P.head, 3.4 * dt);
+  packDeal(dt);
+  const go = (f, x, z) => { if (blocked(f.x + x, f.z + z, 0, .28, !!f.small, f.x, f.z)) return false; f.x += x; f.z += z; return true; }, st = 2 * dt;
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i];
+    for (let j = i + 1; j < A.length; j++) { const b = A[j], r = pRad(a) + pRad(b); let x = a.x - b.x, z = a.z - b.z, d = Math.hypot(x, z); if (d >= r) continue; if (d < .02) { x = Math.sin(i * 2.4 + 1); z = Math.cos(i * 2.4 + 1); d = 1; } const near = d === 1 ? 0 : d, m = Math.min(st * (near < r * .8 ? 3.4 : 1), (r - near) / 2) / d; const p = go(a, x * m, z * m), q = go(b, -x * m, -z * m); if (!p && q) go(b, -x * m, -z * m); else if (p && !q) go(a, x * m, z * m); else if (!p && !q) { go(a, -z * m, x * m); go(b, z * m, -x * m); } }
+    if (P.grounded && Math.abs(P.y - (a.gy || 0)) < .6 && !P.ride) { const r = pRad(a) + (S.species === 'dog' ? S.size === 'large' ? .5 : .36 : .32); let x = a.x - P.x, z = a.z - P.z, d = Math.hypot(x, z); if (d < r) { if (d < .02) { x = Math.sin(i + .7); z = Math.cos(i + .7); d = 1; } const m = Math.min(st * 1.4, r - (d === 1 ? 0 : d)) / d; if (!go(a, x * m, z * m)) go(a, -z * m, x * m); } }
+  }
 }
 function packFriend(f) {
   const Y = partyOf(); Y.fr[f.pk] = 1; f.warm = 0; say(f, f.a.dog ? '*tail going*' : '*purr*', 2.6); SND.good(); addRep(3); FX.stars(f, () => (f.gy || 0) + 1, 2.4);
@@ -19587,7 +19638,7 @@ function partySwap(k, here) { if (SK.on) skOff(true);                           
   if (!here) { if (partyTaken(k)) { toast(pName(w) + ' is out with a friend right now.', 3); return false; } if (!partyCan()) { toast('Finish what you are doing first, then swap.', 3); return false; } }
   const f = pBody(w), mine = [P.x, P.y, P.z, P.head], t = here ? mine : f.vis ? [f.x, f.py === undefined ? f.gy || 0 : f.py, f.z, f.head] : Y.at[k] || mine, near = !here && !!Y.fol[k] && Math.hypot(P.x - t[0], P.z - t[2]) < 25;
   Y.at[from] = here ? Y.at[k] || partySpot(0) : mine; delete Y.at[k]; delete Y.fol[k]; if (near) Y.fol[from] = 1; else delete Y.fol[from]; Y.cur = k;
-  if (!here && !near) for (const q in PARTY.body) if (PARTY.body[q].st === 'follow') PARTY.body[q].st = 'wait';      // the rest of the pack stays with the one you left
+  if (!here && !near) for (const q in PARTY.body) if (PARTY.body[q].st === 'follow') { PARTY.body[q].st = 'wait'; PARTY.body[q].stay = 1; }      // the rest of the pack stays with the one you left
   letGo(); if (!here && !near) S.fade = .9;
   pWear(S, w); configure();
   Object.assign(P, { x: t[0], y: t[1], z: t[2], head: t[3], vy: 0, px: 0, pz: 0, speed: 0, sitting: false, busy: here || near ? 0 : .35, dig: null, charge: 0, act: null, loot: null, atkT: 0, rail: null, hop: null, fallFrom: t[1], ride: null });
@@ -19752,29 +19803,43 @@ const FW_TRAIL = [.9, .7, .4], FW_AT = [390, 108], FW_COL = [[1, .78, .35], [1, 
 function fwInit() {
   const N = 1700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), geo = new T.BufferGeometry(); for (let i = 0; i < N; i++) pos[i * 3 + 1] = -999;
   geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
-  const m = new T.Points(geo, new T.PointsMaterial({ size: 3.4, map: glowT, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); m.frustumCulled = false; m.userData.dyn = true; m.renderOrder = 8; scene.add(m);
+  const m = new T.Points(geo, new T.PointsMaterial({ size: 3.9, map: glowT, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); m.frustumCulled = false; m.userData.dyn = true; m.renderOrder = 8; scene.add(m);
   EVT.fw = { m, N, pos, col, p: Array.from({ length: N }, () => ({ t: 1, T: 0, vx: 0, vy: 0, vz: 0, c: FW_COL[0], on: false })), i: 0, next: 0, shells: [], watch: 0, live: 0 };
 }
 function fwPut(F, x, y, z, vx, vy, vz, T0, c) { const i = F.i = (F.i + 1) % F.N, p = F.p[i]; p.t = 0; p.T = T0; p.vx = vx; p.vy = vy; p.vz = vz; p.c = c; p.on = true; F.pos[i * 3] = x; F.pos[i * 3 + 1] = y; F.pos[i * 3 + 2] = z; }
 function fwTick(dt) {
   const ev = EVT.cur, on = !!(ev && ev.fire) && S.started && isNight() && !S.pound && !S.vet && Math.hypot(P.x - FW_AT[0], P.z - FW_AT[1]) < 240;
   if (!EVT.fw) { if (on) fwInit(); else return; } const F = EVT.fw;
-  if (on && TG > F.next) { F.next = TG + .5 + Math.random() * 1.2; F.shells.push({ x: 374 + Math.random() * 24, z: 92 + Math.random() * 32, y: 1.5, vy: 21 + Math.random() * 6, T: 1 + Math.random() * .3, t: 0, c: FW_COL[Math.floor(Math.random() * FW_COL.length)] }); }
+  if (on && TG > F.next) { F.next = TG + .3 + Math.random() * .85; F.shells.push({ x: 402 + Math.random() * 28, z: 80 + Math.random() * 56, y: 1.5, vy: 21 + Math.random() * 6, T: 1 + Math.random() * .3, t: 0, c: FW_COL[Math.floor(Math.random() * FW_COL.length)] }); }
   for (let k = F.shells.length - 1; k >= 0; k--) { const s = F.shells[k]; s.t += dt; s.y += s.vy * dt; s.vy -= 4 * dt; fwPut(F, s.x, s.y, s.z, 0, -1, 0, .35, FW_TRAIL);
-    if (s.t >= s.T) { F.shells.splice(k, 1); const n = 120 + Math.floor(Math.random() * 50), v0 = 13 + Math.random() * 6, two = Math.random() < .35 ? FW_COL[Math.floor(Math.random() * FW_COL.length)] : s.c;
+    if (s.t >= s.T) { F.shells.splice(k, 1); F.at = [s.x, s.y, s.z, TG]; const n = 120 + Math.floor(Math.random() * 50), v0 = 16 + Math.random() * 7, two = Math.random() < .35 ? FW_COL[Math.floor(Math.random() * FW_COL.length)] : s.c;
       for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - u * u), v = v0 * (.82 + Math.random() * .22); fwPut(F, s.x, s.y, s.z, Math.cos(a) * r * v, u * v, Math.sin(a) * r * v, 1.8 + Math.random() * 1, i % 3 ? s.c : two); }
       const d = Math.hypot(P.x - s.x, P.z - s.z), vol = Math.pow(clamp(1 - d / 170, 0, 1), 2) * .55; if (vol > .02) SND.thud2(vol); } }
   let live = 0; const drag = Math.exp(-1.15 * dt);
   for (let i = 0; i < F.N; i++) { const p = F.p[i]; if (!p.on) continue; p.t += dt; const j = i * 3; if (p.t >= p.T) { p.on = false; F.pos[j + 1] = -999; F.col[j] = F.col[j + 1] = F.col[j + 2] = 0; continue; } live++;
-    p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag - 3.2 * dt; F.pos[j] += p.vx * dt; F.pos[j + 1] += p.vy * dt; F.pos[j + 2] += p.vz * dt; const k = Math.pow(1 - p.t / p.T, .9) * (.72 + .28 * Math.sin(TG * 31 + i)) * 1.35; F.col[j] = p.c[0] * k; F.col[j + 1] = p.c[1] * k; F.col[j + 2] = p.c[2] * k; }
+    p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag - 3.2 * dt; F.pos[j] += p.vx * dt; F.pos[j + 1] += p.vy * dt; F.pos[j + 2] += p.vz * dt; const k = Math.pow(1 - p.t / p.T, .9) * (.72 + .28 * Math.sin(TG * 31 + i)) * 1.35 * (p.T < .5 ? 1 : Math.min(1, .04 + p.t * p.t * 8));      /* a burst opens in its colour instead of as a white ball */ F.col[j] = p.c[0] * k; F.col[j + 1] = p.c[1] * k; F.col[j + 2] = p.c[2] * k; }
   F.m.visible = live > 0; if (live || F.live) { F.m.geometry.attributes.position.needsUpdate = true; F.m.geometry.attributes.color.needsUpdate = true; } F.live = live;
   const key = ev ? ev.id + rrWeek() : '';
-  if (on && live > 20 && Math.hypot(P.x - FW_AT[0], P.z - FW_AT[1]) < 70 && !META.fwk[key]) { F.watch += dt; if (F.watch > 9) { META.fwk[key] = 1; metaSave(); addRep(6); playSay(`You watched the fireworks from the Waterfront. ${ev.thanks}`, 6.5); SND.found(); } }
+  if (on && fwSeen(F) && Math.hypot(P.x - FW_AT[0], P.z - FW_AT[1]) < 115 && !META.fwk[key]) { F.watch += dt; if (F.watch > 9) { META.fwk[key] = 1; metaSave(); addRep(6); playSay(`You watched the fireworks from the Waterfront. ${ev.thanks}`, 6.5); SND.found(); } }
   if (on && !F.said && jobIdle() && S.play > 20) { F.said = true; if (!META.fwk[key]) playSay('Fireworks tonight over Pier 9, on the Waterfront. Go and watch.', 6); }
   if (!on) F.said = false;
 }
 PLAY_UPD.push(fwTick);
-const evJob = () => ({ title: () => 'Watch the fireworks at Pier 9', hint: () => isNight() ? 'They are going up now, over the water at the end of Wharf Road.' : 'They start at nightfall, over the water at the end of Wharf Road.', mark: () => [366, 108], live: () => !!(EVT.cur && EVT.cur.fire) });
+const FW_V = new T.Vector3();
+function fwSeen(F) { if (!F.at || TG - F.at[3] > 2.2 || TG < F.at[3]) return false; camera.updateMatrixWorld(); FW_V.set(F.at[0], F.at[1], F.at[2]).project(camera); return FW_V.z < 1 && Math.abs(FW_V.x) < .96 && Math.abs(FW_V.y) < .96; }      // the last burst was in the picture, not only in the air
+const fwBusy = () => { const c = TARGET.cur; return FT.on || !!c && (c.manual || Math.hypot(c.x - P.x, c.z - P.z) < 2.6); };      // somebody you picked, or right in front of you, comes before the sky; passers-by do not
+// They go up far above what the camera shows. Stand still by the water, looking that way, and the view sinks behind the animal and lifts to the sky; one step and it is back.
+function fwLook(dt) {
+  const F = EVT.fw; if (!F) return; let want = 0; const dx = 416 - P.x, dz = FW_AT[1] - P.z, d = Math.hypot(dx, dz) || 1;
+  if (Math.abs(camTilt - EVT.tilt) > .02) { EVT.tilt = camTilt; EVT.still = -4; }                  // you moved the view yourself: yours wins
+  if (F.live > 0 && d > 14 && d < 135 && P.grounded && P.speed < .5 && !P.ride && FT.k < .05 && !S.pound && !S.vet && !S.jail && !S.paused && !RSC.placing && !(typeof SK !== 'undefined' && SK.on) && !(PLAY.now && (PLAY.now.cam || PLAY.now.over)) && !wfIn() && !(P.busy > 0) && !(window.__STORY && __STORY.talking) && !fwBusy()
+    && (Math.sin(camYaw) * dx + Math.cos(camYaw) * dz) / d > .4) want = 1;
+  if (want) EVT.still += dt; else EVT.still = Math.min(EVT.still, 0); if (EVT.still < .8) want = 0;
+  EVT.up += (want - EVT.up) * (1 - Math.exp(-(want ? 1.8 : 4.5) * dt)); if (EVT.up < .003) { EVT.up = 0; return; }
+  const u = EVT.up * EVT.up * (3 - 2 * EVT.up), hd = Math.hypot(camGoal.x - lookGoal.x, camGoal.z - lookGoal.z);
+  camGoal.y = lerp(camGoal.y, P.y + .8, u); lookGoal.y = lerp(lookGoal.y, P.y + .8 + hd * (VW < VH ? .2 : .235), u);      // about 11 and 13 degrees up: the animal stays in the picture, above the buttons
+}
+const evJob = () => ({ title: () => 'Watch the fireworks at Pier 9', hint: () => isNight() ? 'They are going up now, over the water at the end of Wharf Road. Stand still there and you look up.' : 'They start at nightfall, over the water at the end of Wharf Road.', mark: () => [366, 108], live: () => !!(EVT.cur && EVT.cur.fire) });
 PLAY_UPD.push(() => { if (!EVT.said && EVT.cur && S.started && S.play > 50 && jobIdle() && !(window.__STORY && __STORY.talking)) { EVT.said = true; if (!EVT.cur.fire) playSay(`This week: ${EVT.cur.name}. ${EVT.cur.line}`, 6.5); } });
 
 // ---- a thank-you from the shop, once
