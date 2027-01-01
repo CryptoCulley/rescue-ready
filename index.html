@@ -579,7 +579,7 @@ body.bigmap #bEmote,body:has(#panel:not([hidden])) #bEmote{visibility:hidden}
 @media (orientation:portrait) and (max-width:600px){body #tgCard{right:calc(var(--em) + 15px)}#wantPop{left:calc(50% - var(--em)/2 - 7px);max-width:calc(100% - var(--em) - 26px)}}
 @media (max-width:349px){:root{--em:58px}#pad #bEmote{right:6px;top:calc(var(--mm) + 13px + env(safe-area-inset-top))}#pad #rail{top:calc(var(--mm) + var(--em) + 20px + env(safe-area-inset-top))}#emotes,#sayBox{right:calc(var(--em) + 9px)}}
 @media (min-width:760px) and (min-height:521px){:root{--em:82px}#pad #bEmote{right:30px;top:calc(var(--mm) + 20px + env(safe-area-inset-top))}#pad #rail{top:calc(var(--mm) + var(--em) + 32px + env(safe-area-inset-top))}#emotes,#sayBox{right:124px}}
-@media (orientation:landscape) and (max-height:520px){:root{--em:58px}#pad #bEmote{right:calc(var(--mm) + 17px);top:calc(7px + env(safe-area-inset-top))}#pad #rail{top:0;right:calc(var(--mm) + var(--em) + 25px)}#hud{padding-right:calc(var(--mm) + var(--em) + 112px)}#side{padding-right:calc(var(--mm) + var(--em) + 26px)}#emotes{top:71px;right:calc(var(--mm) + 16px);max-height:calc(100% - 78px)}#sayBox{top:71px;right:calc(var(--mm) + 16px)}}
+@media (orientation:landscape) and (max-height:520px){:root{--em:58px}#pad #bEmote{right:calc(var(--mm) + 17px);top:calc(7px + env(safe-area-inset-top))}#pad #rail{top:0;right:calc(var(--mm) + var(--em) + 25px)}#hud{padding-right:calc(var(--mm) + var(--em) + 190px)}body:has(#rail #btnSay:not([hidden])) #hud{padding-right:calc(var(--mm) + var(--em) + 230px)}#side{padding-right:calc(var(--mm) + var(--em) + 26px)}#emotes{top:71px;right:calc(var(--mm) + 16px);max-height:calc(100% - 78px)}#sayBox{top:71px;right:calc(var(--mm) + 16px)}}
 </style>
 <style id="cutCss">
 #title{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:18px 18px calc(20px + env(safe-area-inset-bottom));text-align:center;background:linear-gradient(to top,rgba(8,12,20,.95) 0,rgba(8,12,20,.84) 24%,rgba(8,12,20,.22) 60%,rgba(8,12,20,0) 78%)}
@@ -10541,7 +10541,8 @@ const TARGET = (() => {
       if (!keep || !cur || !cur.manual) {
         // the nearest in front of you, or simply the nearest when it is very close
         const fx = Math.sin(P.head), fz = Math.cos(P.head);
-        const best = list.find(c => { const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1; return d < 4 || (d < 10 && (dx * fx + dz * fz) / d > .25); });
+        const mate = c => !!(c && c.ref && c.ref.pack && c.ref.st === 'follow'); if (cur && !cur.manual && mate(cur)) cur = null;
+        const best = list.find(c => { if (mate(c)) return false; const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1; return d < 4 || (d < 10 && (dx * fx + dz * fz) / d > .25); });
         if (best && !(off > 0) && (!cur || best.key !== cur.key)) { cur = best; show(''); }
         else if (!best && cur && Math.hypot(cur.x - P.x, cur.z - P.z) > 12) cur = null;
         else if (!best && !keep) cur = null;
@@ -19855,6 +19856,12 @@ let rwT = 0; PLAY_UPD.push(dt => { if ((rwT -= dt) < 0) { rwT = 3; rewardCheck()
 #rcard .pf{width:128px;height:128px;border-radius:26px;margin:0 auto 10px}#rcard .big{font:800 20px/1.1 var(--display);color:var(--ink)}
 #rcard .rb{display:grid;gap:8px;margin-top:14px}#rcard .code{display:inline-block;margin:6px 0;padding:8px 16px;border-radius:12px;border:2px dashed var(--lamp);font:800 22px/1 var(--display);letter-spacing:.08em;color:var(--lamp)}
 #rcard .rb button:not(.go){min-height:44px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:700;font-size:15px}body:has(#panel:not([hidden])) #tgCard,body:has(#rcard:not([hidden])) #tgCard{visibility:hidden}
+#rcard .rc{max-height:100%;padding:0 18px}#rcard .rc::before{content:"";display:block;height:18px}#rcard .sd{display:none}#rcard .rb{position:sticky;bottom:0;margin:0;padding:12px 0 18px;background:#131c2c;text-align:center}
+@media (max-height:520px) and (orientation:landscape){#rcard .rc{width:min(660px,100%);padding:0 20px}#rcard .rc.rescue,#rcard .rc.photo{display:flex;align-items:flex-start;gap:20px;text-align:left}#rcard .rc.rescue::before,#rcard .rc.photo::before{display:none}#rcard .rc.photo{height:100%;width:auto;max-width:min(660px,100%)}
+#rcard .up{display:none}#rcard .sd{display:block}#rcard .rc>.pf{flex:none;margin:auto 0}#rcard .rc>.tx{flex:1;min-width:0;margin:auto 0;padding-top:14px}#rcard .rc.photo>.tx{flex:0 1 270px}#rcard .rc.photo>img.shot{flex:none;margin:14px 0;height:calc(100% - 28px);max-height:none;max-width:48%;object-fit:contain}
+#rcard .rb{padding:10px 0 14px}#rcard .rb .go{margin-top:0}#rcard .rc.rescue .rb{grid-template-columns:1fr 1fr}#rcard .rc.reward .rb{grid-template-columns:repeat(3,1fr)}}
+@media (max-height:600px) and (orientation:portrait){#rcard .rc>img.shot{max-height:43vh}}
+@media (orientation:landscape) and (max-height:480px) and (max-width:759px){body.stChapOn #toast{left:170px;bottom:14px;max-width:calc(100% - 372px)}}
 #rcard img.shot{display:block;width:auto;max-width:100%;max-height:52vh;border-radius:14px;margin:0 auto 4px;-webkit-touch-callout:default}@media (orientation:portrait) and (max-width:600px){body.stChapOn #toast{top:calc(190px + env(safe-area-inset-top))}}
 .al{display:grid;gap:8px}.ar{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;padding:8px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}.ar .pf{width:56px;height:56px}
 .ar b{display:block;font:800 15.5px/1.15 var(--display)}.ar span{display:block;font-size:12px;line-height:1.35;color:var(--dim)}.ar em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--lamp)}.ar.wait em{color:#9fd0ff}
@@ -19872,11 +19879,11 @@ const CARD = { on: null };
 function cardOpen(kind, html) {
   const el = $('rcard'), box = el.firstChild; if (!kind) { el.hidden = true; if (CARD.on) S.paused = false; CARD.on = null; if (PHOTO.url) { URL.revokeObjectURL(PHOTO.url); PHOTO.url = ''; } return; }
   if (kind === 'reward') html = `<p class="eyebrow">A thank-you from Rescue Ready Pet Co.</p><h2>${REWARD.pct}% off your first order</h2><p>For ${META.rw.why}. Use this code at the shop:</p><p><span class="code">${REWARD.code}</span></p><p class="dim">$1 from every order goes to animal rescue. The code is also kept in your Journal, under Album.</p><div class="rb"><button class="go" type="button" data-a="copy">Copy the code</button><a class="go2" style="text-decoration:none;display:block;padding:12px" href="${storeLink('/', 'reward')}" target="_blank" rel="noopener">Visit the shop</a><button type="button" data-a="close">Keep playing</button></div>`;
-  box.innerHTML = html; el.hidden = false; box.scrollTop = 0; CARD.on = kind; S.paused = true; if (!$('party').hidden) partyOpen(false);
+  box.className = 'rc ' + kind; box.innerHTML = html; el.hidden = false; box.scrollTop = 0; CARD.on = kind; S.paused = true; if (!$('party').hidden) partyOpen(false);
 }
 function rescCard(n) {
   if (!S.started || CARD.on) return; const s = strayOf(n), k = META.streak, tl = townLine();
-  cardOpen('rescue', `<p class="eyebrow">Rescued</p>${pFace(s)}<h2>${s.name}</h2><p>${s.name} ${s.story}</p><p class="big">${META.tot === 1 ? 'Your first rescue' : k > 1 ? k + ' days in a row' : 'Rescue number ' + META.tot}</p><p class="dim">Come back tomorrow to hear who takes ${s.him} home, and to meet the next stray. Everyone you rescue is kept in the Journal, under Album.${tl ? ' ' + tl : ''}</p><div class="rb"><button class="go" type="button" data-a="photo" data-cap="I rescued ${s.name} today">Share a picture</button><button type="button" data-a="close">Keep playing</button></div>`);
+  cardOpen('rescue', `<p class="eyebrow up">Rescued</p>${pFace(s)}<div class="tx"><p class="eyebrow sd">Rescued</p><h2>${s.name}</h2><p>${s.name} ${s.story}</p><p class="big">${META.tot === 1 ? 'Your first rescue' : k > 1 ? k + ' days in a row' : 'Rescue number ' + META.tot}</p><p class="dim">Come back tomorrow to hear who takes ${s.him} home, and to meet the next stray. Everyone you rescue is kept in the Journal, under Album.${tl ? ' ' + tl : ''}</p><div class="rb"><button class="go" type="button" data-a="photo" data-cap="I rescued ${s.name} today">Share a picture</button><button type="button" data-a="close">Keep playing</button></div></div>`);
   SND.home && SND.home();
 }
 
@@ -19891,7 +19898,7 @@ function photoOpen(cap) {
   g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff'; let fs = 62; do { g.font = `800 ${fs}px "Bricolage Grotesque","Trebuchet MS",sans-serif`; fs -= 3; } while (g.measureText(cap).width > W - 280 && fs > 30); g.fillText(cap, 224, ph + 104);
   g.fillStyle = '#ffc45e'; g.font = '700 38px "Figtree",system-ui,sans-serif'; g.fillText('Play free: game.rescueready.shop', 224, ph + 162); g.fillStyle = '#9fb0c8'; g.font = '500 28px "Figtree",system-ui,sans-serif'; g.fillText('A game from Rescue Ready Pet Co.', 224, ph + 204);
   mFlash(); SND.clack(.8, 0);
-  const show = url => cardOpen('photo', `<img class="shot" src="${url}" alt="${cap}"><p class="dim">${navigator.canShare ? 'Share it, or press and hold the picture to save it.' : 'Press and hold the picture to save it, or use Save.'}</p><div class="rb"><button class="go" type="button" data-a="share">Share</button><a class="go2" style="text-decoration:none;display:block;padding:12px" href="${url}" download="rescue-ready.jpg">Save</a><button type="button" data-a="close">Back to the game</button></div>`);
+  const show = url => cardOpen('photo', `<img class="shot" src="${url}" alt="${cap}"><div class="tx"><p class="dim">${navigator.canShare ? 'Share it, or press and hold the picture to save it.' : 'Press and hold the picture to save it, or use Save.'}</p><div class="rb"><button class="go" type="button" data-a="share">Share</button><a class="go2" style="text-decoration:none;display:block;padding:12px" href="${url}" download="rescue-ready.jpg">Save</a><button type="button" data-a="close">Back to the game</button></div></div>`);
   c.toBlob(b => { if (!b) return; try { PHOTO.file = new File([b], 'rescue-ready.jpg', { type: 'image/jpeg' }); } catch (e) { PHOTO.file = null; } if (PHOTO.url) URL.revokeObjectURL(PHOTO.url); PHOTO.url = URL.createObjectURL(b); CARD.on = null; show(PHOTO.url); }, 'image/jpeg', .9);
 }
 function photoShare() {
@@ -19956,7 +19963,7 @@ const SK_LAB = { bAttack: 'Kickflip', bPower: 'Spin', bWarn: 'Shove-it', bSit: '
   }
   shadows(g); scene.add(g); SK.g = g; SK.inn = inn;
   const m = new T.Mesh(new T.OctahedronGeometry(.13), new T.MeshBasicMaterial({ color: 0xffc94a })); m.scale.y = 1.5; scene.add(m); SK.mark = m;      // something to spot it by
-  const st = document.createElement('style'); st.textContent = `#skHud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:max(158px,calc(50% - 50px));z-index:6;min-width:74px;padding:5px 10px 6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:center;pointer-events:none}
+  const st = document.createElement('style'); st.textContent = `#skHud{position:fixed;top:calc(10px + env(safe-area-inset-top));left:max(158px,calc(50% - 50px));z-index:6;min-width:74px;padding:5px 10px 6px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:center;pointer-events:none}@media (min-width:601px){#skHud{top:calc(54px + env(safe-area-inset-top));left:calc(50% - 50px)}}@media (max-height:520px) and (orientation:landscape){#skHud{top:84px;left:calc(10px + env(safe-area-inset-left))}}@media (max-height:480px) and (orientation:landscape) and (max-width:759px){#skHud{top:auto;bottom:14px;left:172px}body.stChapOn #skHud{top:84px;bottom:auto;left:10px}}
 #skHud b{display:block;font:800 19px/1 var(--display);color:var(--lamp)}#skHud small{display:block;margin-top:2px;font-size:10px;line-height:1;color:var(--dim);white-space:nowrap}
 #skPop{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:6;width:max-content;max-width:88%;pointer-events:none;text-align:center;font:800 21px/1.15 var(--display);color:#fff;text-shadow:0 2px 0 #101826,0 0 14px rgba(8,12,20,.75);opacity:0;transition:opacity .18s}
 #skPop.on{opacity:1}#skPop.good{color:var(--lamp)}#skPop.bad{color:#ff8a7a}#skPop small{display:block;font-size:30px;line-height:1.1}`; document.head.append(st);
