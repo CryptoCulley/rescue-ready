@@ -10003,7 +10003,7 @@ function updFollower(f, dt) {
   f.a.g.visible = f.vis;
   if (!f.vis) { f.tag.el.style.display = 'none'; return; }
   const dx = P.x - f.x, dz = P.z - f.z, d = Math.hypot(dx, dz) || .001;
-  if (d > 90) { f.tag.el.style.display = 'none'; return; }
+  if (d > 90) { f.tag.el.style.display = 'none'; if (f.pack) f.a.g.visible = false; return; }
   f.mv = 0;
   if (f.cd > 0) f.cd -= dt;
   if (f.st === 'follow' && f.shoo > 0) shooStep(f, dt, 1.8);
@@ -19515,6 +19515,7 @@ function partyPlace(fresh) {
   for (const w of PWHO) { const f = pBody(w), t = Y.at[w.k]; if (w.k === Y.cur || !t) { f.vis = false; f.st = 'wait'; continue; } f.x = t[0]; f.z = t[2]; f.py = t[1] > .5 ? t[1] : undefined; f.head = t[3]; f.a.g.rotation.y = t[3]; f.vis = true; f.st = Y.fol[w.k] && Math.hypot(P.x - f.x, P.z - f.z) < 22 && !f.py ? 'follow' : 'wait'; }
   for (const w of PFRI) { const f = pBody(w); if (!fresh && f.vis) continue; const h = f.home || (f.home = pOpen(w.at[0], w.at[1])); f.hx = h[0]; f.hz = h[1]; f.vis = true; f.py = undefined;
     if (Y.fol[w.k]) { const an = P.head + (PFRI.indexOf(w) % 3 - 1) * .75, q = pOpen(P.x - Math.sin(an) * 2, P.z - Math.cos(an) * 2); f.x = q[0]; f.z = q[1]; f.st = 'follow'; f.stay = 0; } else { f.x = h[0]; f.z = h[1]; f.st = 'wait'; f.head = 0; } }
+  for (const k in PARTY.body) { const f = PARTY.body[k]; if (f.vis) f.a.g.position.set(f.x, f.py || 0, f.z); }      // drawn where they are from the first picture on
 }
 function pLabels() {                                      // each of the four has one thing only it can do
   const b = $('bPower'); if (!b) return;
@@ -19827,7 +19828,7 @@ function fwTick(dt) {
 PLAY_UPD.push(fwTick);
 const FW_V = new T.Vector3();
 function fwSeen(F) { if (!F.at || TG - F.at[3] > 2.2 || TG < F.at[3]) return false; camera.updateMatrixWorld(); FW_V.set(F.at[0], F.at[1], F.at[2]).project(camera); return FW_V.z < 1 && Math.abs(FW_V.x) < .96 && Math.abs(FW_V.y) < .96; }      // the last burst was in the picture, not only in the air
-const fwBusy = () => { const c = TARGET.cur; return FT.on || !!c && (c.manual || Math.hypot(c.x - P.x, c.z - P.z) < 2.6); };      // somebody you picked, or right in front of you, comes before the sky; passers-by do not
+const fwBusy = () => { const c = TARGET.cur; return FT.on || !!c && (c.manual || Math.hypot(c.x - P.x, c.z - P.z) < 2.6 && !(c.ref && c.ref.pack)); };      // somebody you picked, or right in front of you, comes before the sky; passers-by and your own pack do not
 // They go up far above what the camera shows. Stand still by the water, looking that way, and the view sinks behind the animal and lifts to the sky; one step and it is back.
 function fwLook(dt) {
   const F = EVT.fw; if (!F) return; let want = 0; const dx = 416 - P.x, dz = FW_AT[1] - P.z, d = Math.hypot(dx, dz) || 1;
@@ -19854,7 +19855,7 @@ let rwT = 0; PLAY_UPD.push(dt => { if ((rwT -= dt) < 0) { rwT = 3; rewardCheck()
 #rcard .pf{width:128px;height:128px;border-radius:26px;margin:0 auto 10px}#rcard .big{font:800 20px/1.1 var(--display);color:var(--ink)}
 #rcard .rb{display:grid;gap:8px;margin-top:14px}#rcard .code{display:inline-block;margin:6px 0;padding:8px 16px;border-radius:12px;border:2px dashed var(--lamp);font:800 22px/1 var(--display);letter-spacing:.08em;color:var(--lamp)}
 #rcard .rb button:not(.go){min-height:44px;border-radius:14px;border:1px solid var(--line);background:none;color:var(--ink);font-weight:700;font-size:15px}body:has(#panel:not([hidden])) #tgCard,body:has(#rcard:not([hidden])) #tgCard{visibility:hidden}
-#rcard img.shot{display:block;width:auto;max-width:100%;max-height:52vh;border-radius:14px;margin:0 auto 4px;-webkit-touch-callout:default}body.stChapOn #toast{top:calc(190px + env(safe-area-inset-top))}
+#rcard img.shot{display:block;width:auto;max-width:100%;max-height:52vh;border-radius:14px;margin:0 auto 4px;-webkit-touch-callout:default}@media (orientation:portrait) and (max-width:600px){body.stChapOn #toast{top:calc(190px + env(safe-area-inset-top))}}
 .al{display:grid;gap:8px}.ar{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;padding:8px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}.ar .pf{width:56px;height:56px}
 .ar b{display:block;font:800 15.5px/1.15 var(--display)}.ar span{display:block;font-size:12px;line-height:1.35;color:var(--dim)}.ar em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--lamp)}.ar.wait em{color:#9fd0ff}
 .ahead{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:2px 0 10px}.ahead div{padding:10px 4px;border-radius:14px;background:rgba(255,196,94,.12);border:1px solid rgba(255,196,94,.35);text-align:center}.ahead b{display:block;font:800 26px/1 var(--display);color:var(--lamp)}.ahead span{font-size:11px;color:var(--dim)}
